@@ -3,15 +3,19 @@ local _, NS = ...
 local BANK_TEXTURE = "Interface\\Minimap\\Tracking\\Banker"
 local BAG_ATLAS = "bag-main"
 local VENDOR_TEXTURE = "Interface\\Icons\\INV_Misc_Coin_01"
-local ICON_SIZE = 14
-local ICON_GAP = 6
+local ICON_SCALE = 1.15
+local ICON_SIZE = 14 * ICON_SCALE
+local ICON_GAP = 6 * ICON_SCALE
+local ICON_TEXT_GAP = 2 * ICON_SCALE
 local DETAIL_TOP = -51
 local BASE_SLOT_HEIGHT = 50
-local DETAIL_SLOT_HEIGHT = 72
+local DETAIL_SLOT_HEIGHT = 51 + ICON_SIZE + 5
 local hooked = false
 local nameHooked = false
 local trackedSlots = setmetatable({}, { __mode = "k" })
 local installNameOnlyHook
+local localizedItemNames = {}
+local pendingItemNameLoads = {}
 
 local function makeMarkup(texture, width, height)
     if texture == BAG_ATLAS and CreateAtlasMarkup then return CreateAtlasMarkup(texture, width, height) end
@@ -30,12 +34,89 @@ local function getAvailableWidth(slot, form)
     return math.max(128, (type(width) == "number" and width or 186) - 12)
 end
 
-local function itemName(itemID)
+local function cleanLocalizedName(name)
+    if type(name) ~= "string" then return nil end
+    name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        :gsub("|H[^|]*|h(.-)|h", "%1")
+    name = name:match("^%s*(.-)%s*$")
+    if name == "" or name:match("^objet #%d+$") then return nil end
+    return name
+end
+
+local function queryItemName(itemID)
+    if C_Item then
+        if type(C_Item.GetItemNameByID) == "function" then
+            local ok, name = pcall(C_Item.GetItemNameByID, itemID)
+            name = ok and cleanLocalizedName(name) or nil
+            if name then return name end
+        end
+        if type(C_Item.GetItemInfo) == "function" then
+            local ok, info = pcall(C_Item.GetItemInfo, itemID)
+            if ok then
+                if type(info) == "table" then
+                    local name = cleanLocalizedName(info.itemName or info.name)
+                    if name then return name end
+                elseif type(info) == "string" then
+                    local name = cleanLocalizedName(info)
+                    if name then return name end
+                end
+            end
+        end
+    end
     if GetItemInfo then
         local ok, name = pcall(GetItemInfo, itemID)
-        if ok and type(name) == "string" and name ~= "" then return name end
+        name = ok and cleanLocalizedName(name) or nil
+        if name then return name end
     end
-    return "objet #" .. tostring(itemID)
+    return nil
+end
+
+local function requestItemName(itemID)
+    if pendingItemNameLoads[itemID] then return end
+    local request
+    if C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+        request = C_Item.RequestLoadItemDataByID
+    elseif C_Item and type(C_Item.RequestLoadItemData) == "function" then
+        request = C_Item.RequestLoadItemData
+    end
+    if request then
+        local ok = pcall(request, itemID)
+        if ok then pendingItemNameLoads[itemID] = true end
+    end
+end
+
+function NS.GetLocalizedComponentName(itemID, nativeName)
+    if type(itemID) ~= "number" or itemID <= 0 then return nil end
+    local native = cleanLocalizedName(nativeName)
+    if native then
+        localizedItemNames[itemID] = native
+        return native
+    end
+    if localizedItemNames[itemID] then return localizedItemNames[itemID] end
+    local name = queryItemName(itemID)
+    if name then
+        localizedItemNames[itemID] = name
+        return name
+    end
+    requestItemName(itemID)
+    return nil
+end
+
+local function nativeComponentName(slot, itemID)
+    if not slot or not slot.Name or type(slot.Name.GetText) ~= "function" then return nil end
+    local current = slot.GetReagent and slot:GetReagent()
+    if current and current.itemID ~= itemID then return nil end
+    if not current then
+        local schematic = slot.GetReagentSlotSchematic and slot:GetReagentSlotSchematic()
+        local first = schematic and schematic.reagents and schematic.reagents[1]
+        if not first or first.itemID ~= itemID then return nil end
+    end
+    return cleanLocalizedName(slot.Name:GetText())
+end
+
+local function resolveIndicatorName(entry, slot)
+    entry.localizedName = NS.GetLocalizedComponentName(entry.itemID, nativeComponentName(slot, entry.itemID))
+    return entry.localizedName
 end
 
 local function formatReferencePrice(copper)
@@ -69,17 +150,18 @@ end
 local function showIndicatorTooltip(indicator)
     local data = indicator.__BarbaCraftData
     if not data or not GameTooltip then return end
-    local name = itemName(data.itemID)
+    local name = data.localizedName or NS.GetLocalizedComponentName(data.itemID) or "Nom localisé en cours de chargement…"
+    GameTooltip.__BarbaCraftNameIndicator = indicator
     GameTooltip:SetOwner(indicator, "ANCHOR_RIGHT")
     if data.source == "bag" then
         GameTooltip:SetText("Sac", 1, 0.82, 0)
-        GameTooltip:AddLine(("%d × %s dans vos sacs."):format(data.count, name), 1, 1, 1, true)
+        GameTooltip:AddLine(("%s : %d dans vos sacs."):format(name, data.count), 1, 1, 1, true)
     elseif data.source == "bank" then
         GameTooltip:SetText("Banque", 1, 0.82, 0)
-        GameTooltip:AddLine(("%d × %s stockés dans votre banque."):format(data.count, name), 1, 1, 1, true)
+        GameTooltip:AddLine(("%s : %d en banque."):format(name, data.count), 1, 1, 1, true)
     elseif data.source == "vendor" then
         GameTooltip:SetText("Fournisseur", 1, 0.82, 0)
-        GameTooltip:AddLine(("%d × %s à acheter."):format(data.count, name), 1, 1, 1, true)
+        GameTooltip:AddLine(("%s : %d à acheter."):format(name, data.count), 1, 1, 1, true)
         local supply = NS.GetVendorSupply and NS.GetVendorSupply(data.itemID)
         if supply then
             local unitPrice = formatReferencePrice(supply.priceCopper)
@@ -108,7 +190,7 @@ local function ensureIndicator(slot, form, key, texturePath, atlas)
     end
 
     indicator = CreateFrame("Frame", nil, form)
-    indicator:SetHeight(16)
+    indicator:SetHeight(ICON_SIZE)
     indicator:EnableMouse(true)
     local icon = indicator:CreateTexture(nil, "OVERLAY")
     icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -120,10 +202,14 @@ local function ensureIndicator(slot, form, key, texturePath, atlas)
     count:SetJustifyH("LEFT")
     count:SetJustifyV("MIDDLE")
     count:SetTextColor(1, 0.82, 0)
-    count:SetPoint("LEFT", icon, "RIGHT", 2, 0)
+    count:SetScale(ICON_SCALE)
+    count:SetPoint("LEFT", icon, "RIGHT", ICON_TEXT_GAP, 0)
     indicator.Count = count
     indicator:SetScript("OnEnter", showIndicatorTooltip)
     indicator:SetScript("OnLeave", function()
+        if GameTooltip and GameTooltip.__BarbaCraftNameIndicator == indicator then
+            GameTooltip.__BarbaCraftNameIndicator = nil
+        end
         if GameTooltip then GameTooltip:Hide() end
     end)
     indicator:Hide()
@@ -140,7 +226,16 @@ local function hideIndicators(slot)
     if slot.__BarbaCraftBankIcon then slot.__BarbaCraftBankIcon:Hide() end
 end
 
-local function displayIndicator(slot, form, entry, offset)
+local function getIndicatorLineWidth(slot, form)
+    local available = getAvailableWidth(slot, form) - 46
+    local slotWidth = slot.GetWidth and slot:GetWidth()
+    if type(slotWidth) == "number" and slotWidth > 0 then
+        available = math.min(available, slotWidth - 46 - 12)
+    end
+    return math.max(42, available)
+end
+
+local function displayIndicator(slot, form, entry, layout)
     local texture, atlas, key
     if entry.source == "bag" then
         key, atlas = "bag", BAG_ATLAS
@@ -151,13 +246,21 @@ local function displayIndicator(slot, form, entry, offset)
     end
     local indicator = ensureIndicator(slot, form, key, texture, atlas)
     indicator.__BarbaCraftData = entry
+    resolveIndicatorName(entry, slot)
     indicator.Count:SetText(tostring(entry.count))
-    local textWidth = math.max(7, math.ceil(indicator.Count:GetStringWidth() or 7))
-    indicator:SetWidth(ICON_SIZE + 2 + textWidth)
+    local textWidth = math.max(7, math.ceil((indicator.Count:GetStringWidth() or 7) * ICON_SCALE))
+    local width = ICON_SIZE + ICON_TEXT_GAP + textWidth
+    if layout.offset > 0 and layout.offset + width > layout.availableWidth then
+        layout.line = layout.line + 1
+        layout.offset = 0
+    end
+    indicator:SetSize(width, ICON_SIZE)
     indicator:ClearAllPoints()
-    indicator:SetPoint("TOPLEFT", slot, "TOPLEFT", 46 + offset, DETAIL_TOP)
+    indicator:SetPoint("TOPLEFT", slot, "TOPLEFT", 46 + layout.offset,
+        DETAIL_TOP - layout.line * (ICON_SIZE + ICON_GAP))
     indicator:Show()
-    return ICON_SIZE + 2 + textWidth + ICON_GAP
+    layout.offset = layout.offset + width + ICON_GAP
+    return layout.line
 end
 
 local function getSlotItemIDs(slot, planSlot)
@@ -186,8 +289,8 @@ local function showNameOnly(slot)
     local reagent = slot.GetReagent and slot:GetReagent()
     reagent = reagent or (schematic and schematic.reagents and schematic.reagents[1])
     local itemID = reagent and reagent.itemID
-    local name = itemID and itemName(itemID)
-    if not name or name:match("^objet #") then return end
+    local name = itemID and NS.GetLocalizedComponentName(itemID, nativeComponentName(slot, itemID))
+    if not name then return end
     local form = trackedSlots[slot]
     if form and slot.Name.SetWidth then
         slot.Name:SetWidth(getAvailableWidth(slot, form))
@@ -252,13 +355,14 @@ function NS.RefreshComponentDetails(form)
         itemIDs, schematic = getSlotItemIDs(slot, planSlot)
         local selected = slot.GetReagent and slot:GetReagent()
         local selectedID = selected and selected.itemID or itemIDs[1]
-        local offset, hasIndicator = 0, false
+        local layout = { offset = 0, line = 0, availableWidth = getIndicatorLineWidth(slot, form) }
+        local hasIndicator = false
 
         if selectedID then
             local entries = NS.GetComponentDisplayEntries and NS.GetComponentDisplayEntries(selectedID, bags, bank, purchaseNeeds)
             for _, entry in ipairs(entries or {}) do
                 if entry.source ~= "vendor" then
-                    offset = offset + displayIndicator(slot, form, entry, offset)
+                    displayIndicator(slot, form, entry, layout)
                     hasIndicator = true
                 end
             end
@@ -269,7 +373,7 @@ function NS.RefreshComponentDetails(form)
                 local entries = NS.GetComponentDisplayEntries and NS.GetComponentDisplayEntries(itemID, bags, bank, purchaseNeeds)
                 for _, entry in ipairs(entries or {}) do
                     if entry.source == "vendor" then
-                        offset = offset + displayIndicator(slot, form, entry, offset)
+                        displayIndicator(slot, form, entry, layout)
                         vendorDisplayed[itemID] = true
                         hasIndicator = true
                     end
@@ -278,7 +382,7 @@ function NS.RefreshComponentDetails(form)
         end
 
         if hasIndicator then
-            slot:SetHeight(DETAIL_SLOT_HEIGHT)
+            slot:SetHeight(DETAIL_SLOT_HEIGHT + layout.line * (ICON_SIZE + ICON_GAP))
             showNameOnly(slot)
         else
             slot:SetHeight(BASE_SLOT_HEIGHT)
@@ -304,6 +408,22 @@ local function refreshCurrent()
     deferRefresh(getPersonalForm())
 end
 
+local function onItemNameDataLoaded(itemID, success)
+    if type(itemID) ~= "number" then return end
+    pendingItemNameLoads[itemID] = nil
+    if success then
+        local name = queryItemName(itemID)
+        if name then
+            localizedItemNames[itemID] = name
+            local indicator = GameTooltip and GameTooltip.__BarbaCraftNameIndicator
+            if indicator and indicator.__BarbaCraftData and indicator.__BarbaCraftData.itemID == itemID then
+                indicator.__BarbaCraftData.localizedName = name
+                showIndicatorTooltip(indicator)
+            end
+        end
+    end
+end
+
 function NS.TryInstallComponentDetailsHook()
     installNameOnlyHook()
     if hooked or type(ProfessionsRecipeSchematicFormMixin) ~= "table" or
@@ -324,14 +444,18 @@ installNameOnlyHook = function()
 end
 
 local driver = CreateFrame("Frame")
+pcall(driver.RegisterEvent, driver, "ITEM_DATA_LOAD_RESULT")
+pcall(driver.RegisterEvent, driver, "GET_ITEM_INFO_RECEIVED")
 driver:RegisterEvent("ADDON_LOADED")
 driver:RegisterEvent("PLAYER_LOGIN")
 driver:RegisterEvent("BAG_UPDATE_DELAYED")
 driver:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
 driver:RegisterEvent("BANK_TABS_CHANGED")
-driver:SetScript("OnEvent", function(_, event, loadedAddon)
-    if event == "ADDON_LOADED" then
-        if loadedAddon == "Blizzard_ProfessionsTemplates" or
+driver:SetScript("OnEvent", function(_, event, firstArg, secondArg)
+    if event == "ITEM_DATA_LOAD_RESULT" or event == "GET_ITEM_INFO_RECEIVED" then
+        onItemNameDataLoaded(firstArg, secondArg)
+    elseif event == "ADDON_LOADED" then
+        if firstArg == "Blizzard_ProfessionsTemplates" or
             (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_ProfessionsTemplates")) then
             NS.TryInstallComponentDetailsHook()
         end
