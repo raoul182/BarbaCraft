@@ -1,0 +1,16 @@
+# Horodatées et SavedVariables : conservées dans le dossier, hors dépôt Git.
+/backups/
+/SavedVariables/
+
+# Fichiers temporaires et sauvegardes d'éditeurs.
+*.tmp
+*.log
+*.bak
+*.swp
+*.swo
+*~
+
+# Métadonnées Windows/macOS.
+Thumbs.db
+.DS_Store
+Desktop.ini

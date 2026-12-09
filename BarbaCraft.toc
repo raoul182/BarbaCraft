@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: BarbaCraft
+## Notes: Combine les sacs et la banque personnelle pour les recettes.
+## Version: 0.4.1-alpha6
+## SavedVariablesPerCharacter: BarbaCraftDB
+## LoadOnDemand: 0
+## AllowLoad: game
+## AllowLoadGameType: mainline
+Core.lua
+Inventory.lua
+Bank.lua
+Recipes.lua
+RecipeSources.lua
+ComponentDetails.lua
+RecipeRows.lua
+RecipeTracker.lua
