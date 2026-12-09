@@ -390,6 +390,28 @@ function NS.CombineItemCountsForPlan(plan, firstCounts, secondCounts)
     return combined
 end
 
+-- Pure display model for the component source indicators. Bank counts remain
+-- unknown until a verified personal-bank snapshot is available, and vendor
+-- amounts are exposed only for explicitly whitelisted ordinary supplies.
+function NS.GetComponentDisplayEntries(itemID, bagCounts, bankCounts, purchaseNeeds)
+    if not isPositiveInteger(itemID) or type(bagCounts) ~= "table" then return nil end
+    local bags = bagCounts[itemID] or 0
+    if not isNonNegativeInteger(bags) then return nil end
+    local entries = { { source = "bag", itemID = itemID, count = bags } }
+
+    if type(bankCounts) == "table" then
+        local bank = bankCounts[itemID] or 0
+        if not isNonNegativeInteger(bank) then return nil end
+        entries[#entries + 1] = { source = "bank", itemID = itemID, count = bank }
+    end
+
+    local purchase = type(purchaseNeeds) == "table" and purchaseNeeds[itemID] or nil
+    if isPositiveInteger(purchase) and NS.GetVendorSupply and NS.GetVendorSupply(itemID) then
+        entries[#entries + 1] = { source = "vendor", itemID = itemID, count = purchase }
+    end
+    return entries
+end
+
 function NS.SelectCraftSourceIcons(backpackCrafts, bankCrafts, combinedCrafts)
     if not isNonNegativeInteger(backpackCrafts) or not isNonNegativeInteger(bankCrafts) or
         not isNonNegativeInteger(combinedCrafts) then return nil end

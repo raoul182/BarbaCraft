@@ -1,0 +1,57 @@
+local namespace = { UNBOUNDED_CRAFTS = {} }
+local materialPlan = { { quantity = 1, itemIDs = { 4234 } } }
+
+namespace.GetRecipeMaterialPlan = function() return materialPlan end
+namespace.GetCarriedItemCounts = function() return { [4234] = 3 } end
+namespace.CountCraftsFromPlan = function() return 3 end
+namespace.GetNativeCraftableCount = function() return 3 end
+namespace.GetVerifiedBankItemCounts = function() return { [4234] = 0 } end
+namespace.CombineItemCountsForPlan = function() return { [4234] = 3 } end
+namespace.CountCraftsWithVendorSupplies = function() return 3 end
+
+assert(loadfile("RecipeRows.lua"))("BarbaCraft", namespace)
+
+local function makeRow()
+    local count = { visible = false, text = "" }
+    function count:SetText(value) self.text = value end
+    function count:SetFormattedText(format, value) self.text = format:format(value) end
+    function count:Show() self.visible = true end
+    function count:Hide() self.visible = false end
+    function count:IsShown() return self.visible end
+    function count:GetStringWidth() return #self.text end
+
+    local label = { width = 0 }
+    function label:GetStringWidth() return 100 end
+    function label:SetWidth(value) self.width = value end
+
+    local row = { Count = count, Label = label }
+    function row:GetElementData()
+        return { data = { recipeInfo = { recipeID = 123 } } }
+    end
+    function row:GetWidth() return 300 end
+    function row:CreateTexture() error("recipe rows must not create BarbaCraft source icons") end
+    return row
+end
+
+local row = makeRow()
+namespace.RefreshRecipeRow(row, { [4234] = 3 })
+assert(row.Count.visible, "recipe potential count is shown")
+assert(row.Count.text == " [3] ", "list displays only the total potential craft count")
+assert(row.__BarbaCraftSourceSlots == nil, "list no longer creates BarbaCraft bag/bank/vendor icons")
+
+namespace.CountCraftsFromPlan = function() return 0 end
+namespace.GetNativeCraftableCount = function() return 0 end
+namespace.CombineItemCountsForPlan = function() return { [4234] = 0 } end
+namespace.CountCraftsWithVendorSupplies = function() return 0 end
+local zeroRow = makeRow()
+namespace.RefreshRecipeRow(zeroRow, { [4234] = 0 })
+assert(zeroRow.Count.visible and zeroRow.Count.text == " [0] ", "zero potential is displayed explicitly")
+
+namespace.CountCraftsFromPlan = function() return 0 end
+namespace.GetNativeCraftableCount = function() return 0 end
+namespace.CountCraftsWithVendorSupplies = function() return namespace.UNBOUNDED_CRAFTS end
+local unboundedRow = makeRow()
+namespace.RefreshRecipeRow(unboundedRow, { [4234] = 0 })
+assert(unboundedRow.Count.visible and unboundedRow.Count.text == " [∞] ", "unbounded vendor-only potential remains explicit")
+
+print("TestDisplayPresentation.lua: all assertions passed")

@@ -124,6 +124,29 @@ equal(namespace.CountCraftsWithVendorSupplies(vendorOnly, {}), namespace.UNBOUND
 equal(namespace.GetVendorPurchaseNeeds(vendorOnly, {}, namespace.UNBOUNDED_CRAFTS), nil,
     "unbounded recipes have no finite purchase target")
 
+local bagEntries = namespace.GetComponentDisplayEntries(4234, { [4234] = 1 }, { [4234] = 2 }, {})
+equal(#bagEntries, 2, "owned non-vendor component has bag and verified-bank indicators")
+equal(bagEntries[1].source, "bag", "bag indicator is first")
+equal(bagEntries[1].count, 1, "bag indicator reports exact carried units")
+equal(bagEntries[2].source, "bank", "bank indicator is second")
+equal(bagEntries[2].count, 2, "bank indicator reports exact verified-bank units")
+local unknownBankEntries = namespace.GetComponentDisplayEntries(4234, { [4234] = 1 }, nil, {})
+equal(#unknownBankEntries, 1, "unverified bank does not create a guessed bank quantity")
+local vendorEntries = namespace.GetComponentDisplayEntries(2320, { [2320] = 0 }, { [2320] = 4 }, { [2320] = 6 })
+equal(#vendorEntries, 3, "eligible missing supply adds a vendor indicator")
+equal(vendorEntries[3].source, "vendor", "vendor indicator is last")
+equal(vendorEntries[3].count, 6, "vendor indicator reports missing units, not crafts")
+local noVendorEntries = namespace.GetComponentDisplayEntries(2320, { [2320] = 8 }, { [2320] = 0 }, {})
+equal(#noVendorEntries, 2, "fully owned supply hides its vendor indicator")
+namespace.VendorSupplyCatalog[rareVendorItemID] = {
+    stock = "limited", ordinary = false, verified = true,
+    categories = { { label = "marchand particulier" } },
+}
+local excludedVendorEntries = namespace.GetComponentDisplayEntries(rareVendorItemID,
+    { [rareVendorItemID] = 0 }, { [rareVendorItemID] = 0 }, { [rareVendorItemID] = 9 })
+equal(#excludedVendorEntries, 2, "limited vendor item never gets a vendor display entry")
+namespace.VendorSupplyCatalog[rareVendorItemID] = nil
+
 local uncertainID = 999998
 equal(namespace.CountCraftsWithVendorSupplies({ { quantity = 1, itemIDs = { uncertainID } } }, {}), 0, "unknown provenance is not virtualized")
 equal(namespace.CountCraftsWithVendorSupplies({ { quantity = 1, itemIDs = { uncertainID } } }, { [uncertainID] = 7 }), 7, "unknown provenance still uses owned quantity")
