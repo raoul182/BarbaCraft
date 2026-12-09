@@ -42,9 +42,9 @@ local function getAvailableWidth(slot, form)
 end
 
 local function createInfo(slot, form)
-    if slot.__BarbaCraftBagInfo and slot.__BarbaCraftBankInfo then
+    if slot.__BarbaCraftBagInfo and slot.__BarbaCraftBankInfo and slot.__BarbaCraftVendorInfo then
         trackedSlots[slot] = form
-        return slot.__BarbaCraftBagInfo, slot.__BarbaCraftBankInfo
+        return slot.__BarbaCraftBagInfo, slot.__BarbaCraftBankInfo, slot.__BarbaCraftVendorInfo
     end
     local function makeLine(key, y)
         local line = form:CreateFontString(nil, "OVERLAY")
@@ -62,17 +62,68 @@ local function createInfo(slot, form)
     end
     local bag = makeLine("__BarbaCraftBagInfo", -51)
     local bank = makeLine("__BarbaCraftBankInfo", -68)
+    local vendor = makeLine("__BarbaCraftVendorInfo", -85)
     trackedSlots[slot] = form
-    return bag, bank
+    return bag, bank, vendor
 end
 
 local function clearInfo(slots)
     for _, slot in ipairs(slots or {}) do
         if slot.__BarbaCraftBagInfo then slot.__BarbaCraftBagInfo:SetText("") end
         if slot.__BarbaCraftBankInfo then slot.__BarbaCraftBankInfo:SetText("") end
+        if slot.__BarbaCraftVendorInfo then slot.__BarbaCraftVendorInfo:SetText("") end
         if slot.__BarbaCraftBankIcon then slot.__BarbaCraftBankIcon:Hide() end
         slot:SetHeight(BASE_SLOT_HEIGHT)
     end
+end
+
+local function formatReferencePrice(copper)
+    if type(copper) ~= "number" or copper < 0 or copper ~= math.floor(copper) then return nil end
+    local gold = math.floor(copper / 10000)
+    local silver = math.floor((copper % 10000) / 100)
+    local remaining = copper % 100
+    local parts = {}
+    if gold > 0 then parts[#parts + 1] = gold .. " |TInterface\\MoneyFrame\\UI-GoldIcon:12:12:0:0|t" end
+    if silver > 0 then parts[#parts + 1] = silver .. " |TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t" end
+    if remaining > 0 or #parts == 0 then parts[#parts + 1] = remaining .. " |TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t" end
+    return table.concat(parts, " ")
+end
+
+local function getCurrentProfessionID()
+    if not C_TradeSkillUI or type(C_TradeSkillUI.GetBaseProfessionInfo) ~= "function" then return nil end
+    local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+    return ok and type(info) == "table" and info.profession or nil
+end
+
+local function refreshVendorInfo(slot, form)
+    local _, _, vendorInfo = createInfo(slot, form)
+    local schematic = slot.GetReagentSlotSchematic and slot:GetReagentSlotSchematic()
+    local reagents = schematic and schematic.reagents
+    local seen, lines = {}, {}
+    for _, reagent in ipairs(type(reagents) == "table" and reagents or {}) do
+        local itemID = reagent.itemID
+        local supply = itemID and NS.GetVendorSupply and NS.GetVendorSupply(itemID)
+        if supply and supply.stock == "unlimited" and not seen[itemID] then
+            seen[itemID] = true
+            local supplierText = NS.GetVendorSupplierText and NS.GetVendorSupplierText(supply, getCurrentProfessionID())
+            local price = supply.priceCopper and formatReferencePrice(supply.priceCopper)
+            if price and supplierText then
+                local qualifier = supply.priceVaries and " (prix de référence, variable selon le marchand)" or " (prix de référence)"
+                lines[#lines + 1] = price .. " l’unité chez " .. supplierText .. qualifier
+            elseif supplierText then
+                lines[#lines + 1] = "Disponible chez " .. supplierText
+            end
+        end
+    end
+    vendorInfo:SetText(table.concat(lines, "\n"))
+    if #lines > 0 then
+        local formWidth = getAvailableWidth(slot, form)
+        vendorInfo:SetWidth(math.max(110, formWidth - 18))
+        vendorInfo:SetHeight(math.max(14, math.ceil(vendorInfo:GetStringHeight())))
+        return vendorInfo:GetHeight()
+    end
+    vendorInfo:SetHeight(1)
+    return 0
 end
 
 local function getPersonalForm()
@@ -121,6 +172,7 @@ function NS.RefreshComponentDetails(form)
         if owner == form then
             if slot.__BarbaCraftBagInfo then slot.__BarbaCraftBagInfo:SetText("") end
             if slot.__BarbaCraftBankInfo then slot.__BarbaCraftBankInfo:SetText("") end
+            if slot.__BarbaCraftVendorInfo then slot.__BarbaCraftVendorInfo:SetText("") end
             slot:SetHeight(BASE_SLOT_HEIGHT)
         end
     end
@@ -130,16 +182,46 @@ function NS.RefreshComponentDetails(form)
     if type(slots) ~= "table" then return false end
     if #slots == 0 then clearInfo(slots); return true end
 
+    local vendorHeights = {}
+    for _, slot in ipairs(slots) do vendorHeights[slot] = refreshVendorInfo(slot, form) end
+
     local plan, requiredByItem = getRequiredSingleItemPlan(recipeInfo.recipeID)
     local bags = NS.GetCarriedItemCounts and NS.GetCarriedItemCounts()
     local bank = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts()
-    if not plan or not bags then clearInfo(slots); return false end
+    if not plan or not bags then
+        for _, slot in ipairs(slots) do
+            if vendorHeights[slot] and vendorHeights[slot] > 0 then
+                slot:SetHeight(85 + vendorHeights[slot] + 3)
+            else
+                slot:SetHeight(BASE_SLOT_HEIGHT)
+            end
+        end
+        if form.Reagents and form.Reagents.Layout then form.Reagents:Layout() end
+        return false
+    end
     local bankKnown = bank ~= nil
     bank = bank or {}
 
     local combined = NS.CombineItemCountsForPlan(plan, bags, bank)
-    local crafts = combined and NS.CountCraftsFromPlan(plan, combined)
-    if type(crafts) ~= "number" then clearInfo(slots); return false end
+    local ownedCrafts = combined and NS.CountCraftsFromPlan(plan, combined)
+    local vendorCrafts = combined and NS.CountCraftsWithVendorSupplies and NS.CountCraftsWithVendorSupplies(plan, combined)
+    local crafts = ownedCrafts
+    if vendorCrafts == NS.UNBOUNDED_CRAFTS then
+        -- The detail lines still report only owned items. There is no finite
+        -- withdrawal target when every required slot has an unlimited source.
+        crafts = ownedCrafts
+    elseif type(vendorCrafts) == "number" and type(ownedCrafts) == "number" then
+        crafts = math.max(ownedCrafts, vendorCrafts)
+    end
+    if type(crafts) ~= "number" then
+        for _, slot in ipairs(slots) do
+            if slot.__BarbaCraftBagInfo then slot.__BarbaCraftBagInfo:SetText("") end
+            if slot.__BarbaCraftBankInfo then slot.__BarbaCraftBankInfo:SetText("") end
+            slot:SetHeight(vendorHeights[slot] and vendorHeights[slot] > 0 and (85 + vendorHeights[slot] + 3) or BASE_SLOT_HEIGHT)
+        end
+        if form.Reagents and form.Reagents.Layout then form.Reagents:Layout() end
+        return false
+    end
 
     local firstSlotForItem = {}
     for _, slot in ipairs(slots) do
@@ -163,7 +245,8 @@ function NS.RefreshComponentDetails(form)
             local bagCount = bags[itemID] or 0
             local bankCount = bank[itemID] or 0
             local needed = perCraft * crafts
-            local withdraw = math.min(bankCount, math.max(0, needed - bagCount))
+            local supply = NS.GetVendorSupply and NS.GetVendorSupply(itemID)
+            local withdraw = supply and 0 or math.min(bankCount, math.max(0, needed - bagCount))
             bagInfo:SetText(makeMarkup(BAG_ATLAS, 14, 14) .. " " .. bagCount .. " / " .. perCraft)
             local bagHeight = math.max(14, math.ceil(bagInfo:GetStringHeight()))
             bagInfo:SetHeight(bagHeight)
@@ -181,7 +264,10 @@ function NS.RefreshComponentDetails(form)
         else
             bagInfo:SetText("")
             bankInfo:SetText("")
-            slot:SetHeight(BASE_SLOT_HEIGHT)
+            slot:SetHeight(vendorHeights[slot] and vendorHeights[slot] > 0 and (85 + vendorHeights[slot] + 3) or BASE_SLOT_HEIGHT)
+        end
+        if vendorHeights[slot] and vendorHeights[slot] > 0 then
+            slot:SetHeight(math.max(slot:GetHeight(), 85 + vendorHeights[slot] + 3))
         end
     end
     if form.Reagents and form.Reagents.Layout then form.Reagents:Layout() end

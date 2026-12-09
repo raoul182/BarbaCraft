@@ -22,22 +22,12 @@ local function knownSourceCounts(itemID)
     return total
 end
 
-local function combinedCounts(requiredByItem)
+local function combinedPlanCounts(materialPlan)
     local bags = NS.GetCarriedItemCounts and NS.GetCarriedItemCounts()
     if type(bags) ~= "table" then return nil end
 
     local bank = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts()
-    local counts = {}
-    for itemID in pairs(requiredByItem) do
-        local bagCount = bags[itemID] or 0
-        local bankCount = type(bank) == "table" and (bank[itemID] or 0) or 0
-        if type(bagCount) ~= "number" or bagCount < 0 or bagCount ~= math.floor(bagCount) or
-            type(bankCount) ~= "number" or bankCount < 0 or bankCount ~= math.floor(bankCount) then
-            return nil
-        end
-        counts[itemID] = bagCount + bankCount
-    end
-    return counts
+    return NS.CombineItemCountsForPlan and NS.CombineItemCountsForPlan(materialPlan, bags, bank)
 end
 
 local function replaceDisplayedCount(nativeText, total)
@@ -71,15 +61,23 @@ local function annotateRecipe(module, recipeID, isRecraft)
     local block = module.GetExistingBlock and module:GetExistingBlock(recipeID)
     if not block or type(block.GetExistingLine) ~= "function" then return end
 
-    -- Informational craft potential from bags plus verified personal bank.
-    -- This never changes Blizzard's objective completion state.
-    local counts = combinedCounts(requiredByItem)
-    local craftable = counts and NS.CountCraftsFromItems and NS.CountCraftsFromItems(requiredByItem, counts)
-    if type(craftable) == "number" and block.HeaderText and type(block.HeaderText.GetText) == "function" then
+    -- Informational potential uses bags, reagent bag, verified personal bank,
+    -- and only the explicitly whitelisted unlimited vendor supplies. It never
+    -- changes Blizzard's objective completion state or the owned-item lines.
+    local materialPlan = NS.GetRecipeMaterialPlan and NS.GetRecipeMaterialPlan(recipeID)
+    local counts = materialPlan and combinedPlanCounts(materialPlan)
+    local craftable = counts and NS.CountCraftsWithVendorSupplies and NS.CountCraftsWithVendorSupplies(materialPlan, counts)
+    local craftableText
+    if craftable == NS.UNBOUNDED_CRAFTS then
+        craftableText = "∞"
+    elseif type(craftable) == "number" then
+        craftableText = tostring(craftable)
+    end
+    if craftableText and block.HeaderText and type(block.HeaderText.GetText) == "function" then
         local header = block.HeaderText
         local nativeHeader = header:GetText()
         if type(nativeHeader) == "string" and nativeHeader ~= "" then
-            if not fitsNativeHeight(header, nativeHeader .. " [" .. craftable .. "]") then
+            if not fitsNativeHeight(header, nativeHeader .. " [" .. craftableText .. "]") then
                 header:SetText(nativeHeader)
             end
         end

@@ -8,6 +8,7 @@ local SLOT_ATLAS = {
 }
 local SLOT_TEXTURE = {
     bank = "Interface\\Minimap\\Tracking\\Banker",
+    vendor = "Interface\\Icons\\INV_Misc_Coin_01",
 }
 
 local function getRecipeID(row)
@@ -42,7 +43,40 @@ local function ensureSourceSlots(row)
             texture:SetTexture(SLOT_TEXTURE[sourceName])
         end
         texture:Hide()
-        slots[index] = { name = sourceName, texture = texture }
+        local slot = { name = sourceName, texture = texture }
+        if sourceName == "vendor" then
+            local countText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            countText:SetJustifyH("RIGHT")
+            countText:SetJustifyV("MIDDLE")
+            countText:SetTextColor(1, 0.82, 0)
+            countText:Hide()
+            slot.countText = countText
+
+            local hover = CreateFrame("Frame", nil, row)
+            hover:EnableMouse(true)
+            hover:SetAllPoints(texture)
+            hover:SetScript("OnEnter", function(owner)
+                local needs = row.__BarbaCraftVendorPurchaseNeeds
+                if type(needs) ~= "table" or not next(needs) or not GameTooltip then return end
+                GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+                GameTooltip:SetText("Fournitures à acheter", 1, 0.82, 0)
+                GameTooltip:AddLine("Total : " .. tostring(row.__BarbaCraftVendorPurchaseTotal or 0), 1, 1, 1)
+                local itemIDs = {}
+                for itemID in pairs(needs) do itemIDs[#itemIDs + 1] = itemID end
+                table.sort(itemIDs)
+                for _, itemID in ipairs(itemIDs) do
+                    local itemName = GetItemInfo and GetItemInfo(itemID)
+                    GameTooltip:AddDoubleLine(itemName or ("Objet #" .. itemID), tostring(needs[itemID]), 1, 1, 1, 1, 0.82, 0)
+                end
+                GameTooltip:Show()
+            end)
+            hover:SetScript("OnLeave", function()
+                if GameTooltip then GameTooltip:Hide() end
+            end)
+            hover:Hide()
+            slot.hover = hover
+        end
+        slots[index] = slot
     end
     row.__BarbaCraftSourceSlots = slots
     return slots
@@ -52,33 +86,63 @@ local function hideSourceSlots(row)
     local slots = ensureSourceSlots(row)
     for _, slot in ipairs(slots) do
         slot.texture:Hide()
+        if slot.hover then slot.hover:Hide() end
+        if slot.countText then slot.countText:Hide() end
     end
+    row.__BarbaCraftVendorLabelWidth = 0
+    row.__BarbaCraftVendorPurchaseNeeds = nil
+    row.__BarbaCraftVendorPurchaseTotal = nil
 end
 
-local function positionSourceSlots(row, activeSources)
+local function positionSourceSlots(row, activeSources, purchaseNeeds, purchaseTotal)
     local slots = ensureSourceSlots(row)
     local locked = row.LockedIcon
     local lockedWidth = locked and locked:IsShown() and locked:GetWidth() or 0
-    local rightBase = lockedWidth + ICON_GAP
+    local cursor = lockedWidth + ICON_GAP
+    local vendorLabelWidth = 0
 
-    for index, slot in ipairs(slots) do
+    if type(purchaseNeeds) == "table" and type(purchaseTotal) == "number" and purchaseTotal > 0 then
+        row.__BarbaCraftVendorPurchaseNeeds = purchaseNeeds
+        row.__BarbaCraftVendorPurchaseTotal = purchaseTotal
+    end
+
+    for index = #slots, 1, -1 do
+        local slot = slots[index]
         local texture = slot.texture
         texture:ClearAllPoints()
-        local offset = rightBase + (#slots - index) * (ICON_SIZE + ICON_GAP)
-        texture:SetPoint("RIGHT", row, "RIGHT", -offset, 0)
+        texture:SetPoint("RIGHT", row, "RIGHT", -cursor, 0)
         if activeSources[slot.name] then
             texture:Show()
+            if slot.hover then slot.hover:Show() end
         else
             texture:Hide()
+            if slot.hover then slot.hover:Hide() end
+        end
+
+        cursor = cursor + ICON_SIZE + ICON_GAP
+        if slot.name == "vendor" and slot.countText and row.__BarbaCraftVendorPurchaseTotal then
+            slot.countText:SetText("×" .. row.__BarbaCraftVendorPurchaseTotal)
+            vendorLabelWidth = math.ceil(slot.countText:GetStringWidth())
+            slot.countText:SetWidth(vendorLabelWidth)
+            slot.countText:ClearAllPoints()
+            slot.countText:SetPoint("RIGHT", texture, "LEFT", -ICON_GAP, 0)
+            slot.countText:Show()
+            cursor = cursor + vendorLabelWidth + ICON_GAP
+        elseif slot.countText then
+            slot.countText:Hide()
         end
     end
+    row.__BarbaCraftVendorLabelWidth = vendorLabelWidth
 end
 
 local function setCount(row, count)
     if not row.Count then
         return
     end
-    if count > 0 then
+    if count == NS.UNBOUNDED_CRAFTS then
+        row.Count:SetText(" [∞] ")
+        if row.__BarbaCraftHideCraftableCount then row.Count:Hide() else row.Count:Show() end
+    elseif count > 0 then
         row.Count:SetFormattedText(" [%d] ", count)
         if row.__BarbaCraftHideCraftableCount then
             row.Count:Hide()
@@ -114,7 +178,9 @@ local function layoutRow(row, reserveSourceSlots)
 
     local countWidth = count:IsShown() and (count:GetStringWidth() or 0) or 0
     local lockedWidth = row.LockedIcon and row.LockedIcon:IsShown() and (row.LockedIcon:GetWidth() or 0) or 0
-    local sourceReserve = reserveSourceSlots and (#NS.SourceOrder * ICON_SIZE + (#NS.SourceOrder + 1) * ICON_GAP) or 0
+    local sourceReserve = reserveSourceSlots and
+        (#NS.SourceOrder * ICON_SIZE + (#NS.SourceOrder + 1) * ICON_GAP + (row.__BarbaCraftVendorLabelWidth or 0) +
+            ((row.__BarbaCraftVendorLabelWidth or 0) > 0 and ICON_GAP or 0)) or 0
     local maximumLabelWidth = width - leftOffset - countWidth - lockedWidth - LABEL_PADDING - sourceReserve
     if maximumLabelWidth < 1 then
         maximumLabelWidth = 1
@@ -162,23 +228,50 @@ function NS.RefreshRecipeRow(row, itemCounts, refreshNative)
                 local combinedCount = combinedItems and NS.CountCraftsFromPlan(materialPlan, combinedItems)
                 local bankCount = bankItems and NS.CountCraftsFromPlan(materialPlan, bankItems) or 0
 
-                if combinedCount and combinedCount > 0 and bankCount ~= nil then
-                    local activeSources = NS.SelectCraftSourceIcons(bagCount, bankCount, combinedCount)
-                    if not activeSources then
-                        NS.RestoreNativeCount(row)
+                local vendorCount = combinedItems and NS.CountCraftsWithVendorSupplies(materialPlan, combinedItems)
+                if vendorCount == NS.UNBOUNDED_CRAFTS or (type(vendorCount) == "number" and vendorCount >= 0) then
+                    if combinedCount ~= nil and vendorCount ~= NS.UNBOUNDED_CRAFTS then
+                        vendorCount = math.max(combinedCount, vendorCount)
+                    end
+                    if vendorCount == NS.UNBOUNDED_CRAFTS then
+                        if bankCount ~= nil then
+                            local activeSources = NS.SelectCraftSourceIcons(bagCount, bankCount, combinedCount)
+                            if not activeSources then
+                                NS.RestoreNativeCount(row)
+                                layoutRow(row, false)
+                                return
+                            end
+                            setCount(row, vendorCount)
+                            positionSourceSlots(row, activeSources)
+                            layoutRow(row, true)
+                            return
+                        end
+                    elseif type(vendorCount) == "number" and bankCount ~= nil then
+                        local purchaseNeeds, purchaseTotal
+                        if NS.GetVendorPurchaseNeeds then
+                            purchaseNeeds, purchaseTotal = NS.GetVendorPurchaseNeeds(materialPlan, combinedItems, vendorCount)
+                        end
+                        if type(purchaseNeeds) == "table" and type(purchaseTotal) == "number" then
+                            local activeSources
+                            activeSources = NS.SelectCraftSourceIcons(bagCount, bankCount, combinedCount)
+                            if activeSources and purchaseTotal > 0 then activeSources.vendor = true end
+                            if not activeSources then
+                                NS.RestoreNativeCount(row)
+                                layoutRow(row, false)
+                                return
+                            end
+
+                            setCount(row, vendorCount)
+                            positionSourceSlots(row, activeSources, purchaseNeeds, purchaseTotal)
+                            layoutRow(row, true)
+                            return
+                        end
+                    elseif combinedCount == 0 then
+                        setCount(row, 0)
+                        positionSourceSlots(row, {})
                         layoutRow(row, false)
                         return
                     end
-
-                    setCount(row, combinedCount)
-                    positionSourceSlots(row, activeSources)
-                    layoutRow(row, true)
-                    return
-                elseif combinedCount == 0 then
-                    setCount(row, 0)
-                    positionSourceSlots(row, {})
-                    layoutRow(row, false)
-                    return
                 end
             elseif NS.ReportIssue then
                 if not row.__BarbaCraftCountRetryPending and not row.__BarbaCraftCountRetrying then

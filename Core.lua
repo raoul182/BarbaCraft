@@ -1,12 +1,12 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.4.1-alpha6"
+NS.Version = "0.4.2-alpha1"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
     bank = { texture = "Interface\\Minimap\\Tracking\\Banker", enabled = true },
-    vendor = { atlas = nil, enabled = false },
+    vendor = { texture = "Interface\\Icons\\INV_Misc_Coin_01", enabled = true },
 }
 
 local driver = CreateFrame("Frame")

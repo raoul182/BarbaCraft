@@ -79,13 +79,14 @@ local function addEdge(graph, from, to, capacity)
     graph[to][#graph[to] + 1] = reverse
 end
 
-local function canSatisfy(plan, itemCounts, crafts)
+local function canSatisfy(plan, itemCounts, crafts, unlimitedItemIDs)
     if crafts == 0 then return true end
 
     local itemIDs, itemSeen = {}, {}
     local totalDemand = 0
     for _, slot in ipairs(plan) do
         local demand = slot.quantity * crafts
+        if demand >= math.huge or totalDemand + demand >= math.huge then return nil end
         totalDemand = totalDemand + demand
         for _, itemID in ipairs(slot.itemIDs) do
             if not itemSeen[itemID] then
@@ -105,6 +106,7 @@ local function canSatisfy(plan, itemCounts, crafts)
     for index, itemID in ipairs(itemIDs) do
         local owned = itemCounts[itemID] or 0
         if not isNonNegativeInteger(owned) then return nil end
+        if unlimitedItemIDs and unlimitedItemIDs[itemID] then owned = totalDemand end
         local node = firstItem + index - 1
         itemNode[itemID] = node
         addEdge(graph, source, node, owned)
@@ -143,6 +145,204 @@ local function canSatisfy(plan, itemCounts, crafts)
         flow = flow + pushed
     end
     return flow == totalDemand
+end
+
+NS.UNBOUNDED_CRAFTS = NS.UNBOUNDED_CRAFTS or {}
+
+-- Uses only items explicitly catalogued as unlimited vendor supplies. The
+-- native inventory-only calculation above remains unchanged for verification.
+function NS.CountCraftsWithVendorSupplies(plan, itemCounts)
+    if type(plan) ~= "table" or #plan == 0 or type(itemCounts) ~= "table" then return nil end
+    local unlimited, everySlotHasUnlimited = {}, true
+    for _, slot in ipairs(plan) do
+        if not isPositiveInteger(slot.quantity) or type(slot.itemIDs) ~= "table" or #slot.itemIDs == 0 then return nil end
+        local hasUnlimited, seen = false, {}
+        for _, itemID in ipairs(slot.itemIDs) do
+            if not isPositiveInteger(itemID) then return nil end
+            if not seen[itemID] then
+                seen[itemID] = true
+                local supply = NS.GetVendorSupply and NS.GetVendorSupply(itemID)
+                if supply and supply.stock == "unlimited" then
+                    unlimited[itemID] = true
+                    hasUnlimited = true
+                end
+                local owned = itemCounts[itemID] or 0
+                if not isNonNegativeInteger(owned) then return nil end
+            end
+        end
+        if not hasUnlimited then everySlotHasUnlimited = false end
+    end
+
+    if everySlotHasUnlimited then return NS.UNBOUNDED_CRAFTS end
+
+    local upper = math.huge
+    for _, slot in ipairs(plan) do
+        local hasUnlimited, available, seen = false, 0, {}
+        for _, itemID in ipairs(slot.itemIDs) do
+            if not seen[itemID] then
+                seen[itemID] = true
+                if unlimited[itemID] then
+                    hasUnlimited = true
+                else
+                    available = available + (itemCounts[itemID] or 0)
+                    if available >= math.huge then return nil end
+                end
+            end
+        end
+        if not hasUnlimited then
+            upper = math.min(upper, math.floor(available / slot.quantity))
+        end
+    end
+    if upper == math.huge then return NS.UNBOUNDED_CRAFTS end
+    if upper == 0 then return 0 end
+
+    local low, high = 0, upper
+    while low < high do
+        local middle = math.floor((low + high + 1) / 2)
+        local feasible = canSatisfy(plan, itemCounts, middle, unlimited)
+        if feasible == nil then return nil end
+        if feasible then low = middle else high = middle - 1 end
+    end
+    return low
+end
+
+-- Finds the least number of whitelisted vendor items that must be bought to
+-- satisfy a fixed craft count. Owned items (including owned vendor supplies)
+-- have zero cost; only additional vendor units have cost one. This min-cost
+-- flow handles shared alternatives without counting one item twice.
+function NS.GetVendorPurchaseNeeds(plan, itemCounts, crafts)
+    if type(plan) ~= "table" or #plan == 0 or type(itemCounts) ~= "table" or
+        not isNonNegativeInteger(crafts) then
+        return nil
+    end
+    if crafts == 0 then return {}, 0 end
+
+    local itemIDs, itemSeen = {}, {}
+    local totalDemand = 0
+    for _, slot in ipairs(plan) do
+        if type(slot) ~= "table" or not isPositiveInteger(slot.quantity) or
+            type(slot.itemIDs) ~= "table" or #slot.itemIDs == 0 then
+            return nil
+        end
+        local demand = slot.quantity * crafts
+        if demand >= math.huge or totalDemand + demand >= math.huge then return nil end
+        totalDemand = totalDemand + demand
+        for _, itemID in ipairs(slot.itemIDs) do
+            if not isPositiveInteger(itemID) then return nil end
+            if not itemSeen[itemID] then
+                itemSeen[itemID] = true
+                itemIDs[#itemIDs + 1] = itemID
+            end
+        end
+    end
+
+    local source, firstItem = 1, 2
+    local firstSlot = firstItem + #itemIDs
+    local sink = firstSlot + #plan
+    local graph = {}
+    for node = 1, sink do graph[node] = {} end
+
+    local function addCostEdge(from, to, capacity, cost)
+        local forward = {
+            to = to,
+            capacity = capacity,
+            originalCapacity = capacity,
+            cost = cost,
+            reverse = #graph[to] + 1,
+        }
+        local reverse = {
+            to = from,
+            capacity = 0,
+            cost = -cost,
+            reverse = #graph[from] + 1,
+        }
+        graph[from][#graph[from] + 1] = forward
+        graph[to][#graph[to] + 1] = reverse
+        return forward
+    end
+
+    local itemNode, purchaseEdges = {}, {}
+    for index, itemID in ipairs(itemIDs) do
+        local owned = itemCounts[itemID] or 0
+        if not isNonNegativeInteger(owned) then return nil end
+        local node = firstItem + index - 1
+        itemNode[itemID] = node
+        addCostEdge(source, node, owned, 0)
+        if NS.GetVendorSupply and NS.GetVendorSupply(itemID) then
+            purchaseEdges[itemID] = addCostEdge(source, node, totalDemand, 1)
+        end
+    end
+
+    for slotIndex, slot in ipairs(plan) do
+        local slotNode = firstSlot + slotIndex - 1
+        local demand = slot.quantity * crafts
+        addCostEdge(slotNode, sink, demand, 0)
+        local seen = {}
+        for _, itemID in ipairs(slot.itemIDs) do
+            if not seen[itemID] then
+                addCostEdge(itemNode[itemID], slotNode, demand, 0)
+                seen[itemID] = true
+            end
+        end
+    end
+
+    local flow = 0
+    while flow < totalDemand do
+        local distance, previousNode, previousEdge = {}, {}, {}
+        distance[source] = 0
+        for _ = 1, sink - 1 do
+            local changed = false
+            for node = 1, sink do
+                if distance[node] ~= nil then
+                    for edgeIndex, edge in ipairs(graph[node]) do
+                        if edge.capacity > 0 then
+                            local candidate = distance[node] + edge.cost
+                            if distance[edge.to] == nil or candidate < distance[edge.to] then
+                                distance[edge.to] = candidate
+                                previousNode[edge.to] = node
+                                previousEdge[edge.to] = edgeIndex
+                                changed = true
+                            end
+                        end
+                    end
+                end
+            end
+            if not changed then break end
+        end
+
+        if distance[sink] == nil then return nil end
+        local pushed = totalDemand - flow
+        local node = sink
+        while node ~= source do
+            local parent = previousNode[node]
+            local edgeIndex = previousEdge[node]
+            if not parent or not edgeIndex then return nil end
+            pushed = math.min(pushed, graph[parent][edgeIndex].capacity)
+            node = parent
+        end
+        if pushed <= 0 then return nil end
+
+        node = sink
+        while node ~= source do
+            local parent = previousNode[node]
+            local edgeIndex = previousEdge[node]
+            local edge = graph[parent][edgeIndex]
+            edge.capacity = edge.capacity - pushed
+            graph[node][edge.reverse].capacity = graph[node][edge.reverse].capacity + pushed
+            node = parent
+        end
+        flow = flow + pushed
+    end
+
+    local needs, total = {}, 0
+    for itemID, edge in pairs(purchaseEdges) do
+        local purchased = edge.originalCapacity - edge.capacity
+        if purchased > 0 then
+            needs[itemID] = purchased
+            total = total + purchased
+        end
+    end
+    return needs, total
 end
 
 function NS.CountCraftsFromPlan(plan, itemCounts)

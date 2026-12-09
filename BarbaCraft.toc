@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BarbaCraft
-## Notes: Combine les sacs et la banque personnelle pour les recettes.
-## Version: 0.4.1-alpha6
+## Notes: Combine les sacs, la banque et les fournitures de métier illimitées pour les recettes.
+## Version: 0.4.2-alpha1
 ## SavedVariablesPerCharacter: BarbaCraftDB
 ## LoadOnDemand: 0
 ## AllowLoad: game
@@ -11,6 +11,7 @@ Inventory.lua
 Bank.lua
 Recipes.lua
 RecipeSources.lua
+VendorSupplies.lua
 ComponentDetails.lua
 RecipeRows.lua
 RecipeTracker.lua
