@@ -100,7 +100,7 @@ local function reagentSlot(itemID, name, alternatives, width)
     return slot
 end
 
-local leatherSlot = reagentSlot(4234, "0 / 4 Cuir léger")
+local leatherSlot = reagentSlot(4234, "20 / 4 Cuir léger")
 local threadSlot = reagentSlot(2321, "0 / 2 Bobine de fil raffiné", { { itemID = 2321 }, { itemID = 2320 } }, 180)
 threadSlot.top = -100
 local form = frame()
@@ -118,15 +118,17 @@ assert(namespace.RefreshComponentDetails(form), "component details refresh succe
 local leatherIndicators = leatherSlot.__BarbaCraftIndicators
 assert(leatherIndicators.bag.Count.text == "1", "bag icon displays actual carried leather quantity")
 assert(leatherIndicators.bank.Count.text == "2", "bank icon displays actual verified bank leather quantity")
-assert(leatherSlot.Name.text == "Cuir léger", "native component quantity prefix is removed from its localized name")
+assert(leatherSlot.Name.text == "20 / 4 Cuir léger", "resolving the tooltip name never changes Blizzard's native quantity/name label")
 assert(leatherIndicators["vendor:4234"] == nil, "non-vendor leather has no supplier icon")
 leatherIndicators.bag.scripts.OnEnter(leatherIndicators.bag)
-assert(GameTooltip.lines[1] == "Cuir léger : 1 dans vos sacs.", "bag tooltip uses the component's native localized name")
+assert(GameTooltip.lines[1] == "Cuir léger : 1 dans vos sacs.", "bag tooltip uses a cleaned copy of the component's native localized name")
 GameTooltip.lines = {}
 leatherIndicators.bank.scripts.OnEnter(leatherIndicators.bank)
-assert(GameTooltip.lines[1] == "Cuir léger : 2 en banque.", "bank tooltip uses the component's native localized name")
+assert(GameTooltip.lines[1] == "Cuir léger : 2 en banque.", "bank tooltip uses a cleaned copy of the component's native localized name")
+assert(leatherSlot.Name.text == "20 / 4 Cuir léger", "tooltip name cleanup leaves the native component label unchanged")
 
 local threadIndicators = threadSlot.__BarbaCraftIndicators
+assert(threadSlot.Name.text == "0 / 2 Bobine de fil raffiné", "resolving an alternative vendor tooltip name leaves the native component label unchanged")
 assert(threadIndicators.bag.Count.text == "4", "bag icon displays owned thread units")
 assert(threadIndicators.bank.Count.text == "0", "bank icon displays zero from a verified bank snapshot")
 local vendor = threadIndicators["vendor:2321"]

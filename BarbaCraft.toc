@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BarbaCraft
 ## Notes: Combine les sacs, la banque et les fournitures de métier illimitées pour les recettes.
-## Version: 0.4.2-alpha3
+## Version: 0.4.2-alpha4
 ## SavedVariablesPerCharacter: BarbaCraftDB
 ## LoadOnDemand: 0
 ## AllowLoad: game

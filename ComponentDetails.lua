@@ -333,21 +333,17 @@ local function getSlotItemIDs(slot, planSlot)
     return ids, schematic
 end
 
-local function showNameOnly(slot)
+local function cacheLocalizedName(slot)
     if not slot.Name then return end
     local schematic = slot.GetReagentSlotSchematic and slot:GetReagentSlotSchematic()
     local reagent = slot.GetReagent and slot:GetReagent()
     reagent = reagent or (schematic and schematic.reagents and schematic.reagents[1])
     local itemID = reagent and reagent.itemID
-    local name = itemID and NS.GetLocalizedComponentName(itemID, nativeComponentName(slot, itemID))
-    if not name then return end
-    local form = trackedSlots[slot]
-    if form and slot.Name.SetWidth then
-        slot.Name:SetWidth(getAvailableWidth(slot, form))
-        slot.Name:SetWordWrap(false)
+    if itemID then
+        -- Resolve from a cleaned copy for BarbaCraft tooltips. Blizzard's Name
+        -- FontString owns the native quantity/name label and must stay intact.
+        NS.GetLocalizedComponentName(itemID, nativeComponentName(slot, itemID))
     end
-    local color = slot.GetNameColor and slot:GetNameColor()
-    slot.Name:SetText(color and color.WrapTextInColorCode and color:WrapTextInColorCode(name) or name)
 end
 
 local function getPersonalForm()
@@ -433,7 +429,7 @@ function NS.RefreshComponentDetails(form)
 
         if hasIndicator then
             slot:SetHeight(DETAIL_SLOT_HEIGHT + layout.line * (ICON_SIZE + ICON_GAP))
-            showNameOnly(slot)
+            cacheLocalizedName(slot)
         else
             slot:SetHeight(BASE_SLOT_HEIGHT)
         end
@@ -483,12 +479,12 @@ function NS.TryInstallComponentDetailsHook()
     return ok
 end
 
--- Kept separate so the label-only refresh can continue to hook the Blizzard
--- reagent-slot update without adding text or changing Blizzard's own elements.
+-- Cache the localized name after Blizzard updates a reagent slot without
+-- changing Blizzard's quantity/name label or any of its layout properties.
 installNameOnlyHook = function()
     if nameHooked or type(ProfessionsReagentSlotMixin) ~= "table" or
         type(ProfessionsReagentSlotMixin.Update) ~= "function" or type(hooksecurefunc) ~= "function" then return false end
-    local ok = pcall(hooksecurefunc, ProfessionsReagentSlotMixin, "Update", showNameOnly)
+    local ok = pcall(hooksecurefunc, ProfessionsReagentSlotMixin, "Update", cacheLocalizedName)
     nameHooked = ok
     return ok
 end
