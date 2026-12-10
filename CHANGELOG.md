@@ -1,5 +1,12 @@
 # Changelog / Historique
 
+## 0.5.0-alpha1
+
+- Ajout d'une page de réputation des marchands isolée dans la fenêtre Forever.
+- Ajout d'un résolveur conservateur qui maintient les disponibilités inconnues à l'état inconnu.
+- Catalogue de production laissé vide jusqu'à vérification des objets, quêtes, récompenses et noms Forever.
+- Ajout de tests sur le catalogue vérifié et les plafonds de livraison.
+
 ## 0.4.2-alpha5
 
 - Amélioration de la disposition des composants dans la fenêtre des métiers.
