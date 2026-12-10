@@ -7,6 +7,7 @@ local ICON_SCALE = 1.15
 local ICON_SIZE = 14 * ICON_SCALE
 local ICON_GAP = 6 * ICON_SCALE
 local ICON_TEXT_GAP = 2 * ICON_SCALE
+local BASE_SLOT_WIDTH = 180
 local NAME_LEFT = 46
 local NAME_RIGHT_GAP = 8
 local NAME_TOP_PADDING = 7
@@ -17,6 +18,7 @@ local hooked = false
 local nameHooked = false
 local trackedSlots = setmetatable({}, { __mode = "k" })
 local nativeNameLayouts = setmetatable({}, { __mode = "k" })
+local nativeSlotLayouts = setmetatable({}, { __mode = "k" })
 local installNameOnlyHook
 local localizedItemNames = {}
 local pendingItemNameLoads = {}
@@ -273,6 +275,36 @@ local function restoreNativeNameLayout(slot)
     if type(layout.height) == "number" and name.SetHeight then name:SetHeight(layout.height) end
 end
 
+local function captureNativeSlotLayout(slot)
+    if not slot or nativeSlotLayouts[slot] then return end
+    local layout = {
+        width = slot.GetWidth and slot:GetWidth() or BASE_SLOT_WIDTH,
+        height = slot.GetHeight and slot:GetHeight() or BASE_SLOT_HEIGHT,
+        buttonPoints = {},
+    }
+    local button = slot.Button
+    local pointCount = button and button.GetNumPoints and button:GetNumPoints() or 0
+    for index = 1, pointCount do
+        layout.buttonPoints[#layout.buttonPoints + 1] = { button:GetPoint(index) }
+    end
+    nativeSlotLayouts[slot] = layout
+end
+
+local function restoreNativeSlotLayout(slot)
+    local layout = slot and nativeSlotLayouts[slot]
+    if not layout then return end
+    if slot.SetWidth then slot:SetWidth(layout.width) end
+    if slot.SetHeight then slot:SetHeight(layout.height) end
+
+    local button = slot.Button
+    if button and button.ClearAllPoints then
+        button:ClearAllPoints()
+        for _, point in ipairs(layout.buttonPoints) do
+            button:SetPoint(unpack(point))
+        end
+    end
+end
+
 local function getNativeLayoutSlots(form, slots)
     local layoutSlots = {}
     local salvage = form.salvageSlot
@@ -343,6 +375,7 @@ local function setComponentNameLayout(slot, width)
 
     captureNativeNameLayout(slot)
     if name.SetWidth then name:SetWidth(width) end
+    if name.SetWordWrap then name:SetWordWrap(true) end
     local textHeight = name.GetStringHeight and name:GetStringHeight()
     if type(textHeight) ~= "number" or textHeight <= 0 then
         textHeight = name.GetHeight and name:GetHeight() or 36
@@ -353,6 +386,69 @@ local function setComponentNameLayout(slot, width)
     if name.SetPoint then name:SetPoint("TOPLEFT", slot, "TOPLEFT", NAME_LEFT, -NAME_TOP_PADDING) end
     if name.SetHeight then name:SetHeight(textHeight) end
     return textHeight
+end
+
+local function anchorComponentImageTopLeft(slot)
+    local button = slot and slot.Button
+    if not button or not button.ClearAllPoints or not button.SetPoint then return end
+    button:ClearAllPoints()
+    button:SetPoint("TOPLEFT", slot, "TOPLEFT", 0, 0)
+end
+
+local function getNativeSlotRows(slots)
+    local rows = {}
+    for _, slot in ipairs(slots or {}) do
+        local left = getFrameEdge(slot, "GetLeft")
+        local top = getFrameEdge(slot, "GetTop")
+        if type(left) ~= "number" or type(top) ~= "number" then return nil end
+
+        local row
+        for _, candidate in ipairs(rows) do
+            if math.abs(candidate.nativeTop - top) < 1 then
+                row = candidate
+                break
+            end
+        end
+        if not row then
+            row = { nativeTop = top, items = {} }
+            rows[#rows + 1] = row
+        end
+        row.items[#row.items + 1] = { slot = slot, nativeLeft = left }
+    end
+
+    table.sort(rows, function(left, right) return left.nativeTop > right.nativeTop end)
+    for _, row in ipairs(rows) do
+        table.sort(row.items, function(left, right) return left.nativeLeft < right.nativeLeft end)
+    end
+    return rows
+end
+
+local function layoutVariableHeightRows(form, rows)
+    local container = form and form.Reagents
+    local containerLeft = getFrameEdge(container, "GetLeft")
+    local containerTop = getFrameEdge(container, "GetTop")
+    if type(containerLeft) ~= "number" or type(containerTop) ~= "number" or not rows or #rows == 0 then
+        return false
+    end
+
+    local rowTop = rows[1].nativeTop
+    for _, row in ipairs(rows) do
+        local rowHeight = BASE_SLOT_HEIGHT
+        for _, item in ipairs(row.items) do
+            local slotHeight = item.slot.GetHeight and item.slot:GetHeight() or BASE_SLOT_HEIGHT
+            rowHeight = math.max(rowHeight, slotHeight or BASE_SLOT_HEIGHT)
+        end
+
+        for _, item in ipairs(row.items) do
+            local slot = item.slot
+            slot:ClearAllPoints()
+            slot:SetPoint("TOPLEFT", container, "TOPLEFT", item.nativeLeft - containerLeft, rowTop - containerTop)
+        end
+        rowTop = rowTop - rowHeight - 5
+    end
+
+    if container.Layout then pcall(container.Layout, container) end
+    return true
 end
 
 local function displayIndicator(slot, form, entry, layout)
@@ -429,7 +525,7 @@ function NS.RefreshComponentDetails(form)
     for slot, owner in pairs(trackedSlots) do
         if owner == form then
             hideIndicators(slot)
-            slot:SetHeight(BASE_SLOT_HEIGHT)
+            restoreNativeSlotLayout(slot)
             restoreNativeNameLayout(slot)
         end
     end
@@ -439,7 +535,8 @@ function NS.RefreshComponentDetails(form)
     if type(slots) ~= "table" then return false end
     for _, slot in ipairs(slots) do
         hideIndicators(slot)
-        slot:SetHeight(BASE_SLOT_HEIGHT)
+        captureNativeSlotLayout(slot)
+        restoreNativeSlotLayout(slot)
         captureNativeNameLayout(slot)
         restoreNativeNameLayout(slot)
     end
@@ -469,6 +566,11 @@ function NS.RefreshComponentDetails(form)
 
     local planIndex, vendorDisplayed = 0, {}
     local layoutSlots = getNativeLayoutSlots(form, slots)
+    local nativeRows = getNativeSlotRows(layoutSlots)
+    local componentWidths = {}
+    for _, slot in ipairs(slots) do
+        componentWidths[slot] = getComponentDisplayWidth(slot, form, layoutSlots)
+    end
     for _, slot in ipairs(slots) do
         hideIndicators(slot)
         local schematic = slot.GetReagentSlotSchematic and slot:GetReagentSlotSchematic()
@@ -481,7 +583,9 @@ function NS.RefreshComponentDetails(form)
         itemIDs, schematic = getSlotItemIDs(slot, planSlot)
         local selected = slot.GetReagent and slot:GetReagent()
         local selectedID = selected and selected.itemID or itemIDs[1]
-        local availableWidth = getComponentDisplayWidth(slot, form, layoutSlots)
+        local availableWidth = componentWidths[slot]
+        if slot.SetWidth then slot:SetWidth(availableWidth + NAME_LEFT + NAME_RIGHT_GAP) end
+        anchorComponentImageTopLeft(slot)
         local nameHeight = setComponentNameLayout(slot, availableWidth)
         local layout = { offset = 0, line = 0, availableWidth = availableWidth, nameHeight = nameHeight }
         local hasIndicator = false
@@ -519,7 +623,9 @@ function NS.RefreshComponentDetails(form)
             slot:SetHeight(math.max(BASE_SLOT_HEIGHT, NAME_TOP_PADDING + nameHeight + SLOT_BOTTOM_PADDING))
         end
     end
-    relayoutNativeReagentSlots(form, slots)
+    if not layoutVariableHeightRows(form, nativeRows) then
+        relayoutNativeReagentSlots(form, slots)
+    end
     return true
 end
 

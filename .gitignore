@@ -1,13 +1,19 @@
-# Local and generated data
+# Horodatées et SavedVariables : conservées dans le dossier, hors dépôt Git.
 /backups/
 /SavedVariables/
-/dist/
+
+# Fichiers temporaires et sauvegardes d'éditeurs.
 *.tmp
 *.log
 *.bak
 *.swp
 *.swo
 *~
+
+# Métadonnées Windows/macOS.
 Thumbs.db
 .DS_Store
 Desktop.ini
+
+# Préparation locale des publications et archives générées.
+/dist/
