@@ -32,3 +32,12 @@
 
 - Ajout des fournitures ordinaires confirmées via une liste blanche.
 - Calcul des fabrications potentielles avec les inventaires vérifiés et protection des composants limitants.
+## 0.5.0-alpha2
+
+- Ajout du catalogue Forever des caisses de ravitaillement et des commandes d'artisan identifiées par leur ID.
+- Récupération des noms localisés et des icônes depuis le client Forever.
+- Maintien à l'état inconnu des exigences, plafonds, récompenses, factions et PNJ non vérifiés individuellement.
+- Séparation des caisses à remplir, scellées et d'état générique inconnu.
+- Réutilisation des lecteurs existants des sacs et de la banque vérifiée, avec actualisation sur les événements d'inventaire.
+- Ajout de tests sur les plages d'ID, leurs lacunes, les variantes, les noms localisés et les données de banque inconnues.
+

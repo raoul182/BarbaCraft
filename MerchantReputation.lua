@@ -39,7 +39,7 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
         if known > 0 then
             entries[#entries + 1] = {
                 record = record,
-                name = record.name,
+                name = NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record),
                 ownedKnown = known,
                 ownedUncertain = bags == nil or bank == nil,
                 bagsUnknown = bags == nil,

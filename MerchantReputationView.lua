@@ -228,7 +228,7 @@ function View:RefreshList()
             for _, entry in ipairs(self.entries or {}) do
                 local record = entry.record
                 local recordCategory = record and record.category
-                local name = entry.name or (record and record.name) or ""
+                local name = entry.name or (record and NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or (record and record.name) or ""
                 if recordCategory == category.key and string.find(string.lower(name), query, 1, true) then
                     any = true
                     local row = rowButton(self, #self.rows + 1)
@@ -237,10 +237,7 @@ function View:RefreshList()
                     row:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 2, y)
                     row:SetPoint("RIGHT", self.listContent, "RIGHT", -2, 0)
                     row.record = record
-                    local icon = record.icon
-                    if not icon and C_Item and type(C_Item.GetItemIconByID) == "function" then
-                        icon = C_Item.GetItemIconByID(record.itemID)
-                    end
+                    local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
                     row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                     row.Name:SetText(name ~= "" and name or ("Objet " .. tostring(record.itemID)))
                     local state = entry.delivery and entry.delivery.state or "unknown"
@@ -301,8 +298,8 @@ function View:RefreshDetails()
         return
     end
 
-    local title = record.name or (type(itemName(record.itemID, record)) == "string" and itemName(record.itemID, record)) or ("Objet " .. tostring(record.itemID))
-    local icon = record.icon or (C_Item and type(C_Item.GetItemIconByID) == "function" and C_Item.GetItemIconByID(record.itemID))
+    local title = (NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or record.name or ("Objet " .. tostring(record.itemID))
+    local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
     self.detailIcon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     self.detailTitle:SetText(title)
 

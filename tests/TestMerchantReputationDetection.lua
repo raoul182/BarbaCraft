@@ -1,5 +1,5 @@
 local namespace = {
-    MerchantReputationData = { catalogVerified = false, recordsByItemID = {} },
+    MerchantReputationData = { catalogVerified = true, recordsByItemID = {} },
 }
 namespace.MerchantDeliveryState = { UNKNOWN = "unknown" }
 namespace.GetMerchantReputationRecords = function()
@@ -12,14 +12,20 @@ namespace.EvaluateMerchantDelivery = function(_, facts)
     return { state = "unknown" }
 end
 
+local drivers = {}
 CreateFrame = function()
     local frame = { events = {} }
     function frame:RegisterEvent(event) self.events[#self.events + 1] = event end
     function frame:SetScript(name, callback) self[name] = callback end
+    drivers[#drivers + 1] = frame
     return frame
 end
 
 assert(loadfile("MerchantReputation.lua"))("BarbaCraft", namespace)
+local eventSet = {}
+for _, event in ipairs(drivers[1].events) do eventSet[event] = true end
+assert(eventSet.BAG_UPDATE_DELAYED and eventSet.BANKFRAME_OPENED and eventSet.BANKFRAME_CLOSED and eventSet.PLAYERBANKSLOTS_CHANGED,
+    "bag and bank changes trigger automatic data refreshes")
 
 local bagOnly = namespace.BuildMerchantReputationOwnedEntries({ [101] = 2 }, nil)
 assert(#bagOnly == 1 and bagOnly[1].record.itemID == 101,

@@ -1,52 +1,40 @@
-# BarbaCraft 0.5.0 — Merchant Reputation data research
+# BarbaCraft 0.5.0-alpha2 — Forever item identification
 
-Status: research only; no item or quest records are approved for the production catalog.
+Target client: WoW Forever 1.60.1.71346. This catalog is limited to Forever item IDs. It does not import Classic or Retail records.
 
-## Build scope
+## Catalog entries
 
-The target is WoW Forever 1.60.1.71346 (`wowf`). The interface-code reference is the
-Forever export at `reckhou/WoWBlzCode` commit `f3b59e71439cbcdf36201f25943193b9d91408a6`.
-Retail and Classic data must not be used as automatic fallbacks.
+| Category | IDs | Count | Classification currently supported |
+| --- | --- | ---: | --- |
+| Crates | 248682–248699, 248702–248713 | 30 | Typed, unfilled Waylaid Crates |
+| Crates | 248765–248779 | 15 | Sealed crate items; exact sealed subtype remains unverified |
+| Crates | 248549 | 1 | Generic Waylaid Crate; state unknown |
+| Orders | 264011–264160 | 150 | Craftsman's Writ items; per-item order requirements unknown |
 
-## Confirmed system-level facts
+The 248700–248701 gap is intentionally excluded. Typed crates and sealed crates are separate records and are never merged. Names and icons are obtained at runtime with `C_Item.GetItemNameByID` and `C_Item.GetItemIconByID`, allowing the Forever client's French localization to supply the displayed values. If an item's client data is not cached, the view falls back to its numeric ID/question icon rather than inventing a French label.
 
-- Forever has Craftsman's Writs and Waylaid Crates as separate delivery systems.
-- Craftsman's Writ quests became one-time completions in Blizzard's 2026-12-08 hotfix.
-- The hotfix lists 175/225/300 reputation for Journeyman/Expert/Artisan writs and
-  separately defines two multi-delivery quests with their own rewards.
-- A crate's stock state and its accepted material alternatives matter; an empty crate
-  cannot be treated as a delivery-ready crate.
+## Verification basis and confidence
 
-## Candidate IDs (not verified for production)
+- The Forever client-text/item index identifies 31 crate items (248549, 248682–248699, 248702–248713), 15 sealed crates (248765–248779), Merchant's Favor currency 3402, and the two relevant factions. The article explains which data came from the 1.60.1 client text and which came from community reports; only item identity/range is used in this catalog.
+- Wowhead's Forever item record for 248683 directly shows a typed, unfilled crate, its use effect, and fill alternatives. The Forever guide describes the transformation into a sealed crate and warns that fill options vary by crate.
+- A Forever-specific add-on documents IDs 248682–248713 and Craftsman's Writ IDs 264011–264160, explicitly distinguishing them from SoD/Classic systems. This is a corroborating community source, not a Blizzard primary source.
+- A Forever Writ item record (264011) confirms that it starts a quest and carries the order tooltip. A Forever Writ guide states writ quests are one-time, but does not establish a quest ID or requirement for every item.
+- Forever's December 8, 2026 hotfix distinguishes one-time writ completions and separate three-crate / three-writ multi-delivery quests. Their rewards are not copied onto individual item records.
 
-A Forever addon index reports candidate item-ID ranges 248682–248713 for Waylaid crates
-and 264011–264160 for Craftsman's Writs. This is a third-party index lead, not primary
-verification of each ID, French name, state, requirement, completion restriction, or
-reward. These ranges are deliberately absent from `MerchantReputationData.lua` until
-cross-checked against the exact Forever client data and in-game item/quest behavior.
+Confidence is high for the item-ID families' identity as Forever content, moderate for exhaustive membership of the stated ranges, and deliberately unknown for the individual French item names until read from the user's running game client. Runtime name/icon calls are the source of truth for presentation.
 
-Lead source: [Raik's Easy Waylaids](https://www.curseforge.com/wow/addons/raiks-easy-waylaids).
-The system-level hotfix notes are published by
-[Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24315281/wow-forever-hotfixes-december-8-2026).
+## Data deliberately left unknown
 
-## Required record fields before production inclusion
+No item has guessed ingredient alternatives, quantities, quest ID, one-time completion status, item-specific reputation/currency/money rewards, faction, NPC, or maximum delivery count. The confirmed global writ reputation tiers and multi-delivery quest rewards are not attached to individual writs. The sealed crate family has multiple visually similar IDs; tier/quality mapping is not inferred from item ID order. Crate filling requirements and results remain unknown even if the crate is identified as typed/unfilled.
 
-- Exact Forever item ID and French client name/icon.
-- Category and state (sealed, unfilled, stocked, or writ variant).
-- Quest ID and whether completion is unique, plus a reliable completed-quest check.
-- Required item alternatives and quantities, including bind/equipment constraints.
-- Individual reputation/currency/money/item rewards, separate from multi-delivery quest rewards.
-- Faction ID and delivery NPC/location where verified.
-- Source, build, verification date, and confidence for every field.
+As a result, every catalog entry remains in the gray `?` state for delivery potential. Identifying that an owned item belongs to a verified family does not assert that it can currently be turned in. The list only appears for positively detected ownership. A nil bank snapshot remains unknown; alpha2 reuses BarbaCraft's existing verified-bank reader without altering its semantics.
 
-## Verification gates
+## Non-intrusive in-game verification plan
 
-1. Cross-check candidate records against exported Forever item and quest data for build 1.60.1.71346.
-2. Confirm localized tooltip/objective text and live state transitions in the client.
-3. Test item-start, completed and duplicate writ cases, and each crate state.
-4. Only then mark each record `verified = true` and allow it into the UI.
+On a copy of the development build after the current taint observation period is reviewed, add a read-only diagnostic mode that records only observed item ID, localized name, item link, tooltip text shown by the client, item count/source, and whether the related quest is in the log/completed. Capture each item in bags, then bank with the bank open and confirmed. For each crate state, capture before use, after filling, and after turn-in; do not automate clicks or deliveries. For writs, capture the item tooltip and quest objectives/reward panel before acceptance/turn-in, and compare the completed-quest state. Record individual delivery reward separately from the multi-delivery quest reward. Do not copy account names or unrelated inventory data into the catalog.
 
-## Data schema draft
+The client build's exported UI code provides item-name/icon APIs and bag/bank/inventory/quest/faction event names. It does not itself provide the server-authored contents of every Forever quest. Therefore it cannot substitute for collecting actual item/quest data from the Forever client.
 
-Verified records will include itemID, 
-ame (French), icon, category (orders or crates), equirements (rows with quantity and itemIDs alternatives), completion restrictions, deliveryCap, individual rewards, faction, and an optional verified delivery NPC. Every field remains blank or unknown until its source is validated.
+## Automated coverage
+
+Tests cover all included ranges and the excluded gap, distinct filled/sealed/generic variant classes, unknown delivery metadata, client-localized name/icon lookup, positive-only ownership detection, unknown bank behavior, and registration of bag/bank refresh events. They do not prove live server quest requirements or that every ID in each broad source range is obtainable on the live realm.
