@@ -27,6 +27,10 @@ local function frame()
     function value:SetWidth(width) self.width = width end
     function value:SetSize(width, height) self.width, self.height = width, height end
     function value:GetWidth() return self.width end
+    function value:GetLeft() return self.left end
+    function value:GetRight() return type(self.left) == "number" and type(self.width) == "number" and self.left + self.width or nil end
+    function value:GetTop() return self.top end
+    function value:GetBottom() return type(self.top) == "number" and type(self.height) == "number" and self.top - self.height or nil end
     function value:EnableMouse() end
     function value:CreateTexture()
         local texture = {}
@@ -80,7 +84,13 @@ local function reagentSlot(itemID, name, alternatives, width)
     local slot = { Name = fontString(), height = 50 }
     slot.Name:SetText(name)
     slot.width = width or 260
+    slot.left = 0
+    slot.top = 0
     function slot:GetWidth() return self.width end
+    function slot:GetLeft() return self.left end
+    function slot:GetRight() return self.left + self.width end
+    function slot:GetTop() return self.top end
+    function slot:GetBottom() return self.top - self.height end
     function slot:GetReagentSlotSchematic()
         return { required = true, reagents = alternatives or { { itemID = itemID } } }
     end
@@ -90,14 +100,15 @@ local function reagentSlot(itemID, name, alternatives, width)
     return slot
 end
 
-local leatherSlot = reagentSlot(4234, "Cuir léger")
-local threadSlot = reagentSlot(2321, "Bobine de fil raffiné", { { itemID = 2321 }, { itemID = 2320 } }, 180)
+local leatherSlot = reagentSlot(4234, "0 / 4 Cuir léger")
+local threadSlot = reagentSlot(2321, "0 / 2 Bobine de fil raffiné", { { itemID = 2321 }, { itemID = 2320 } }, 180)
+threadSlot.top = -100
 local form = frame()
 form.transaction = {}
 form.recipeSchematic = {}
 form.currentRecipeInfo = { recipeID = 101 }
 form.reagentSlots = { [1] = { leatherSlot, threadSlot } }
-form.Reagents = { Layout = function() end }
+form.Reagents = { Layout = function() end, GetRight = function() return 400 end }
 function form:GetRecipeInfo() return { recipeID = 101 } end
 ProfessionsFrame = { CraftingPage = { SchematicForm = form } }
 
@@ -107,6 +118,7 @@ assert(namespace.RefreshComponentDetails(form), "component details refresh succe
 local leatherIndicators = leatherSlot.__BarbaCraftIndicators
 assert(leatherIndicators.bag.Count.text == "1", "bag icon displays actual carried leather quantity")
 assert(leatherIndicators.bank.Count.text == "2", "bank icon displays actual verified bank leather quantity")
+assert(leatherSlot.Name.text == "Cuir léger", "native component quantity prefix is removed from its localized name")
 assert(leatherIndicators["vendor:4234"] == nil, "non-vendor leather has no supplier icon")
 leatherIndicators.bag.scripts.OnEnter(leatherIndicators.bag)
 assert(GameTooltip.lines[1] == "Cuir léger : 1 dans vos sacs.", "bag tooltip uses the component's native localized name")
@@ -141,8 +153,18 @@ eventFrame.scripts.OnEvent(eventFrame, "ITEM_DATA_LOAD_RESULT", 2320, true)
 local alternateVendor = threadIndicators["vendor:2320"]
 assert(alternateVendor, "alternative supplier component receives its own icon")
 assert(alternateVendor.point[2] == threadSlot and vendor.point[2] == threadSlot, "source icons remain anchored to their own component row")
-assert(alternateVendor.point[5] < vendor.point[5], "overflowing source groups wrap within the component column")
+assert(alternateVendor.point[5] == vendor.point[5], "all indicators use a single line when the actual column width permits")
+
+local neighborSlot = reagentSlot(4234, "Composant voisin", { { itemID = 4234 } }, 180)
+neighborSlot.left = 150
+neighborSlot.top = threadSlot.top
+local reagentColumns = form.reagentSlots[1]
+reagentColumns[#reagentColumns + 1] = neighborSlot
+assert(namespace.RefreshComponentDetails(form), "two-column reagent detail refresh succeeds")
+assert(alternateVendor.point[5] == vendor.point[5], "the wrapped vendor group stays aligned with its icon line")
+assert(vendor.point[5] < -51, "indicators wrap when the neighboring column makes the actual space insufficient")
 assert(threadSlot.height > 51 + 14 * 1.15 + 5, "wrapped icon row expands its reagent slot to avoid vertical overlap")
+assert(alternateVendor.point[4] + alternateVendor.width < neighborSlot.left, "wrapped vendor hit area stays clear of the neighboring column")
 GameTooltip.lines = {}
 alternateVendor.scripts.OnEnter(alternateVendor)
 assert(GameTooltip.lines[1] == "Bobine de fil grossier : 1 à acheter.", "asynchronously resolved localized name is used in the vendor tooltip")

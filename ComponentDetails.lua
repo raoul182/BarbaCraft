@@ -39,6 +39,11 @@ local function cleanLocalizedName(name)
     name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         :gsub("|H[^|]*|h(.-)|h", "%1")
     name = name:match("^%s*(.-)%s*$")
+    -- Professions reagent labels may prefix the localized name with the
+    -- selected/required quantity (for example "0 / 4 Light Leather"). Strip
+    -- only that anchored numeric fraction; keep numbers that are part of names.
+    name = name:gsub("^%d+%s*/%s*%d+%s+", "", 1)
+    name = name:match("^%s*(.-)%s*$")
     if name == "" or name:match("^objet #%d+$") then return nil end
     return name
 end
@@ -226,13 +231,58 @@ local function hideIndicators(slot)
     if slot.__BarbaCraftBankIcon then slot.__BarbaCraftBankIcon:Hide() end
 end
 
-local function getIndicatorLineWidth(slot, form)
-    local available = getAvailableWidth(slot, form) - 46
+local function getFrameEdge(frame, edge)
+    if not frame then return nil end
+    local getter = frame[edge]
+    if type(getter) == "function" then
+        local ok, value = pcall(getter, frame)
+        if ok and type(value) == "number" then return value end
+    end
+    if edge == "GetRight" and type(frame.GetLeft) == "function" and type(frame.GetWidth) == "function" then
+        local okLeft, left = pcall(frame.GetLeft, frame)
+        local okWidth, width = pcall(frame.GetWidth, frame)
+        if okLeft and okWidth and type(left) == "number" and type(width) == "number" then return left + width end
+    elseif edge == "GetBottom" and type(frame.GetTop) == "function" and type(frame.GetHeight) == "function" then
+        local okTop, top = pcall(frame.GetTop, frame)
+        local okHeight, height = pcall(frame.GetHeight, frame)
+        if okTop and okHeight and type(top) == "number" and type(height) == "number" then return top - height end
+    end
+    return nil
+end
+
+local function getIndicatorLineWidth(slot, form, slots)
+    local left = getFrameEdge(slot, "GetLeft")
+    local right = getFrameEdge(form.Reagents, "GetRight") or getFrameEdge(form, "GetRight")
+    local top = getFrameEdge(slot, "GetTop")
+    local bottom = getFrameEdge(slot, "GetBottom")
+
+    if type(left) == "number" and type(right) == "number" then
+        -- In two-column reagent layouts, stop at the nearest slot to the right
+        -- that occupies the same vertical band instead of reserving only the
+        -- current slot frame width or spilling into the neighboring column.
+        for _, other in ipairs(slots or {}) do
+            if other ~= slot then
+                local otherLeft = getFrameEdge(other, "GetLeft")
+                local otherTop = getFrameEdge(other, "GetTop")
+                local otherBottom = getFrameEdge(other, "GetBottom")
+                if type(otherLeft) == "number" and otherLeft > left and
+                    type(top) == "number" and type(bottom) == "number" and
+                    type(otherTop) == "number" and type(otherBottom) == "number" and
+                    top > otherBottom and otherTop > bottom then
+                    right = math.min(right, otherLeft - ICON_GAP)
+                end
+            end
+        end
+        return math.max(42, right - left - 46 - 8)
+    end
+
+    -- Geometry can be unavailable before first layout. Prefer the actual slot
+    -- width in that case, falling back to the form width only as a last resort.
     local slotWidth = slot.GetWidth and slot:GetWidth()
     if type(slotWidth) == "number" and slotWidth > 0 then
-        available = math.min(available, slotWidth - 46 - 12)
+        return math.max(42, slotWidth - 46 - 8)
     end
-    return math.max(42, available)
+    return math.max(42, getAvailableWidth(slot, form) - 46)
 end
 
 local function displayIndicator(slot, form, entry, layout)
@@ -355,7 +405,7 @@ function NS.RefreshComponentDetails(form)
         itemIDs, schematic = getSlotItemIDs(slot, planSlot)
         local selected = slot.GetReagent and slot:GetReagent()
         local selectedID = selected and selected.itemID or itemIDs[1]
-        local layout = { offset = 0, line = 0, availableWidth = getIndicatorLineWidth(slot, form) }
+        local layout = { offset = 0, line = 0, availableWidth = getIndicatorLineWidth(slot, form, slots) }
         local hasIndicator = false
 
         if selectedID then
