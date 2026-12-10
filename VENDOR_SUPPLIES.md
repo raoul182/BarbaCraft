@@ -1,4 +1,4 @@
-# Fournitures ordinaires de métier (0.4.2-alpha4)
+# Fournitures ordinaires de métier (0.4.2-alpha5)
 
 ## Règle de validation
 

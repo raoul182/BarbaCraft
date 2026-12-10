@@ -1,5 +1,6 @@
 local namespace = {}
 local createdFrames, requestedItemNames, loadedItemNames = {}, {}, {}
+local nativeLayoutCalls, emulateNativeLayout = {}, false
 local function loadAddonFile(path)
     assert(loadfile(path))("BarbaCraft", namespace)
 end
@@ -15,6 +16,19 @@ local function fontString()
     function value:SetText(text) self.text = text end
     function value:GetText() return self.text end
     function value:GetStringWidth() return #self.text * 7 end
+    function value:GetStringHeight()
+        local width = self.width or 108
+        local lines = math.max(1, math.ceil((#self.text * 7) / width))
+        return lines * 14
+    end
+    function value:SetWidth(width) self.width = width end
+    function value:GetWidth() return self.width end
+    function value:SetHeight(height) self.height = height end
+    function value:GetHeight() return self.height end
+    function value:ClearAllPoints() self.points = {} end
+    function value:SetPoint(...) self.points = self.points or {}; self.points[#self.points + 1] = { ... } end
+    function value:GetNumPoints() return #(self.points or {}) end
+    function value:GetPoint(index) return unpack(self.points[index]) end
     function value:SetScale(scale) self.scale = scale end
     function value:SetFontObject() end
     function value:SetWordWrap() end
@@ -53,6 +67,31 @@ end
 
 CreateFrame = function() return frame() end
 Enum = { CraftingReagentType = { Basic = 1 } }
+GridLayoutMixin = { Direction = { TopLeftToBottomRightVertical = "vertical" } }
+Professions = {
+    LayoutReagentSlots = function(slots, container, spacingX, spacingY, stride, direction)
+        local heights = {}
+        for index, slot in ipairs(slots) do heights[index] = slot.height end
+        nativeLayoutCalls[#nativeLayoutCalls + 1] = {
+            spacingX = spacingX, spacingY = spacingY, stride = stride,
+            direction = direction, heights = heights,
+        }
+        if emulateNativeLayout then
+            for index, slot in ipairs(slots) do
+                local column = math.floor((index - 1) / stride)
+                local row = (index - 1) % stride
+                slot.left = 1 + column * ((slot.width or 180) + spacingX)
+                if row == 0 then
+                    slot.top = -20
+                else
+                    local previous = slots[index - 1]
+                    slot.top = previous.top - previous.height + spacingY
+                end
+            end
+        end
+        if container.Layout then container:Layout() end
+    end,
+}
 C_TradeSkillUI = { GetBaseProfessionInfo = function() return { profession = 2 } end }
 C_Item = {
     GetItemNameByID = function(itemID) return loadedItemNames[itemID] end,
@@ -82,8 +121,10 @@ namespace.GetVendorPurchaseNeeds = function() return { [2321] = 2, [2320] = 1 } 
 
 local function reagentSlot(itemID, name, alternatives, width)
     local slot = { Name = fontString(), height = 50 }
+    slot.Name.width, slot.Name.height = 108, 36
+    slot.Name:SetPoint("LEFT", slot, "LEFT", 46, 0)
     slot.Name:SetText(name)
-    slot.width = width or 260
+    slot.width = width or 180
     slot.left = 0
     slot.top = 0
     function slot:GetWidth() return self.width end
@@ -104,9 +145,12 @@ local leatherSlot = reagentSlot(4234, "20 / 4 Cuir léger")
 local threadSlot = reagentSlot(2321, "0 / 2 Bobine de fil raffiné", { { itemID = 2321 }, { itemID = 2320 } }, 180)
 threadSlot.top = -100
 local form = frame()
+form.left, form.width = 0, 600
 form.transaction = {}
 form.recipeSchematic = {}
 form.currentRecipeInfo = { recipeID = 101 }
+form.isRecraft = false
+form.forCraftingOrders = false
 form.reagentSlots = { [1] = { leatherSlot, threadSlot } }
 form.Reagents = { Layout = function() end, GetRight = function() return 400 end }
 function form:GetRecipeInfo() return { recipeID = 101 } end
@@ -119,6 +163,12 @@ local leatherIndicators = leatherSlot.__BarbaCraftIndicators
 assert(leatherIndicators.bag.Count.text == "1", "bag icon displays actual carried leather quantity")
 assert(leatherIndicators.bank.Count.text == "2", "bank icon displays actual verified bank leather quantity")
 assert(leatherSlot.Name.text == "20 / 4 Cuir léger", "resolving the tooltip name never changes Blizzard's native quantity/name label")
+assert(leatherSlot.Name.width > 108, "a component without a right-side neighbor uses the free schematic width")
+assert(leatherSlot.Name.points[1][1] == "TOPLEFT" and leatherSlot.Name.points[1][4] == 46,
+    "component text and BarbaCraft indicators share the native horizontal inset")
+assert(nativeLayoutCalls[1].spacingX == 5 and nativeLayoutCalls[1].spacingY == -5 and
+    nativeLayoutCalls[1].stride == 4 and nativeLayoutCalls[1].direction == "vertical",
+    "the base layout uses the Forever native reagent grid parameters")
 assert(leatherIndicators["vendor:4234"] == nil, "non-vendor leather has no supplier icon")
 leatherIndicators.bag.scripts.OnEnter(leatherIndicators.bag)
 assert(GameTooltip.lines[1] == "Cuir léger : 1 dans vos sacs.", "bag tooltip uses a cleaned copy of the component's native localized name")
@@ -133,6 +183,8 @@ assert(threadIndicators.bag.Count.text == "4", "bag icon displays owned thread u
 assert(threadIndicators.bank.Count.text == "0", "bank icon displays zero from a verified bank snapshot")
 local vendor = threadIndicators["vendor:2321"]
 assert(vendor and vendor.Count.text == "2", "supplier icon displays remaining thread units to buy")
+assert(threadSlot.__BarbaCraftIndicators.bag.point[4] == 46 and vendor.point[5] == -(7 + threadSlot.Name.height + 7),
+    "indicator line is aligned under the measured component name with a consistent gap")
 assert(vendor.Icon.width == 14 * 1.15 and vendor.Icon.height == 14 * 1.15, "all detail icons are enlarged by exactly 15 percent")
 assert(vendor.Count.scale == 1.15, "source counters are enlarged by exactly 15 percent")
 assert(vendor.width >= vendor.Icon.width and vendor.height >= vendor.Icon.height, "hover target covers enlarged icon and counter")
@@ -158,17 +210,52 @@ assert(alternateVendor.point[2] == threadSlot and vendor.point[2] == threadSlot,
 assert(alternateVendor.point[5] == vendor.point[5], "all indicators use a single line when the actual column width permits")
 
 local neighborSlot = reagentSlot(4234, "Composant voisin", { { itemID = 4234 } }, 180)
-neighborSlot.left = 150
+neighborSlot.left = 165
 neighborSlot.top = threadSlot.top
 local reagentColumns = form.reagentSlots[1]
 reagentColumns[#reagentColumns + 1] = neighborSlot
 assert(namespace.RefreshComponentDetails(form), "two-column reagent detail refresh succeeds")
-assert(alternateVendor.point[5] == vendor.point[5], "the wrapped vendor group stays aligned with its icon line")
-assert(vendor.point[5] < -51, "indicators wrap when the neighboring column makes the actual space insufficient")
-assert(threadSlot.height > 51 + 14 * 1.15 + 5, "wrapped icon row expands its reagent slot to avoid vertical overlap")
+assert(threadSlot.Name.width == 111, "a two-column component uses the width remaining before its right neighbor")
+assert(threadSlot.Name.height > 14, "a long component name wraps and receives enough text height")
+assert(alternateVendor.point[5] < vendor.point[5], "overflowing source indicators continue on a lower icon line")
+assert(vendor.point[5] <= -(7 + threadSlot.Name.height + 7), "vendor indicators keep a readable gap below a multiline name")
+assert(threadSlot.height > threadSlot.Name.height + 14 * 1.15 + 5, "wrapped icon rows expand their reagent slot to avoid overlap")
 assert(alternateVendor.point[4] + alternateVendor.width < neighborSlot.left, "wrapped vendor hit area stays clear of the neighboring column")
+assert(nativeLayoutCalls[4].heights[2] > 50,
+    "the final native grid pass receives the expanded multiline slot height")
 GameTooltip.lines = {}
 alternateVendor.scripts.OnEnter(alternateVendor)
 assert(GameTooltip.lines[1] == "Bobine de fil grossier : 1 à acheter.", "asynchronously resolved localized name is used in the vendor tooltip")
+
+emulateNativeLayout = true
+local columnSlots = {
+    reagentSlot(4234, "20 / 4 Cuir léger"),
+    reagentSlot(4234, "0 / 2 Composant de cuir travaillé avec une finition renforcée pour les gants de cérémonie"),
+    reagentSlot(4234, "0 / 3 Cuir moyen"),
+    reagentSlot(4234, "0 / 1 Composant court"),
+    reagentSlot(4234, "0 / 2 Nom de la seconde colonne"),
+}
+local columnForm = frame()
+columnForm.left, columnForm.width = 0, 600
+columnForm.transaction = {}
+columnForm.recipeSchematic = {}
+columnForm.currentRecipeInfo = { recipeID = 102 }
+columnForm.isRecraft = false
+columnForm.forCraftingOrders = false
+columnForm.reagentSlots = { [1] = columnSlots }
+columnForm.Reagents = { Layout = function() end, left = 0, top = 0, GetRight = function() return 400 end }
+function columnForm:GetRecipeInfo() return { recipeID = 102 } end
+ProfessionsFrame.CraftingPage.SchematicForm = columnForm
+assert(namespace.RefreshComponentDetails(columnForm), "single- and two-column native grid refresh succeeds")
+assert(columnSlots[1].left < columnSlots[5].left and columnSlots[1].Name.width == 131,
+    "the first native column stops its text at the neighboring column")
+assert(columnSlots[2].Name.height > 14, "a long name uses multiple measured text lines")
+assert(math.abs((columnSlots[2].top - columnSlots[2].height - columnSlots[3].top) - 5) < 0.01,
+    "native re-layout preserves the five-pixel vertical gap after a multiline component")
+assert(columnSlots[2].Name.text:find("Composant de cuir travaillé", 1, true),
+    "resizing the native name region preserves its original text")
+assert(columnSlots[2].Name.width > 108, "a component without a neighbor to its right uses the available width")
+assert(columnSlots[1].Name.points[1][4] == columnSlots[1].__BarbaCraftIndicators.bag.point[4],
+    "name and indicators remain horizontally aligned in the first of two columns")
 
 print("TestComponentDetailsPresentation.lua: all assertions passed")

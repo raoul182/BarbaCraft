@@ -7,12 +7,16 @@ local ICON_SCALE = 1.15
 local ICON_SIZE = 14 * ICON_SCALE
 local ICON_GAP = 6 * ICON_SCALE
 local ICON_TEXT_GAP = 2 * ICON_SCALE
-local DETAIL_TOP = -51
+local NAME_LEFT = 46
+local NAME_RIGHT_GAP = 8
+local NAME_TOP_PADDING = 7
+local NAME_INDICATOR_GAP = 7
+local SLOT_BOTTOM_PADDING = 6
 local BASE_SLOT_HEIGHT = 50
-local DETAIL_SLOT_HEIGHT = 51 + ICON_SIZE + 5
 local hooked = false
 local nameHooked = false
 local trackedSlots = setmetatable({}, { __mode = "k" })
+local nativeNameLayouts = setmetatable({}, { __mode = "k" })
 local installNameOnlyHook
 local localizedItemNames = {}
 local pendingItemNameLoads = {}
@@ -20,18 +24,6 @@ local pendingItemNameLoads = {}
 local function makeMarkup(texture, width, height)
     if texture == BAG_ATLAS and CreateAtlasMarkup then return CreateAtlasMarkup(texture, width, height) end
     return ("|T%s:%d:%d:0:0|t"):format(texture, height, width)
-end
-
-local function getAvailableWidth(slot, form)
-    local slotLeft = slot.GetLeft and slot:GetLeft()
-    local formLeft = form.GetLeft and form:GetLeft()
-    local formWidth = form.GetWidth and form:GetWidth()
-    if type(slotLeft) == "number" and type(formLeft) == "number" and type(formWidth) == "number" then
-        return math.max(128, formWidth - (slotLeft - formLeft) - 12)
-    end
-    local container = slot.GetParent and slot:GetParent()
-    local width = container and container.GetWidth and container:GetWidth()
-    return math.max(128, (type(width) == "number" and width or 186) - 12)
 end
 
 local function cleanLocalizedName(name)
@@ -250,9 +242,69 @@ local function getFrameEdge(frame, edge)
     return nil
 end
 
-local function getIndicatorLineWidth(slot, form, slots)
+local function captureNativeNameLayout(slot)
+    local name = slot and slot.Name
+    if not name or nativeNameLayouts[slot] then return end
+
+    local layout = {
+        width = name.GetWidth and name:GetWidth(),
+        height = name.GetHeight and name:GetHeight(),
+        points = {},
+    }
+    local pointCount = name.GetNumPoints and name:GetNumPoints() or 0
+    for index = 1, pointCount do
+        layout.points[#layout.points + 1] = { name:GetPoint(index) }
+    end
+    nativeNameLayouts[slot] = layout
+end
+
+local function restoreNativeNameLayout(slot)
+    local name = slot and slot.Name
+    local layout = name and nativeNameLayouts[slot]
+    if not layout then return end
+
+    if name.ClearAllPoints then name:ClearAllPoints() end
+    if name.SetPoint then
+        for _, point in ipairs(layout.points) do
+            name:SetPoint(unpack(point))
+        end
+    end
+    if type(layout.width) == "number" and name.SetWidth then name:SetWidth(layout.width) end
+    if type(layout.height) == "number" and name.SetHeight then name:SetHeight(layout.height) end
+end
+
+local function getNativeLayoutSlots(form, slots)
+    local layoutSlots = {}
+    local salvage = form.salvageSlot
+    if salvage and salvage.IsShown and salvage:IsShown() then
+        layoutSlots[#layoutSlots + 1] = salvage
+    end
+    for _, slot in ipairs(slots or {}) do
+        layoutSlots[#layoutSlots + 1] = slot
+    end
+    return layoutSlots
+end
+
+local function relayoutNativeReagentSlots(form, slots)
+    local layoutSlots = getNativeLayoutSlots(form, slots)
+    if Professions and type(Professions.LayoutReagentSlots) == "function" and
+        GridLayoutMixin and GridLayoutMixin.Direction and
+        GridLayoutMixin.Direction.TopLeftToBottomRightVertical then
+        -- Forever's schematic uses this helper for its 180x50 reagent slots;
+        -- rerun it after resizing so its native spacing follows taller rows.
+        local spacingX = form.forCraftingOrders and 35 or 5
+        local stride = form.isRecraft and 3 or 4
+        local ok = pcall(Professions.LayoutReagentSlots, layoutSlots, form.Reagents, spacingX, -5,
+            stride, GridLayoutMixin.Direction.TopLeftToBottomRightVertical)
+        if ok then return true end
+    end
+    if form.Reagents and form.Reagents.Layout then form.Reagents:Layout() end
+    return false
+end
+
+local function getComponentDisplayWidth(slot, form, slots)
     local left = getFrameEdge(slot, "GetLeft")
-    local right = getFrameEdge(form.Reagents, "GetRight") or getFrameEdge(form, "GetRight")
+    local right = getFrameEdge(form, "GetRight") or getFrameEdge(form.Reagents, "GetRight")
     local top = getFrameEdge(slot, "GetTop")
     local bottom = getFrameEdge(slot, "GetBottom")
 
@@ -269,20 +321,38 @@ local function getIndicatorLineWidth(slot, form, slots)
                     type(top) == "number" and type(bottom) == "number" and
                     type(otherTop) == "number" and type(otherBottom) == "number" and
                     top > otherBottom and otherTop > bottom then
-                    right = math.min(right, otherLeft - ICON_GAP)
+                    right = math.min(right, otherLeft)
                 end
             end
         end
-        return math.max(42, right - left - 46 - 8)
+        return math.max(1, right - left - NAME_LEFT - NAME_RIGHT_GAP)
     end
 
-    -- Geometry can be unavailable before first layout. Prefer the actual slot
-    -- width in that case, falling back to the form width only as a last resort.
+    -- Before the first native layout, use the actual slot bounds rather than
+    -- expanding into a neighboring component column.
     local slotWidth = slot.GetWidth and slot:GetWidth()
     if type(slotWidth) == "number" and slotWidth > 0 then
-        return math.max(42, slotWidth - 46 - 8)
+        return math.max(1, slotWidth - NAME_LEFT - NAME_RIGHT_GAP)
     end
-    return math.max(42, getAvailableWidth(slot, form) - 46)
+    return 108
+end
+
+local function setComponentNameLayout(slot, width)
+    local name = slot and slot.Name
+    if not name then return 36 end
+
+    captureNativeNameLayout(slot)
+    if name.SetWidth then name:SetWidth(width) end
+    local textHeight = name.GetStringHeight and name:GetStringHeight()
+    if type(textHeight) ~= "number" or textHeight <= 0 then
+        textHeight = name.GetHeight and name:GetHeight() or 36
+    end
+    textHeight = math.max(1, math.ceil(textHeight))
+
+    if name.ClearAllPoints then name:ClearAllPoints() end
+    if name.SetPoint then name:SetPoint("TOPLEFT", slot, "TOPLEFT", NAME_LEFT, -NAME_TOP_PADDING) end
+    if name.SetHeight then name:SetHeight(textHeight) end
+    return textHeight
 end
 
 local function displayIndicator(slot, form, entry, layout)
@@ -306,8 +376,8 @@ local function displayIndicator(slot, form, entry, layout)
     end
     indicator:SetSize(width, ICON_SIZE)
     indicator:ClearAllPoints()
-    indicator:SetPoint("TOPLEFT", slot, "TOPLEFT", 46 + layout.offset,
-        DETAIL_TOP - layout.line * (ICON_SIZE + ICON_GAP))
+    indicator:SetPoint("TOPLEFT", slot, "TOPLEFT", NAME_LEFT + layout.offset,
+        -(NAME_TOP_PADDING + layout.nameHeight + NAME_INDICATOR_GAP + layout.line * (ICON_SIZE + ICON_GAP)))
     indicator:Show()
     layout.offset = layout.offset + width + ICON_GAP
     return layout.line
@@ -357,14 +427,24 @@ function NS.RefreshComponentDetails(form)
         type(form.GetRecipeInfo) ~= "function" then return false end
 
     for slot, owner in pairs(trackedSlots) do
-        if owner == form then hideIndicators(slot); slot:SetHeight(BASE_SLOT_HEIGHT) end
+        if owner == form then
+            hideIndicators(slot)
+            slot:SetHeight(BASE_SLOT_HEIGHT)
+            restoreNativeNameLayout(slot)
+        end
     end
     local recipeInfo = form:GetRecipeInfo()
     if type(recipeInfo) ~= "table" or type(recipeInfo.recipeID) ~= "number" then return false end
     local slots = form.reagentSlots[Enum.CraftingReagentType.Basic]
     if type(slots) ~= "table" then return false end
+    for _, slot in ipairs(slots) do
+        hideIndicators(slot)
+        slot:SetHeight(BASE_SLOT_HEIGHT)
+        captureNativeNameLayout(slot)
+        restoreNativeNameLayout(slot)
+    end
+    relayoutNativeReagentSlots(form, slots)
     if #slots == 0 then
-        for _, slot in ipairs(slots) do hideIndicators(slot); slot:SetHeight(BASE_SLOT_HEIGHT) end
         return true
     end
 
@@ -372,7 +452,6 @@ function NS.RefreshComponentDetails(form)
     local bags = NS.GetCarriedItemCounts and NS.GetCarriedItemCounts()
     if type(plan) ~= "table" or type(bags) ~= "table" then
         for _, slot in ipairs(slots) do hideIndicators(slot); slot:SetHeight(BASE_SLOT_HEIGHT) end
-        if form.Reagents and form.Reagents.Layout then form.Reagents:Layout() end
         return false
     end
 
@@ -389,6 +468,7 @@ function NS.RefreshComponentDetails(form)
     end
 
     local planIndex, vendorDisplayed = 0, {}
+    local layoutSlots = getNativeLayoutSlots(form, slots)
     for _, slot in ipairs(slots) do
         hideIndicators(slot)
         local schematic = slot.GetReagentSlotSchematic and slot:GetReagentSlotSchematic()
@@ -401,7 +481,9 @@ function NS.RefreshComponentDetails(form)
         itemIDs, schematic = getSlotItemIDs(slot, planSlot)
         local selected = slot.GetReagent and slot:GetReagent()
         local selectedID = selected and selected.itemID or itemIDs[1]
-        local layout = { offset = 0, line = 0, availableWidth = getIndicatorLineWidth(slot, form, slots) }
+        local availableWidth = getComponentDisplayWidth(slot, form, layoutSlots)
+        local nameHeight = setComponentNameLayout(slot, availableWidth)
+        local layout = { offset = 0, line = 0, availableWidth = availableWidth, nameHeight = nameHeight }
         local hasIndicator = false
 
         if selectedID then
@@ -428,13 +510,16 @@ function NS.RefreshComponentDetails(form)
         end
 
         if hasIndicator then
-            slot:SetHeight(DETAIL_SLOT_HEIGHT + layout.line * (ICON_SIZE + ICON_GAP))
+            local indicatorRows = layout.line + 1
+            local indicatorHeight = indicatorRows * ICON_SIZE + layout.line * ICON_GAP
+            slot:SetHeight(math.max(BASE_SLOT_HEIGHT,
+                NAME_TOP_PADDING + nameHeight + NAME_INDICATOR_GAP + indicatorHeight + SLOT_BOTTOM_PADDING))
             cacheLocalizedName(slot)
         else
-            slot:SetHeight(BASE_SLOT_HEIGHT)
+            slot:SetHeight(math.max(BASE_SLOT_HEIGHT, NAME_TOP_PADDING + nameHeight + SLOT_BOTTOM_PADDING))
         end
     end
-    if form.Reagents and form.Reagents.Layout then form.Reagents:Layout() end
+    relayoutNativeReagentSlots(form, slots)
     return true
 end
 
