@@ -3,6 +3,7 @@ local _, NS = ...
 local driver = CreateFrame("Frame")
 local tabButton
 local hookedFrames = setmetatable({}, { __mode = "k" })
+local initializeTicket = 0
 
 local refreshEvents = {
     "BAG_UPDATE_DELAYED",
@@ -55,7 +56,9 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                 observedInInventory = record.verified ~= true,
                 verification = record.verification,
             }
-            if record.requirementsVerified == true and NS.EvaluateMerchantRequirements then
+            if record.requirementsVerified == true and NS.EvaluateMerchantRequirementsWithCrafting then
+                entries[#entries].delivery = NS.EvaluateMerchantRequirementsWithCrafting(record, known, bags, bank)
+            elseif record.requirementsVerified == true and NS.EvaluateMerchantRequirements then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirements(record, known, bags, bank)
             end
         end
@@ -151,6 +154,17 @@ local function initialize()
     return true
 end
 
+local function retryInitialize(attempt)
+    if initialize() then return end
+    if attempt >= 8 then return end
+    if not C_Timer or type(C_Timer.After) ~= "function" then return end
+    initializeTicket = initializeTicket + 1
+    local ticket = initializeTicket
+    C_Timer.After(0.15, function()
+        if ticket == initializeTicket then retryInitialize(attempt + 1) end
+    end)
+end
+
 for _, event in ipairs(refreshEvents) do driver:RegisterEvent(event) end
 driver:RegisterEvent("TRADE_SKILL_SHOW")
 driver:RegisterEvent("TRADE_SKILL_CLOSE")
@@ -166,7 +180,7 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
         event == "SKILL_LINES_CHANGED" or event == "ADDON_LOADED" then
         if event ~= "ADDON_LOADED" or loadedAddon == "Blizzard_Professions" or
             loadedAddon == "Blizzard_ProfessionsTemplates" then
-            initialize()
+            if event == "TRADE_SKILL_SHOW" then retryInitialize(0) else initialize() end
         end
     end
 

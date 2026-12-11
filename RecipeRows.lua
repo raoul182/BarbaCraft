@@ -13,6 +13,9 @@ local function getRecipeID(row)
     local recipeInfo = data and data.recipeInfo
     local recipeID = recipeInfo and recipeInfo.recipeID
     if type(recipeID) ~= "number" and data then recipeID = data.recipeID end
+    if type(recipeID) == "number" and NS.ObserveMerchantRecipe then
+        NS.ObserveMerchantRecipe(recipeID)
+    end
     return type(recipeID) == "number" and recipeID > 0 and recipeID or nil
 end
 

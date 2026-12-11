@@ -1,7 +1,7 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.5.0-alpha3"
+NS.Version = "0.5.0-alpha4"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
@@ -138,6 +138,7 @@ end
 driver:RegisterEvent("ADDON_LOADED")
 driver:RegisterEvent("PLAYER_LOGIN")
 driver:RegisterEvent("BAG_UPDATE_DELAYED")
+driver:RegisterEvent("BAG_UPDATE")
 driver:RegisterEvent("TRADE_SKILL_SHOW")
 driver:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 driver:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
@@ -162,6 +163,12 @@ if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded(
             print("|cffd9a441BarbaCraft v" .. NS.Version .. "|r chargé - sources sac et banque activées.")
             NS.LoginNoticeShown = true
         end
+        scheduleRefresh(false)
+        return
+    end
+
+    if event == "BAG_UPDATE" then
+        if NS.InvalidateInventory then NS.InvalidateInventory() end
         scheduleRefresh(false)
         return
     end

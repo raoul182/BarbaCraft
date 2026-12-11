@@ -1,5 +1,17 @@
 # Changelog / Historique
 
+## 0.5.0-alpha4
+
+- Intégration de l'icône native du curseur d'achat marchand `Interface\\Cursor\\Buy` dans les indicateurs fournisseur déjà utilisés par les métiers et la page Réputation.
+- Ajout de nouvelles tentatives temporisées pour créer et positionner l'onglet Réputation lorsque l'interface des métiers est chargée après sa première ouverture.
+- Extension du panneau appartenant à BarbaCraft pour recouvrir le titre, l'icône, la progression et les champs de coût/récompense métier résiduels, sans déplacer ni modifier les cadres natifs.
+- Effacement de la sélection de détail lorsque la recherche ou le repli de catégorie masque la fiche ; actualisation de la fiche retenue avec les résultats d'inventaire les plus récents.
+- Invalidation du cache des sacs dès `BAG_UPDATE`, en complément de `BAG_UPDATE_DELAYED`, sans remplacer le compteur natif Blizzard.
+- Ajout d'un planificateur récursif borné pour les recettes apprises effectivement observées dans les lignes visibles, leurs schémas complets, les alternatives, les objets finis, la banque vérifiée et les fournitures ordinaires illimitées.
+- Conservation de l'état inconnu lorsque le graphe observé est incomplet, qu'une recette ou une condition manque, ou qu'une boucle/limite de recherche empêche une conclusion fiable.
+- Aucun nouvel identifiant de commande/caisse ni exigence Forever n'a été ajouté sans source vérifiée ; aucune cause de disparition du curseur ou du Lua Taint n'est démontrée par les sources accessibles.
+- Ajout de tests de fabrications intermédiaires, de ressources partagées, de cycles, d'achats whitelistés, de rafraîchissement de sélection et de données de recette apprises.
+
 ## 0.5.0-alpha1
 
 - Ajout d'une page de réputation des marchands isolée dans la fenêtre Forever.

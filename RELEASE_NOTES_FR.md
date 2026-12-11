@@ -1,5 +1,9 @@
-# Notes de version 0.4.2-alpha5 — Français
+# BarbaCraft 0.5.0-alpha4 — préversion de test
 
-Cette préversion améliore la disposition des composants dans la fenêtre native des métiers et ajuste l'espacement des libellés, notamment lorsqu'ils s'étendent sur plusieurs lignes. Les quantités natives, les indicateurs BarbaCraft et les calculs existants sont conservés.
+Cette préversion regroupe des corrections de présentation du sixième onglet, améliore l'actualisation des comptes de sacs, intègre l'icône native d'achat marchand et ajoute une première planification de fabrications intermédiaires à partir des recettes apprises que le client expose effectivement.
 
-Compatibilité ciblée : World of Warcraft Forever 1.60.1.71346. Version alpha destinée aux essais.
+Les données de commandes et caisses restent limitées aux fiches vérifiées. Le catalogue des recettes observées est volontairement incomplet : si une recette, une exigence ou une source d'inventaire n'est pas vérifiée, BarbaCraft affiche un état inconnu plutôt que de conclure à tort qu'une livraison est impossible.
+
+La planification ne fabrique, n'achète et ne livre rien. Elle ne modifie pas les fichiers natifs de Blizzard et ne remplace jamais le compteur natif. Aucun correctif de Lua Taint n'est inclus, faute de cause démontrée.
+
+Compatibilité visée : WoW Forever 1.60.1.71346. Les vérifications d'apparence et de comportement restent à effectuer en jeu avant toute installation.

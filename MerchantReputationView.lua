@@ -217,7 +217,9 @@ function View.Create(professionsFrame)
     if View.frame or not professionsFrame or not professionsFrame.CraftingPage then return View.frame end
 
     local frame = CreateFrame("Frame", nil, professionsFrame.CraftingPage)
-    frame:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, -72)
+    -- Cover the old profession title/progress area while this owned page is
+    -- selected. Native anchors and profession frames remain untouched.
+    frame:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, -4)
     frame:SetPoint("BOTTOMRIGHT", professionsFrame.CraftingPage, "BOTTOMRIGHT", -5, 5)
     frame:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 4)
     frame:EnableMouse(true)
@@ -225,7 +227,7 @@ function View.Create(professionsFrame)
 
     local backing = frame:CreateTexture(nil, "BACKGROUND")
     backing:SetAllPoints(frame)
-    backing:SetColorTexture(0.055, 0.047, 0.035, 0.96)
+    backing:SetColorTexture(0.055, 0.047, 0.035, 1)
 
     local left = makePanel(frame, {
         { "TOPLEFT", frame, "TOPLEFT", 4, -4 },
@@ -403,6 +405,7 @@ function View:RefreshList()
                     row:SetPoint("RIGHT", self.listContent, "RIGHT", -2, 0)
                     row.record = record
                     row.entry = entry
+                    if self.selected == record then self.selectedEntry = entry end
                     local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
                     row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                     row.Name:SetText(name ~= "" and name or ("Objet " .. tostring(record.itemID)))
@@ -411,7 +414,9 @@ function View:RefreshList()
                     row.Name:SetText((COLOR[state] or COLOR.unknown) .. row.Name:GetText() .. "|r")
                     local knownOwned = tostring(entry.ownedKnown or "?")
                     if entry.ownedUncertain and type(entry.ownedKnown) == "number" then knownOwned = "≥" .. knownOwned end
-                    row.Count:SetText("[" .. (count ~= nil and tostring(count) or "?") .. "]  Possédé : " .. knownOwned)
+                    local countText = count ~= nil and tostring(count) or "?"
+                    if entry.delivery and entry.delivery.potentialIsLowerBound then countText = "=" .. countText end
+                    row.Count:SetText("[" .. countText .. "]  Possédé : " .. knownOwned)
                     if self.selected == record then row.Name:SetText("|cffffd100" .. name .. "|r") end
                     y = y - 36
                 end
@@ -450,6 +455,18 @@ function View:RefreshList()
         end
     end
 
+    -- A selected record must still be represented by a visible result. Search
+    -- and collapsed categories therefore clear stale detail state immediately.
+    local selectedVisible = false
+    for _, row in ipairs(self.rows) do
+        if row.record == self.selected then selectedVisible = true; break end
+    end
+    if self.selected and not selectedVisible then
+        self.selected = nil
+        self.selectedEntry = nil
+        self:RefreshDetails()
+    end
+
     self.listContent:SetHeight(math.max(1, -y))
     if self.scroll and self.scroll.UpdateScrollChildRect then self.scroll:UpdateScrollChildRect() end
 end
@@ -486,6 +503,9 @@ function View:RefreshDetails()
             end
             if entry.bankUnknown then lines[#lines + 1] = "Banque : quantité inconnue (non assimilée à zéro)." end
             if entry.bagsUnknown then lines[#lines + 1] = "Sacs : quantité inconnue (non assimilée à zéro)." end
+            if delivery.immediateCount ~= nil then
+                lines[#lines + 1] = "Livraisons immédiates : " .. tostring(delivery.immediateCount)
+            end
             break
         end
     end
@@ -495,6 +515,32 @@ function View:RefreshDetails()
             or "ID candidat : non validé individuellement."
     end
     if record.requiredLevel then lines[#lines + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
+    local selectedEntry = self.selectedEntry
+    local resourcePlan = selectedEntry and selectedEntry.delivery and selectedEntry.delivery.resourcePlan
+    if resourcePlan then
+        local purchases, crafts = {}, {}
+        local purchaseCost, costKnown = 0, true
+        for itemID, quantity in pairs(resourcePlan.bought or {}) do
+            purchases[#purchases + 1] = displayName(itemID) .. " × " .. tostring(quantity)
+            local supply = NS.GetVendorSupply and NS.GetVendorSupply(itemID)
+            if not supply or type(supply.priceCopper) ~= "number" or supply.priceCopper < 0 or
+                supply.priceCopper ~= math.floor(supply.priceCopper) then
+                costKnown = false
+            else
+                purchaseCost = purchaseCost + quantity * supply.priceCopper
+            end
+        end
+        for itemID, quantity in pairs(resourcePlan.crafts or {}) do
+            crafts[#crafts + 1] = displayName(itemID) .. " × " .. tostring(quantity)
+        end
+        table.sort(purchases)
+        table.sort(crafts)
+        if #crafts > 0 then lines[#lines + 1] = "Fabrications intermédiaires estimées : " .. table.concat(crafts, ", ") end
+        if #purchases > 0 then lines[#lines + 1] = "Fournitures à acheter : " .. table.concat(purchases, ", ") end
+        if #purchases > 0 and costKnown then
+            lines[#lines + 1] = "Coût indicatif vérifié : " .. (moneyText(purchaseCost) or "inconnu")
+        end
+    end
     if record.tooltipText then lines[#lines + 1] = "Infobulle vérifiée : " .. record.tooltipText end
     lines[#lines + 1] = "Faction : " .. tostring(record.faction or "non vérifiée")
     lines[#lines + 1] = "Réputation individuelle : " .. tostring(record.reputation or "non vérifiée")

@@ -1,0 +1,274 @@
+local _, NS = ...
+
+local MAX_BRANCHES = 256
+local MAX_DEPTH = 24
+local recipesByOutput = {}
+local observedRecipeIDs = {}
+local solveItem
+
+local function validInteger(value, minimum)
+    return type(value) == "number" and value == value and value < math.huge and
+        value >= minimum and value == math.floor(value)
+end
+
+local function validGroups(groups)
+    if type(groups) ~= "table" or #groups == 0 then return false end
+    for _, group in ipairs(groups) do
+        if type(group) ~= "table" or type(group.alternatives) ~= "table" or #group.alternatives == 0 then return false end
+        for _, bundle in ipairs(group.alternatives) do
+            if type(bundle) ~= "table" or #bundle == 0 then return false end
+            for _, ingredient in ipairs(bundle) do
+                if type(ingredient) ~= "table" or not validInteger(ingredient.itemID, 1) or
+                    not validInteger(ingredient.quantity, 1) then return false end
+            end
+        end
+    end
+    return true
+end
+
+local function copyState(state)
+    local copy = { counts = {}, bought = {}, crafts = {} }
+    for key, value in pairs(state.counts) do copy.counts[key] = value end
+    for key, value in pairs(state.bought) do copy.bought[key] = value end
+    for key, value in pairs(state.crafts) do copy.crafts[key] = value end
+    return copy
+end
+
+local function multiplyGroups(groups, multiplier)
+    local result = {}
+    for index, group in ipairs(groups or {}) do
+        result[index] = { alternatives = {} }
+        for alternativeIndex, bundle in ipairs(group.alternatives or {}) do
+            result[index].alternatives[alternativeIndex] = {}
+            for ingredientIndex, ingredient in ipairs(bundle) do
+                result[index].alternatives[alternativeIndex][ingredientIndex] = {
+                    itemID = ingredient.itemID,
+                    quantity = ingredient.quantity * multiplier,
+                }
+            end
+        end
+    end
+    return result
+end
+
+local function solveGroups(groups, index, state, recipes, allowCraft, allowVendor, path, budget, depth)
+    if budget.left <= 0 or depth > MAX_DEPTH then return {}, true end
+    if index > #groups then return { state }, false end
+    local group = groups[index]
+    if type(group) ~= "table" or type(group.alternatives) ~= "table" or #group.alternatives == 0 then
+        return {}, false
+    end
+    local results, uncertain = {}, false
+    for _, bundle in ipairs(group.alternatives) do
+        if type(bundle) == "table" and #bundle > 0 then
+            local partial = { state }
+            for _, ingredient in ipairs(bundle) do
+                if type(ingredient) ~= "table" or not validInteger(ingredient.itemID, 1) or
+                    not validInteger(ingredient.quantity, 1) then
+                    partial = {}
+                    break
+                end
+                local nextPartial = {}
+                for _, current in ipairs(partial) do
+                    local fulfilled, wasUncertain = solveItem(ingredient.itemID, ingredient.quantity,
+                        current, recipes, allowCraft, allowVendor, path, budget, depth + 1)
+                    uncertain = uncertain or wasUncertain
+                    for _, candidate in ipairs(fulfilled) do nextPartial[#nextPartial + 1] = candidate end
+                end
+                partial = nextPartial
+                if #partial == 0 then break end
+            end
+            for _, candidate in ipairs(partial) do
+                local rest, wasUncertain = solveGroups(groups, index + 1, candidate,
+                    recipes, allowCraft, allowVendor, path, budget, depth + 1)
+                uncertain = uncertain or wasUncertain
+                for _, solved in ipairs(rest) do results[#results + 1] = solved end
+            end
+        end
+        if #results > 0 then break end
+    end
+    return results, uncertain
+end
+
+solveItem = function(itemID, quantity, state, recipes, allowCraft, allowVendor, path, budget, depth)
+    budget.left = budget.left - 1
+    if budget.left < 0 or depth > MAX_DEPTH then return {}, true end
+    local nextState = copyState(state)
+    local available = nextState.counts[itemID] or 0
+    local used = math.min(available, quantity)
+    nextState.counts[itemID] = available - used
+    local missing = quantity - used
+    if missing == 0 then return { nextState }, false end
+
+    if allowVendor and NS.GetVendorSupply then
+        local supply = NS.GetVendorSupply(itemID)
+        if type(supply) == "table" and supply.verified == true and supply.ordinary == true and supply.stock == "unlimited" then
+            nextState.bought[itemID] = (nextState.bought[itemID] or 0) + missing
+            return { nextState }, false
+        end
+    end
+
+    local candidates = recipes[itemID] or {}
+    local results, uncertain = {}, false
+    if allowCraft and not path[itemID] then
+        for _, recipe in ipairs(candidates) do
+            if recipe.verified == true and recipe.learned == true and
+                validInteger(recipe.outputQuantity, 1) and type(recipe.requirements) == "table" and
+                #recipe.requirements > 0 then
+                local crafts = math.ceil(missing / recipe.outputQuantity)
+                local branchPath = {}
+                for key, value in pairs(path) do branchPath[key] = value end
+                branchPath[itemID] = true
+                local requirements = multiplyGroups(recipe.requirements, crafts)
+                local solved, wasUncertain = solveGroups(requirements, 1, nextState,
+                    recipes, allowCraft, allowVendor, branchPath, budget, depth + 1)
+                uncertain = uncertain or wasUncertain
+                for _, outputState in ipairs(solved) do
+                    outputState.counts[itemID] = (outputState.counts[itemID] or 0) + crafts * recipe.outputQuantity
+                    outputState.counts[itemID] = outputState.counts[itemID] - missing
+                    outputState.crafts[itemID] = (outputState.crafts[itemID] or 0) + crafts
+                    results[#results + 1] = outputState
+                end
+                if #results > 0 then break end
+            else
+                uncertain = true
+            end
+        end
+    elseif allowCraft and path[itemID] then
+        uncertain = true
+    end
+    if #results > 0 then return results, uncertain end
+    return {}, true
+end
+
+local function solve(record, deliveries, counts, recipes, allowCraft, allowVendor)
+    if not validGroups(record.requirements) then return nil, true end
+    local requirements = multiplyGroups(record.requirements, deliveries)
+    local budget = { left = MAX_BRANCHES }
+    local initial = { counts = {}, bought = {}, crafts = {} }
+    for itemID, count in pairs(counts or {}) do
+        if not validInteger(itemID, 1) or not validInteger(count, 0) then return nil, true end
+        initial.counts[itemID] = count
+    end
+    local results, uncertain = solveGroups(requirements, 1, initial, recipes,
+        allowCraft, allowVendor, {}, budget, 0)
+    return results[1], uncertain or budget.left <= 0
+end
+
+local function maxFeasible(record, upper, counts, recipes, allowCraft, allowVendor)
+    local low, high, lastPlan = 0, upper, nil
+    while low < high do
+        local middle = math.floor((low + high + 1) / 2)
+        local plan = solve(record, middle, counts, recipes, allowCraft, allowVendor)
+        if plan then low, lastPlan = middle, plan else high = middle - 1 end
+    end
+    if low > 0 then lastPlan = solve(record, low, counts, recipes, allowCraft, allowVendor) end
+    return low, lastPlan
+end
+
+function NS.RegisterMerchantKnownRecipe(recipe)
+    if type(recipe) ~= "table" or recipe.verified ~= true or recipe.learned ~= true or
+        not validInteger(recipe.recipeID, 1) or not validInteger(recipe.outputItemID, 1) or
+        not validInteger(recipe.outputQuantity, 1) or type(recipe.requirements) ~= "table" or
+        #recipe.requirements == 0 or not validGroups(recipe.requirements) then return false end
+    local list = recipesByOutput[recipe.outputItemID] or {}
+    for _, existing in ipairs(list) do
+        if existing.recipeID == recipe.recipeID then return true end
+    end
+    list[#list + 1] = recipe
+    recipesByOutput[recipe.outputItemID] = list
+    observedRecipeIDs[recipe.recipeID] = true
+    return true
+end
+
+-- Learn only from recipe rows actually exposed by the client, and only when
+-- every required field is present. This catalog is intentionally incomplete.
+function NS.ObserveMerchantRecipe(recipeID)
+    if not validInteger(recipeID, 1) or observedRecipeIDs[recipeID] or not C_TradeSkillUI or
+        type(C_TradeSkillUI.GetRecipeInfo) ~= "function" or type(C_TradeSkillUI.GetRecipeSchematic) ~= "function" then return false end
+    local infoOK, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
+    if not infoOK then
+        if NS.ReportIssue then NS.ReportIssue("merchant-recipe-info", "Les informations d'une recette observée sont indisponibles") end
+        return false
+    end
+    if type(info) ~= "table" or (info.learned ~= true and info.isLearned ~= true) then return false end
+    local schematicOK, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
+    if not schematicOK then
+        if NS.ReportIssue then NS.ReportIssue("merchant-recipe-schematic", "Le schéma d'une recette observée est indisponible") end
+        return false
+    end
+    if type(schematic) ~= "table" then return false end
+    local outputID = info.outputItemID or schematic.outputItemID
+    local outputQuantity = info.quantityProduced or info.outputQuantity or
+        schematic.quantityMin or schematic.quantityProduced or schematic.outputQuantity
+    local plan = NS.GetRecipeMaterialPlan and NS.GetRecipeMaterialPlan(recipeID)
+    if not validInteger(outputID, 1) or not validInteger(outputQuantity, 1) or type(plan) ~= "table" then return false end
+    local requirements = {}
+    for _, slot in ipairs(plan) do
+        local alternatives = {}
+        for _, itemID in ipairs(slot.itemIDs or {}) do
+            alternatives[#alternatives + 1] = { { itemID = itemID, quantity = slot.quantity } }
+        end
+        if #alternatives == 0 then return false end
+        requirements[#requirements + 1] = { alternatives = alternatives }
+    end
+    return NS.RegisterMerchantKnownRecipe({
+        recipeID = recipeID, outputItemID = outputID, outputQuantity = outputQuantity,
+        requirements = requirements, learned = true, verified = true,
+        provenance = "observed learned Forever profession recipe row and complete schematic",
+    })
+end
+
+function NS.GetObservedMerchantRecipeCount()
+    local count = 0
+    for _ in pairs(observedRecipeIDs) do count = count + 1 end
+    return count
+end
+
+function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCounts, bankCounts)
+    local unknown = NS.MerchantDeliveryState.UNKNOWN
+    if type(record) ~= "table" or record.verified ~= true or record.requirementsVerified ~= true or
+        not validGroups(record.requirements) or not validInteger(ownedCount, 0) then
+        return { state = unknown, potentialCount = nil }
+    end
+    local cap = record.deliveryCap
+    if cap == nil and record.variant == "unfilled_waylaid" then cap = ownedCount end
+    if not validInteger(cap, 0) then return { state = unknown, potentialCount = nil } end
+    local upper = math.min(ownedCount, cap)
+    if upper == 0 then return { state = NS.MerchantDeliveryState.IMPOSSIBLE, potentialCount = 0 } end
+    if type(bagCounts) ~= "table" then return { state = unknown, potentialCount = nil } end
+
+    local immediate, immediatePlan = maxFeasible(record, upper, bagCounts, recipesByOutput, false, false)
+    local available = {}
+    for itemID, count in pairs(bagCounts) do
+        if not validInteger(itemID, 1) or not validInteger(count, 0) then return { state = unknown, potentialCount = nil } end
+        available[itemID] = count
+    end
+    if type(bankCounts) == "table" then
+        for itemID, count in pairs(bankCounts) do
+            if not validInteger(itemID, 1) or not validInteger(count, 0) then return { state = unknown, potentialCount = nil } end
+            available[itemID] = (available[itemID] or 0) + count
+        end
+    end
+    local preparable, plan = maxFeasible(record, upper, available, recipesByOutput, true, true)
+    if immediate > 0 then
+        return {
+            state = NS.MerchantDeliveryState.IMMEDIATE,
+            immediateCount = immediate,
+            potentialCount = math.max(immediate, preparable),
+            potentialIsLowerBound = true,
+            resourcePlan = plan or immediatePlan,
+        }
+    end
+    if preparable > 0 then
+        return {
+            state = NS.MerchantDeliveryState.PREPARABLE,
+            potentialCount = preparable,
+            potentialIsLowerBound = true,
+            resourcePlan = plan,
+        }
+    end
+    -- We have only observed a subset of learned recipes. Lack of a route in
+    -- that partial graph is not proof that the delivery is impossible.
+    return { state = unknown, potentialCount = nil }
+end

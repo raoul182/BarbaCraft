@@ -56,6 +56,8 @@ local parent = { CraftingPage = newObject() }
 local frame = namespace.MerchantReputationView.Create(parent)
 assert(frame and namespace.MerchantReputationView.left and namespace.MerchantReputationView.right,
     "the page owns separate list and detail regions")
+assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -4,
+    "the owned page covers the stale native profession header without changing native anchors")
 
 local view = namespace.MerchantReputationView
 view:SetEntries({}, {}, nil)
@@ -80,6 +82,23 @@ assert(view.rows[1].Count.text:find("%[%?%]"), "unknown delivery count is render
 assert(view.rows[1].Count.text:find("≥2", 1, true), "partial ownership is shown as a lower bound")
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailTitle.text == "Commande test", "selecting a record updates the detail pane")
+local refreshedEntry = {
+    record = record, name = record.name, ownedKnown = 1,
+    delivery = { state = "immediate", immediateCount = 1, potentialCount = 2 },
+}
+view:SetEntries({ refreshedEntry }, { [123] = 1 }, {})
+assert(view.selectedEntry == refreshedEntry, "refresh rebinds the selected detail to current inventory results")
+assert(view.detailBody.text:find("Livraisons imm", 1, true), "detail refreshes immediate delivery count")
+view.search:SetText("aucun résultat")
+view:RefreshList()
+assert(view.selected == nil and view.selectedEntry == nil, "filtering out a selected record clears stale selection")
+assert(view.detailTitle.text:find("S", 1, true), "detail pane returns to its neutral state after filtering")
+view.search:SetText("")
+view:SetEntries({ {
+    record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,
+    bankUnknown = true, delivery = { state = "unknown", potentialCount = nil },
+} }, { [123] = 2 }, nil)
+view.rows[1].scripts.OnClick(view.rows[1])
 assert(#view.componentRows == 2, "each verified alternative has its own component row")
 assert(view.detailLabels[2].text:find("une seule alternative", 1, true), "alternatives are clearly exclusive")
 assert(view.componentRows[1].Values.text:find("Manquant : ?", 1, true), "unknown bank stock keeps missing quantity unknown")
@@ -87,6 +106,10 @@ assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators
 assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")
 assert(view.detailBody.text:find("Banque : quantité inconnue", 1, true), "details do not present unknown bank stock as zero")
+
+view.headers.orders.scripts.OnClick(view.headers.orders)
+assert(view.selected == nil, "collapsing the selected category clears the stale detail selection")
+view.headers.orders.scripts.OnClick(view.headers.orders)
 
 local candidate = { itemID = 124, name = "Caisse candidate", icon = 1, category = "crates", candidate = true }
 view:SetEntries({ {
