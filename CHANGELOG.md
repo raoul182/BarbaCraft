@@ -1,5 +1,15 @@
 # Changelog / Historique
 
+## 0.5.0-alpha4.1
+
+- Remplacement des tentatives temporisées par les événements de cycle de vie `ProfessionsFrame.Show` et `Professions.ProfessionSelected`, absents du déclenchement alpha4.
+- Restauration de l'inset de contenu de l'alpha3 ; le titre et l'icône du module sont placés dans un en-tête BarbaCraft indépendant.
+- L'en-tête propre au module recouvre seulement la bande native supérieure pendant sa sélection ; les éléments natifs réapparaissent au retour vers un métier.
+- Dimensionnement initial et actualisé du contenu des deux listes déroulantes selon leur largeur disponible.
+- Réduction des détails techniques dans le texte courant ; identifiants, provenance et vérification sont consultables sur l'en-tête de la fiche.
+- Traduction française des deux descriptions anglaises présentes dans les fiches vérifiées ; aucun composant, gain ou condition n'est extrapolé.
+- Ajout de tests sur la création au premier événement d'ouverture, l'ancrage sous le cinquième onglet, la visibilité de l'en-tête et les informations techniques en infobulle.
+
 ## 0.5.0-alpha4
 
 - Intégration de l'icône native du curseur d'achat marchand `Interface\\Cursor\\Buy` dans les indicateurs fournisseur déjà utilisés par les métiers et la page Réputation.

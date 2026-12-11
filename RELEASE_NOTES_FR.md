@@ -1,9 +1,9 @@
-# BarbaCraft 0.5.0-alpha4 — préversion de test
+# BarbaCraft 0.5.0-alpha4.1 — correctif de test
 
-Cette préversion regroupe des corrections de présentation du sixième onglet, améliore l'actualisation des comptes de sacs, intègre l'icône native d'achat marchand et ajoute une première planification de fabrications intermédiaires à partir des recettes apprises que le client expose effectivement.
+Ce correctif initialise le sixième onglet à l’ouverture de la fenêtre des métiers à partir des événements de cycle de vie de l’interface. Il rétablit l’espacement intérieur de l’alpha3, ajoute un en-tête Réputation des marchands appartenant à BarbaCraft et ajuste la largeur du contenu défilant à l’espace disponible.
 
-Les données de commandes et caisses restent limitées aux fiches vérifiées. Le catalogue des recettes observées est volontairement incomplet : si une recette, une exigence ou une source d'inventaire n'est pas vérifiée, BarbaCraft affiche un état inconnu plutôt que de conclure à tort qu'une livraison est impossible.
+Les détails techniques d’identification et de provenance sont disponibles au survol de l’en-tête de la fiche. Les descriptions anglaises connues ont une traduction française ; les données de livraison qui ne sont pas vérifiées restent inconnues.
 
-La planification ne fabrique, n'achète et ne livre rien. Elle ne modifie pas les fichiers natifs de Blizzard et ne remplace jamais le compteur natif. Aucun correctif de Lua Taint n'est inclus, faute de cause démontrée.
+Les fonctionnalités de l’alpha4 sont conservées : planification récursive prudente, calculs d’achat, détection des objets possédés et icône fournisseur native. Aucun compteur Blizzard n’est remplacé, aucune fabrication/achat/livraison n’est automatisé, et aucune erreur n’est masquée.
 
-Compatibilité visée : WoW Forever 1.60.1.71346. Les vérifications d'apparence et de comportement restent à effectuer en jeu avant toute installation.
+Compatibilité visée : WoW Forever 1.60.1.71346. Version destinée à une validation visuelle progressive en jeu.

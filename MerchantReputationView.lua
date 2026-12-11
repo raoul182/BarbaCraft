@@ -17,6 +17,13 @@ local STATE_LABEL = {
     unknown = "Données insuffisantes",
 }
 
+local TOOLTIP_TRANSLATIONS = {
+    ["Deliver the completed crate to your faction's trade representative."] =
+        "Rapportez la caisse remplie au représentant commercial de votre faction.",
+    ["This item begins a quest. A pending crafting order; acquire the requested items and deliver them for a reward."] =
+        "Cet objet lance une quête. Obtenez les objets demandés par la commande d’artisan et livrez-les pour recevoir une récompense.",
+}
+
 local function itemName(itemID, record)
     if type(record) == "table" and type(record.name) == "string" and record.name ~= "" then return record.name end
     if C_Item and type(C_Item.GetItemNameByID) == "function" then
@@ -217,9 +224,8 @@ function View.Create(professionsFrame)
     if View.frame or not professionsFrame or not professionsFrame.CraftingPage then return View.frame end
 
     local frame = CreateFrame("Frame", nil, professionsFrame.CraftingPage)
-    -- Cover the old profession title/progress area while this owned page is
-    -- selected. Native anchors and profession frames remain untouched.
-    frame:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, -4)
+    -- Keep the alpha3 content inset; the separate module header owns the band above it.
+    frame:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, -72)
     frame:SetPoint("BOTTOMRIGHT", professionsFrame.CraftingPage, "BOTTOMRIGHT", -5, 5)
     frame:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 4)
     frame:EnableMouse(true)
@@ -228,6 +234,23 @@ function View.Create(professionsFrame)
     local backing = frame:CreateTexture(nil, "BACKGROUND")
     backing:SetAllPoints(frame)
     backing:SetColorTexture(0.055, 0.047, 0.035, 1)
+
+    local header = CreateFrame("Frame", nil, professionsFrame.CraftingPage)
+    header:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, 0)
+    header:SetPoint("BOTTOMRIGHT", professionsFrame.CraftingPage, "TOPRIGHT", -5, -72)
+    header:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 4)
+    header:Hide()
+    local headerBacking = header:CreateTexture(nil, "BACKGROUND")
+    headerBacking:SetAllPoints(header)
+    headerBacking:SetColorTexture(0.055, 0.047, 0.035, 1)
+    local headerIcon = header:CreateTexture(nil, "ARTWORK")
+    headerIcon:SetSize(34, 34)
+    headerIcon:SetPoint("LEFT", header, "LEFT", 8, 0)
+    headerIcon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+    headerIcon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+    local headerTitle = createLabel(header, "GameFontNormalLarge", "Réputation des marchands")
+    headerTitle:SetPoint("LEFT", headerIcon, "RIGHT", 9, 0)
+    headerTitle:SetPoint("RIGHT", header, "RIGHT", -8, 0)
 
     local left = makePanel(frame, {
         { "TOPLEFT", frame, "TOPLEFT", 4, -4 },
@@ -256,7 +279,7 @@ function View.Create(professionsFrame)
     scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -20, 2)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
-    content:SetWidth(244)
+    content:SetWidth(1)
     content:SetHeight(1)
     scroll:SetScrollChild(content)
     scroll:SetScript("OnSizeChanged", function(self, width)
@@ -270,14 +293,32 @@ function View.Create(professionsFrame)
         self:SetVerticalScroll(math.max(0, math.min(maximum, current - delta * 34)))
     end)
 
-    local detailIcon = right:CreateTexture(nil, "ARTWORK")
+    local detailHeader = CreateFrame("Button", nil, right)
+    detailHeader:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -8)
+    detailHeader:SetPoint("RIGHT", right, "RIGHT", -8, 0)
+    detailHeader:SetHeight(36)
+    detailHeader:EnableMouse(true)
+    local detailIcon = detailHeader:CreateTexture(nil, "ARTWORK")
     detailIcon:SetSize(36, 36)
-    detailIcon:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -8)
-    local detailTitle = createLabel(right, "GameFontNormalLarge")
+    detailIcon:SetPoint("LEFT", detailHeader, "LEFT", 0, 0)
+    local detailTitle = createLabel(detailHeader, "GameFontNormalLarge")
     detailTitle:SetPoint("TOPLEFT", detailIcon, "TOPRIGHT", 8, -1)
-    detailTitle:SetPoint("RIGHT", right, "RIGHT", -8, 0)
+    detailTitle:SetPoint("RIGHT", detailHeader, "RIGHT", 0, 0)
+    detailTitle:SetWordWrap(true)
+    detailHeader:SetScript("OnEnter", function(button)
+        local record = button.record
+        if not record or not GameTooltip then return end
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(displayName(record.itemID, record), 1, 0.82, 0)
+        GameTooltip:AddLine(("Identifiant : %d"):format(record.itemID), 1, 1, 1, true)
+        if record.verification then GameTooltip:AddLine(record.verification, 0.8, 0.8, 0.8, true) end
+        if record.source then GameTooltip:AddLine("Source : " .. record.source, 0.8, 0.8, 0.8, true) end
+        if record.tooltipText then GameTooltip:AddLine(record.tooltipText, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    detailHeader:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     local detailBody = createLabel(right, "GameFontHighlightSmall")
-    detailBody:SetPoint("TOPLEFT", detailIcon, "BOTTOMLEFT", 0, -10)
+    detailBody:SetPoint("TOPLEFT", detailHeader, "BOTTOMLEFT", 0, -10)
     detailBody:SetPoint("RIGHT", right, "RIGHT", -8, 0)
     detailBody:SetWordWrap(true)
     detailBody:SetHeight(88)
@@ -287,7 +328,7 @@ function View.Create(professionsFrame)
     detailScroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -20, 2)
     local detailContent = CreateFrame("Frame", nil, detailScroll)
     detailContent:SetPoint("TOPLEFT", detailScroll, "TOPLEFT", 0, 0)
-    detailContent:SetWidth(300)
+    detailContent:SetWidth(1)
     detailContent:SetHeight(1)
     detailScroll:SetScrollChild(detailContent)
     detailScroll:SetScript("OnSizeChanged", function(self, width)
@@ -302,6 +343,9 @@ function View.Create(professionsFrame)
     end)
 
     View.frame = frame
+    View.header = header
+    View.headerIcon = headerIcon
+    View.headerTitle = headerTitle
     View.left = left
     View.right = right
     View.search = search
@@ -309,6 +353,7 @@ function View.Create(professionsFrame)
     View.listContent = content
     View.detailIcon = detailIcon
     View.detailTitle = detailTitle
+    View.detailHeader = detailHeader
     View.detailBody = detailBody
     View.detailScroll = detailScroll
     View.detailContent = detailContent
@@ -333,6 +378,11 @@ end
 function View:Show()
     if not self.frame then return false end
     self.frame:Show()
+    if self.header then self.header:Show() end
+    local listWidth = self.scroll and self.scroll:GetWidth() or 0
+    if listWidth > 0 then self.listContent:SetWidth(math.max(1, listWidth - 4)) end
+    local detailWidth = self.detailScroll and self.detailScroll:GetWidth() or 0
+    if detailWidth > 0 then self.detailContent:SetWidth(math.max(1, detailWidth - 4)) end
     if self.tabButton then self.tabButton:SetChecked(true) end
     self:RefreshList()
     self:RefreshDetails()
@@ -341,6 +391,7 @@ end
 
 function View:Hide()
     if self.frame then self.frame:Hide() end
+    if self.header then self.header:Hide() end
     if self.tabButton then self.tabButton:SetChecked(false) end
 end
 
@@ -491,6 +542,9 @@ function View:RefreshDetails()
     local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
     self.detailIcon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     self.detailTitle:SetText(title)
+    local titleHeight = self.detailTitle.GetStringHeight and self.detailTitle:GetStringHeight() or 18
+    self.detailHeader:SetHeight(math.max(36, titleHeight))
+    self.detailHeader.record = record
 
     local lines = {}
     for _, entry in ipairs(self.entries or {}) do
@@ -508,11 +562,6 @@ function View:RefreshDetails()
             end
             break
         end
-    end
-    if record.candidate == true then
-        local observed = self.selectedEntry and self.selectedEntry.observedInInventory
-        lines[#lines + 1] = observed and "ID confirme par l'inventaire observe ; fiche de livraison encore candidate."
-            or "ID candidat : non validé individuellement."
     end
     if record.requiredLevel then lines[#lines + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
     local selectedEntry = self.selectedEntry
@@ -541,14 +590,21 @@ function View:RefreshDetails()
             lines[#lines + 1] = "Coût indicatif vérifié : " .. (moneyText(purchaseCost) or "inconnu")
         end
     end
-    if record.tooltipText then lines[#lines + 1] = "Infobulle vérifiée : " .. record.tooltipText end
-    lines[#lines + 1] = "Faction : " .. tostring(record.faction or "non vérifiée")
-    lines[#lines + 1] = "Réputation individuelle : " .. tostring(record.reputation or "non vérifiée")
-    lines[#lines + 1] = "Récompenses individuelles : " .. (type(record.individualRewards) == "table" and table.concat(record.individualRewards, ", ") or "non vérifiées")
+    local translatedTooltip = record.tooltipText and TOOLTIP_TRANSLATIONS[record.tooltipText]
+    if translatedTooltip then lines[#lines + 1] = translatedTooltip end
+    local hasVerifiedDeliveryFact = false
+    if record.faction then lines[#lines + 1] = "Faction : " .. tostring(record.faction); hasVerifiedDeliveryFact = true end
+    if record.reputation then lines[#lines + 1] = "Réputation individuelle : " .. tostring(record.reputation); hasVerifiedDeliveryFact = true end
+    if type(record.individualRewards) == "table" then
+        lines[#lines + 1] = "Récompenses : " .. table.concat(record.individualRewards, ", ")
+        hasVerifiedDeliveryFact = true
+    end
     if type(record.multiDeliveryRewards) == "table" then
         lines[#lines + 1] = "Récompenses de quête multi-livraison : " .. table.concat(record.multiDeliveryRewards, ", ")
+        hasVerifiedDeliveryFact = true
     end
-    lines[#lines + 1] = "PNJ : " .. tostring(record.deliveryNPC or "non vérifié")
+    if record.deliveryNPC then lines[#lines + 1] = "PNJ : " .. tostring(record.deliveryNPC); hasVerifiedDeliveryFact = true end
+    if not hasVerifiedDeliveryFact then lines[#lines + 1] = "Récompenses et lieu de livraison : informations inconnues." end
     self.detailBody:SetText(table.concat(lines, "\n"))
     local bodyHeight = self.detailBody.GetStringHeight and self.detailBody:GetStringHeight() or (#lines * 14)
     self.detailBody:SetHeight(math.max(58, bodyHeight))

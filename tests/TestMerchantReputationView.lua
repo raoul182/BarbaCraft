@@ -56,11 +56,17 @@ local parent = { CraftingPage = newObject() }
 local frame = namespace.MerchantReputationView.Create(parent)
 assert(frame and namespace.MerchantReputationView.left and namespace.MerchantReputationView.right,
     "the page owns separate list and detail regions")
-assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -4,
-    "the owned page covers the stale native profession header without changing native anchors")
+assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -72,
+    "the content panel keeps the alpha3 inset")
+assert(namespace.MerchantReputationView.header and namespace.MerchantReputationView.headerTitle.text == "Réputation des marchands",
+    "a separate BarbaCraft header owns the title while the content keeps its original size")
 
 local view = namespace.MerchantReputationView
 view:SetEntries({}, {}, nil)
+view:Show()
+assert(view.header.shown and view.frame.shown, "the own header and content page appear together")
+view:Hide()
+assert(not view.header.shown and not view.frame.shown, "the own header and content page hide together")
 assert(view.headers.orders and view.headers.crates, "both collapsible categories are created")
 assert(view.detailBody.text:find("banque inconnue", 1, true), "detail placeholder preserves unknown bank state")
 local record = {
@@ -117,8 +123,9 @@ view:SetEntries({ {
     bankUnknown = true, delivery = { state = "unknown" },
 } }, { [124] = 1 }, nil)
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailBody.text:find("ID confirme par l'inventaire observe", 1, true),
-    "an actual inventory observation confirms the exact ID while keeping the delivery profile unknown")
+assert(view.detailHeader.record == candidate and view.detailHeader.scripts.OnEnter,
+    "candidate ID and provenance are available in the private header tooltip rather than occupying the detail text")
+assert(not view.detailBody.text:find("ID candidat", 1, true), "technical verification status is not shown in the player-facing details")
 
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,

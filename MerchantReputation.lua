@@ -3,7 +3,7 @@ local _, NS = ...
 local driver = CreateFrame("Frame")
 local tabButton
 local hookedFrames = setmetatable({}, { __mode = "k" })
-local initializeTicket = 0
+local lifecycleCallbacksInstalled = false
 
 local refreshEvents = {
     "BAG_UPDATE_DELAYED",
@@ -154,16 +154,19 @@ local function initialize()
     return true
 end
 
-local function retryInitialize(attempt)
-    if initialize() then return end
-    if attempt >= 8 then return end
-    if not C_Timer or type(C_Timer.After) ~= "function" then return end
-    initializeTicket = initializeTicket + 1
-    local ticket = initializeTicket
-    C_Timer.After(0.15, function()
-        if ticket == initializeTicket then retryInitialize(attempt + 1) end
-    end)
+local function installProfessionLifecycleCallbacks()
+    if lifecycleCallbacksInstalled or not EventRegistry or type(EventRegistry.RegisterCallback) ~= "function" then return false end
+
+    -- The modern Professions UI announces its own lifecycle. Legacy
+    -- TRADE_SKILL_* events can arrive only after the user changes profession,
+    -- which made the custom tab appear late on the first opening.
+    EventRegistry:RegisterCallback("ProfessionsFrame.Show", initialize, NS)
+    EventRegistry:RegisterCallback("Professions.ProfessionSelected", initialize, NS)
+    lifecycleCallbacksInstalled = true
+    return true
 end
+
+installProfessionLifecycleCallbacks()
 
 for _, event in ipairs(refreshEvents) do driver:RegisterEvent(event) end
 driver:RegisterEvent("TRADE_SKILL_SHOW")
@@ -180,8 +183,13 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
         event == "SKILL_LINES_CHANGED" or event == "ADDON_LOADED" then
         if event ~= "ADDON_LOADED" or loadedAddon == "Blizzard_Professions" or
             loadedAddon == "Blizzard_ProfessionsTemplates" then
-            if event == "TRADE_SKILL_SHOW" then retryInitialize(0) else initialize() end
+            initialize()
         end
+    end
+
+    if event == "PLAYER_LOGIN" then
+        installProfessionLifecycleCallbacks()
+        initialize()
     end
 
     local frame = ProfessionsFrame
