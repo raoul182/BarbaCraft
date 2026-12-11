@@ -51,7 +51,7 @@ local function frame()
         function texture:SetSize(width, height) self.width, self.height = width, height end
         function texture:SetPoint(...) self.point = { ... } end
         function texture:SetAtlas() end
-        function texture:SetTexture() end
+        function texture:SetTexture(value) self.texture = value end
         return texture
     end
     function value:CreateFontString() return fontString() end
@@ -199,6 +199,7 @@ assert(threadIndicators.bag.Count.text == "4", "bag icon displays owned thread u
 assert(threadIndicators.bank.Count.text == "0", "bank icon displays zero from a verified bank snapshot")
 local vendor = threadIndicators["vendor:2321"]
 assert(vendor and vendor.Count.text == "2", "supplier icon displays remaining thread units to buy")
+assert(vendor.Icon.texture == "Interface\\Cursor\\Buy", "supplier indicator uses the native merchant buy cursor texture")
 assert(threadSlot.__BarbaCraftIndicators.bag.point[4] == 46 and vendor.point[5] == -(7 + threadSlot.Name.height + 7),
     "indicator line is aligned under the measured component name with a consistent gap")
 assert(vendor.Icon.width == 14 * 1.15 and vendor.Icon.height == 14 * 1.15, "all detail icons are enlarged by exactly 15 percent")

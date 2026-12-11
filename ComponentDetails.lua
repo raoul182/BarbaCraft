@@ -2,7 +2,7 @@ local _, NS = ...
 
 local BANK_TEXTURE = "Interface\\Minimap\\Tracking\\Banker"
 local BAG_ATLAS = "bag-main"
-local VENDOR_TEXTURE = "Interface\\Icons\\INV_Misc_Coin_01"
+local VENDOR_TEXTURE = "Interface\\Cursor\\Buy"
 local ICON_SCALE = 1.15
 local ICON_SIZE = 14 * ICON_SCALE
 local ICON_GAP = 6 * ICON_SCALE

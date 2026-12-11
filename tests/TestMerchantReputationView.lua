@@ -47,6 +47,9 @@ CreateFrame = function(_, _, parent)
     return object
 end
 wipe = function(value) for key in pairs(value) do value[key] = nil end end
+namespace.GetVendorSupply = function(itemID)
+    if itemID == 2770 then return { priceCopper = 100 } end
+end
 
 assert(loadfile("MerchantReputationView.lua"))("BarbaCraft", namespace)
 local parent = { CraftingPage = newObject() }
@@ -81,6 +84,8 @@ assert(#view.componentRows == 2, "each verified alternative has its own componen
 assert(view.detailLabels[2].text:find("une seule alternative", 1, true), "alternatives are clearly exclusive")
 assert(view.componentRows[1].Values.text:find("Manquant : ?", 1, true), "unknown bank stock keeps missing quantity unknown")
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
+assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
+    "merchant reputation details use the native merchant buy cursor texture")
 assert(view.detailBody.text:find("Banque : quantité inconnue", 1, true), "details do not present unknown bank stock as zero")
 
 local candidate = { itemID = 124, name = "Caisse candidate", icon = 1, category = "crates", candidate = true }
