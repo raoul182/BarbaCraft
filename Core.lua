@@ -1,7 +1,7 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.5.0-alpha4.1"
+NS.Version = "0.5.0-alpha5"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
@@ -145,10 +145,10 @@ driver:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
 driver:RegisterEvent("TRADE_SKILL_CLOSE")
 driver:SetScript("OnEvent", function(_, event, loadedAddon)
     if event == "ADDON_LOADED" then
-                if NS.TryInstallProfessionTrackerHook then
+        if NS.TryInstallProfessionTrackerHook then
             NS.TryInstallProfessionTrackerHook()
         end
-if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded() then
+        if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded() then
             NS.TryInstallHooks()
         end
         return

@@ -76,3 +76,11 @@ While the audit is running, the collector watches `QUEST_DETAIL`, `QUEST_ACCEPTE
 ### Alpha3 test scope
 
 Automated tests cover individual verification counts, range candidates and ID gaps, alternatives, shared-material allocation, vendor-only preparation with unknown bank data, unknown bank quantities in the view, candidate IDs observed in inventory, async one-at-a-time item requests, pause/resume, quest association after acceptance, and SavedVariables preservation. They do not validate live realm behavior, the unverified 191 item IDs, or the absence of taint in an actual game session.
+
+### Alpha5: additional item facts and conservative delivery status
+
+Alpha5 retains the 196-ID discovery index and individually documents 12 records; 184 remain range-only candidates. Nine records include verified ingredient/order requirements: the two previously sourced typed crates, six additional crate variants (248686, 248687, 248691, 248694, 248706, 248708), and writ 264011 / quest 94004. Three further records (248765, 248775, 248776) have identity or direct turn-in facts without verified fill materials/rewards. No record is fully complete across ingredients, quest restrictions, faction, reward, repeatability, NPC, and location.
+
+The Forever-specific item data supplies exclusive fill alternatives for the six new typed crates. Names and icons are still retrieved from the user's localized game client. The writ fact set records one Elixir of Ogre's Strength (item 9187), quest 94004, and its turn-in NPC/reputation only where verified. The sealed crate 248776 is a separate direct-turn-in variant; it does not inherit requirements from an unfilled crate, and its reward/completion restrictions remain unknown.
+
+The planner now separates **fillable** resources from **deliverable** counts. It may return a resource plan or a known fillable lower bound, but its player-facing delivery state remains unknown unless delivery restrictions are verified. No current production entry claims verified repeatability/completion restrictions, so alpha5 intentionally displays `?` for potential delivery count even when the filling materials are known. This avoids treating an assumed one-delivery-per-owned-item limit as a verified server rule.

@@ -227,18 +227,67 @@ end
 
 function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCounts, bankCounts)
     local unknown = NS.MerchantDeliveryState.UNKNOWN
-    if type(record) ~= "table" or record.verified ~= true or record.requirementsVerified ~= true or
-        not validGroups(record.requirements) or not validInteger(ownedCount, 0) then
+    if type(record) ~= "table" or record.verified ~= true or not validInteger(ownedCount, 0) then
+        return { state = unknown, potentialCount = nil }
+    end
+
+    if record.deliveryMode == "sealed_crate" then
+        if type(bagCounts) ~= "table" then return { state = unknown, potentialCount = nil } end
+        local inBags = bagCounts[record.itemID] or 0
+        if not validInteger(inBags, 0) then return { state = unknown, potentialCount = nil } end
+        local inBank = type(bankCounts) == "table" and (bankCounts[record.itemID] or 0) or nil
+        if inBank ~= nil and not validInteger(inBank, 0) then return { state = unknown, potentialCount = nil } end
+        local immediate = math.min(ownedCount, inBags)
+        local potential = inBank ~= nil and math.min(ownedCount, inBags + inBank) or immediate
+        if record.deliveryRestrictionsVerified ~= true then
+            return { state = unknown, potentialCount = nil, observedInBags = immediate,
+                observedInBank = inBank, deliveryRestrictionsUnknown = true }
+        end
+        if immediate > 0 then
+            return {
+                state = NS.MerchantDeliveryState.IMMEDIATE,
+                immediateCount = immediate,
+                potentialCount = potential,
+                potentialIsLowerBound = inBank == nil,
+            }
+        end
+        if inBank and inBank > 0 then
+            return { state = NS.MerchantDeliveryState.PREPARABLE, potentialCount = potential }
+        end
+        if inBank == nil then return { state = unknown, potentialCount = nil } end
+        return { state = NS.MerchantDeliveryState.IMPOSSIBLE, potentialCount = 0 }
+    end
+
+    if record.requirementsVerified ~= true or not validGroups(record.requirements) then
         return { state = unknown, potentialCount = nil }
     end
     local cap = record.deliveryCap
-    if cap == nil and record.variant == "unfilled_waylaid" then cap = ownedCount end
+    if cap == nil and (record.variant == "unfilled_waylaid" or record.deliveryMode == "crafted_order") then
+        cap = ownedCount
+    end
     if not validInteger(cap, 0) then return { state = unknown, potentialCount = nil } end
     local upper = math.min(ownedCount, cap)
     if upper == 0 then return { state = NS.MerchantDeliveryState.IMPOSSIBLE, potentialCount = 0 } end
     if type(bagCounts) ~= "table" then return { state = unknown, potentialCount = nil } end
 
-    local immediate, immediatePlan = maxFeasible(record, upper, bagCounts, recipesByOutput, false, false)
+    -- Unfilled crates and writs have to be carried to be used/turned in.
+    -- A copy in the personal bank contributes only after retrieval.
+    local immediateUpper, potentialUpper = upper, upper
+    if record.itemMustBeInBags == true or record.variant == "unfilled_waylaid" or
+        record.deliveryMode == "crafted_order" then
+        local inBags = bagCounts[record.itemID] or 0
+        if not validInteger(inBags, 0) then return { state = unknown, potentialCount = nil } end
+        immediateUpper = math.min(upper, inBags)
+        if type(bankCounts) == "table" then
+            local inBank = bankCounts[record.itemID] or 0
+            if not validInteger(inBank, 0) then return { state = unknown, potentialCount = nil } end
+            potentialUpper = math.min(upper, inBags + inBank)
+        else
+            potentialUpper = immediateUpper
+        end
+    end
+
+    local immediate, immediatePlan = maxFeasible(record, immediateUpper, bagCounts, recipesByOutput, false, false)
     local available = {}
     for itemID, count in pairs(bagCounts) do
         if not validInteger(itemID, 1) or not validInteger(count, 0) then return { state = unknown, potentialCount = nil } end
@@ -250,7 +299,11 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
             available[itemID] = (available[itemID] or 0) + count
         end
     end
-    local preparable, plan = maxFeasible(record, upper, available, recipesByOutput, true, true)
+    local preparable, plan = maxFeasible(record, potentialUpper, available, recipesByOutput, true, true)
+    if record.deliveryRestrictionsVerified ~= true then
+        return { state = unknown, potentialCount = nil, fillableCount = math.max(immediate, preparable),
+            resourcePlan = plan or immediatePlan, deliveryRestrictionsUnknown = true }
+    end
     if immediate > 0 then
         return {
             state = NS.MerchantDeliveryState.IMMEDIATE,

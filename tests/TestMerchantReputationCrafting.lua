@@ -18,7 +18,7 @@ end
 recipe(1, 200, 1, 100, 3)
 recipe(2, 201, 1, 200, 2)
 local record = {
-    itemID = 900, verified = true, requirementsVerified = true,
+    itemID = 900, verified = true, requirementsVerified = true, deliveryRestrictionsVerified = true,
     deliveryCap = 1,
     requirements = { { alternatives = { { { itemID = 201, quantity = 1 } } } } },
 }
@@ -30,7 +30,7 @@ assert(ready.resourcePlan.crafts[200] == 2 and ready.resourcePlan.crafts[201] ==
     "nested intermediate crafting is planned without assuming a single-step recipe")
 
 local partiallyOwnedIntermediate = {
-    itemID = 904, verified = true, requirementsVerified = true, deliveryCap = 1,
+    itemID = 904, verified = true, requirementsVerified = true, deliveryRestrictionsVerified = true, deliveryCap = 1,
     requirements = { { alternatives = { { { itemID = 200, quantity = 2 } } } } },
 }
 local partialPlan = namespace.EvaluateMerchantRequirementsWithCrafting(
@@ -43,7 +43,7 @@ assert(short.state == states.UNKNOWN and short.potentialCount == nil,
     "a partial observed recipe graph cannot prove a delivery impossible")
 
 local direct = {
-    itemID = 901, verified = true, requirementsVerified = true, deliveryCap = 2,
+    itemID = 901, verified = true, requirementsVerified = true, deliveryRestrictionsVerified = true, deliveryCap = 2,
     requirements = {
         { alternatives = { { { itemID = 100, quantity = 2 } } } },
         { alternatives = { { { itemID = 100, quantity = 2 } } } },
@@ -57,19 +57,56 @@ assert(shared.potentialCount == 1, "shared inventory is not double counted for p
 recipe(3, 300, 1, 301, 1)
 recipe(4, 301, 1, 300, 1)
 local cyclic = {
-    itemID = 902, verified = true, requirementsVerified = true, deliveryCap = 1,
+    itemID = 902, verified = true, requirementsVerified = true, deliveryRestrictionsVerified = true, deliveryCap = 1,
     requirements = { { alternatives = { { { itemID = 300, quantity = 1 } } } } },
 }
 local cycleResult = namespace.EvaluateMerchantRequirementsWithCrafting(cyclic, 1, {}, {})
 assert(cycleResult.state == states.UNKNOWN, "recursive recipe cycles remain unknown instead of looping")
 
 local vendorRecord = {
-    itemID = 903, verified = true, requirementsVerified = true, deliveryCap = 1,
+    itemID = 903, verified = true, requirementsVerified = true, deliveryRestrictionsVerified = true, deliveryCap = 1,
     requirements = { { alternatives = { { { itemID = 500, quantity = 4 } } } } },
 }
 local vendorPlan = namespace.EvaluateMerchantRequirementsWithCrafting(vendorRecord, 1, {}, {})
 assert(vendorPlan.state == states.PREPARABLE and vendorPlan.resourcePlan.bought[500] == 4,
     "only explicitly verified ordinary unlimited vendor goods are planned for purchase")
+
+local crate = {
+    itemID = 910, verified = true, variant = "unfilled_waylaid", requirementsVerified = true,
+    deliveryRestrictionsVerified = true,
+    requirements = { { alternatives = { { { itemID = 100, quantity = 10 } } } } },
+}
+local splitCrates = namespace.EvaluateMerchantRequirementsWithCrafting(
+    crate, 2, { [910] = 1, [100] = 10 }, { [910] = 1, [100] = 10 })
+assert(splitCrates.state == states.IMMEDIATE and splitCrates.immediateCount == 1 and splitCrates.potentialCount == 2,
+    "a crate held in the bank is preparable but does not inflate immediate delivery")
+local bankCrateOnly = namespace.EvaluateMerchantRequirementsWithCrafting(
+    crate, 1, { [100] = 10 }, { [910] = 1 })
+assert(bankCrateOnly.state == states.PREPARABLE and bankCrateOnly.potentialCount == 1,
+    "an unfilled crate must be retrieved from the bank before it can be used")
+
+local sealed = {
+    itemID = 911, verified = true, variant = "sealed_crate", deliveryMode = "sealed_crate",
+    deliveryRestrictionsVerified = true,
+}
+local sealedPlan = namespace.EvaluateMerchantRequirementsWithCrafting(
+    sealed, 2, { [911] = 1 }, { [911] = 1 })
+assert(sealedPlan.state == states.IMMEDIATE and sealedPlan.immediateCount == 1 and sealedPlan.potentialCount == 2,
+    "sealed crates are turned in directly and bank copies are not counted as immediate")
+
+local writ = {
+    itemID = 912, verified = true, deliveryMode = "crafted_order", itemMustBeInBags = true,
+    requirementsVerified = true, deliveryRestrictionsVerified = true,
+    requirements = { { alternatives = { { { itemID = 9187, quantity = 1 } } } } },
+}
+local bankWrit = namespace.EvaluateMerchantRequirementsWithCrafting(writ, 1, { [9187] = 1 }, { [912] = 1 })
+assert(bankWrit.state == states.PREPARABLE and bankWrit.immediateCount == nil,
+    "a writ in the bank must be retrieved before the crafted order can be started/turned in")
+local unknownRestrictions = namespace.EvaluateMerchantRequirementsWithCrafting(
+    { itemID = 913, verified = true, requirementsVerified = true, requirements = record.requirements },
+    1, { [201] = 1 }, {})
+assert(unknownRestrictions.state == states.UNKNOWN and unknownRestrictions.potentialCount == nil,
+    "known fill materials do not prove a delivery when quest repeatability or completion restrictions are unknown")
 
 local observeNS = {
     GetRecipeMaterialPlan = function()

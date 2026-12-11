@@ -17,6 +17,7 @@ local function addRange(first, last, category, variant, source)
             source = source,
             requirements = nil,
             questID = nil,
+            deliveryRestrictionsVerified = false,
             deliveryCap = nil,
             individualRewards = nil,
             multiDeliveryRewards = nil,
@@ -92,11 +93,115 @@ local individuallyVerified = {
         requirementsVerified = false,
     },
     [264011] = {
-        source = "Wowhead Forever item record, Craftsman's Writ: Elixir of Ogre's Strength",
-        confidence = "item_tooltip",
+        source = "Forever quest record 94004; requirement and turn-in NPC checked against build 1.60.1.71346",
+        confidence = "exact_build_quest_data",
         tooltipText = "This item begins a quest. A pending crafting order; acquire the requested items and deliver them for a reward.",
         requiredLevel = 10,
+        requirementsVerified = true,
+        questID = 94004,
+        deliveryRestrictionsVerified = false,
+        deliveryMode = "crafted_order",
+        itemMustBeInBags = true,
+        deliveryNPC = "Sos'mol",
+        deliveryLocation = "Montagnes d'Alterac, 38.4, 61.3",
+        faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
+        reputation = 175,
+        requirementSource = "Quête Forever 94004, version 1.60.1.71346 : 1 Commission d'artisan et 1 Élixir de force d'ogre",
+        requirements = { { alternatives = { { { itemID = 9187, quantity = 1 } } } } },
+    },
+    [248686] = {
+        source = "Forever item data, build 1.60.1.71346, read 2026-12-11",
+        confidence = "exact_build_client_data",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Infobulle de l'objet Forever 248686 : cinq lots alternatifs, un seul lot remplit la caisse",
+        requirements = { { alternatives = {
+            { { itemID = 3820, quantity = 10 } }, -- Stranglekelp
+            { { itemID = 2453, quantity = 10 } }, -- Bruiseweed
+            { { itemID = 3355, quantity = 10 } }, -- Wild Steelbloom
+            { { itemID = 3369, quantity = 10 } }, -- Grave Moss
+            { { itemID = 3356, quantity = 10 } }, -- Kingsblood
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248687] = {
+        source = "Forever item record for build 1.60.1; tooltip corroborated by Forever-specific databases",
+        confidence = "forever_tooltip_corroborated",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Infobulle Forever : 10 Minerai d'argent OU 20 Minerai de fer",
+        requirements = { { alternatives = {
+            { { itemID = 2775, quantity = 10 } }, -- Silver Ore
+            { { itemID = 2772, quantity = 20 } }, -- Iron Ore
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248691] = {
+        source = "Forever item record; tooltip confirmed in Forever-specific item data",
+        confidence = "forever_tooltip_corroborated",
+        requiredLevel = 20,
+        requirementsVerified = true,
+        requirementSource = "Infobulle Forever : 10 Hivernale OU 10 Fleur de feu OU 20 Lotus pourpre OU 10 Larmes d'Arthas",
+        requirements = { { alternatives = {
+            { { itemID = 3819, quantity = 10 } }, -- Wintersbite
+            { { itemID = 4625, quantity = 10 } }, -- Firebloom
+            { { itemID = 8831, quantity = 20 } }, -- Purple Lotus
+            { { itemID = 8836, quantity = 10 } }, -- Arthas' Tears
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248694] = {
+        source = "Forever item data, build 1.60.1.71346, read 2026-12-11",
+        confidence = "exact_build_client_data",
+        requiredLevel = 20,
+        requirementsVerified = true,
+        requirementSource = "Infobulle de l'objet Forever 248694 : quatre lots alternatifs, un seul lot remplit la caisse",
+        requirements = { { alternatives = {
+            { { itemID = 11137, quantity = 20 } }, -- Vision Dust
+            { { itemID = 11135, quantity = 4 } }, -- Greater Mystic Essence
+            { { itemID = 11177, quantity = 6 } }, -- Small Radiant Shard
+            { { itemID = 11178, quantity = 2 } }, -- Large Radiant Shard
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248706] = {
+        source = "Forever item data, build 1.60.1.71346, read 2026-12-11",
+        confidence = "exact_build_client_data",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Infobulle de l'objet Forever 248706 : 10 Barre d'argent OU 20 Barre de fer",
+        requirements = { { alternatives = {
+            { { itemID = 2842, quantity = 10 } }, -- Silver Bar
+            { { itemID = 3575, quantity = 20 } }, -- Iron Bar
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248708] = {
+        source = "Forever item data, build 1.60.1.71346, read 2026-12-11",
+        confidence = "exact_build_client_data",
+        requiredLevel = 20,
+        requirementsVerified = true,
+        requirementSource = "Infobulle de l'objet Forever 248708 : 8 Rouleaux de tisse-mage OU 2 Peaux lourdes traitées",
+        requirements = { { alternatives = {
+            { { itemID = 4339, quantity = 8 } }, -- Bolt of Mageweave
+            { { itemID = 8172, quantity = 2 } }, -- Cured Heavy Hide
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248776] = {
+        source = "Forever item data and quest 91900, build 1.60.1.71346",
+        confidence = "exact_build_client_data",
+        variant = "sealed_crate",
+        deliveryMode = "sealed_crate",
+        questID = 91900,
+        deliveryRestrictionsVerified = false,
+        requiredLevel = 1,
         requirementsVerified = false,
+        deliveryNPC = "Marcy Fournier (Alliance) / Dokimi (Horde)",
+        deliveryLocation = "Les Carmines, 9.8, 71.0 / Les Tarides, 50.2, 29.4",
+        faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
+        tooltipText = "Deliver the completed crate to your faction's trade representative.",
+        verification = "Scellée : quête et PNJ identifiés; la récompense exacte de cette variante reste inconnue",
     },
 }
 for itemID, facts in pairs(individuallyVerified) do

@@ -126,6 +126,11 @@ local function renderRequirementRows(view, record, startY)
         labelIndex = labelIndex + 1
         y = detailLabel(view, labelIndex, text, template, y)
     end
+    if record.deliveryMode == "sealed_crate" then
+        addLabel("Caisse scellée : remise directe, sans composants à préparer.", "GameFontNormalSmall")
+        view.detailContent:SetHeight(math.max(1, -y + 6))
+        return
+    end
     if record.requirementsVerified ~= true or type(record.requirements) ~= "table" then
         addLabel("Composants et conditions : données Forever non vérifiées.", "GameFontDisableSmall")
         view.detailContent:SetHeight(math.max(1, -y + 6))
@@ -238,7 +243,9 @@ function View.Create(professionsFrame)
     local header = CreateFrame("Frame", nil, professionsFrame.CraftingPage)
     header:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, 0)
     header:SetPoint("BOTTOMRIGHT", professionsFrame.CraftingPage, "TOPRIGHT", -5, -72)
-    header:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 4)
+    -- This BarbaCraft-owned opaque band sits above Blizzard's stale profession
+    -- header while selected; no native frame is moved, hidden, or resized.
+    header:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 50)
     header:Hide()
     local headerBacking = header:CreateTexture(nil, "BACKGROUND")
     headerBacking:SetAllPoints(header)
@@ -262,7 +269,7 @@ function View.Create(professionsFrame)
         { "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4 },
     })
 
-    local title = createLabel(left, "GameFontNormalLarge", "Réputation des marchands")
+    local title = createLabel(left, "GameFontNormalLarge", "Vos commandes et caisses")
     title:SetPoint("TOPLEFT", left, "TOPLEFT", 5, -4)
 
     local search = CreateFrame("EditBox", nil, left, "InputBoxTemplate")
@@ -311,8 +318,10 @@ function View.Create(professionsFrame)
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
         GameTooltip:SetText(displayName(record.itemID, record), 1, 0.82, 0)
         GameTooltip:AddLine(("Identifiant : %d"):format(record.itemID), 1, 1, 1, true)
+        if record.questID then GameTooltip:AddLine(("Quête associée : %d"):format(record.questID), 1, 1, 1, true) end
         if record.verification then GameTooltip:AddLine(record.verification, 0.8, 0.8, 0.8, true) end
         if record.source then GameTooltip:AddLine("Source : " .. record.source, 0.8, 0.8, 0.8, true) end
+        if record.requirementSource then GameTooltip:AddLine("Conditions : " .. record.requirementSource, 0.8, 0.8, 0.8, true) end
         if record.tooltipText then GameTooltip:AddLine(record.tooltipText, 1, 1, 1, true) end
         GameTooltip:Show()
     end)
@@ -346,6 +355,7 @@ function View.Create(professionsFrame)
     View.header = header
     View.headerIcon = headerIcon
     View.headerTitle = headerTitle
+    View.leftTitle = title
     View.left = left
     View.right = right
     View.search = search

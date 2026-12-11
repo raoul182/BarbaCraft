@@ -1,5 +1,15 @@
 # Changelog / Historique
 
+## 0.5.0-alpha5
+
+- Enrichissement vérifié de six caisses Forever supplémentaires et de la Commission d'artisan 264011 ; les noms et icônes français restent fournis par les données localisées du client.
+- Ajout de données vérifiées pour les lots alternatifs des caisses 248686, 248687, 248691, 248694, 248706 et 248708, ainsi que l'objet requis par la quête 94004.
+- Identification partielle de la caisse scellée 248776 et de sa quête/son PNJ ; récompense et restrictions de répétition toujours inconnues.
+- Le planificateur récursif affiche les possibilités de remplissage, mais conserve l'état `?` tant que les restrictions de livraison et d'accomplissement ne sont pas vérifiées.
+- Ajout de tests sur les caisses scellées, les commandes portées en sacs, les stocks en banque et les restrictions de livraison inconnues.
+- Enquête taint : le journal disponible ne couvre pas l'incident du 11 décembre à 22:08. `RecipeTracker.lua` reste inchangé dans cette version ; son hook de suivi natif est documenté comme piste à isoler, sans preuve suffisante pour lui attribuer la contamination. Le changement de couche est traité comme déclencheur possible, pas comme cause.
+- Aucun collecteur activé, aucune modification des fichiers Blizzard, des SavedVariables ou de Config.wtf.
+
 ## 0.5.0-alpha4.1
 
 - Remplacement des tentatives temporisées par les événements de cycle de vie `ProfessionsFrame.Show` et `Professions.ProfessionSelected`, absents du déclenchement alpha4.

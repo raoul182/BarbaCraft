@@ -62,6 +62,8 @@ assert(namespace.MerchantReputationView.header and namespace.MerchantReputationV
     "a separate BarbaCraft header owns the title while the content keeps its original size")
 
 local view = namespace.MerchantReputationView
+assert(view.header.frameLevel == 150, "the own header overlays the native profession title band")
+assert(view.leftTitle.text == "Vos commandes et caisses", "the module title is not repeated in the list column")
 view:SetEntries({}, {}, nil)
 view:Show()
 assert(view.header.shown and view.frame.shown, "the own header and content page appear together")
@@ -126,6 +128,22 @@ view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailHeader.record == candidate and view.detailHeader.scripts.OnEnter,
     "candidate ID and provenance are available in the private header tooltip rather than occupying the detail text")
 assert(not view.detailBody.text:find("ID candidat", 1, true), "technical verification status is not shown in the player-facing details")
+
+local sealed = {
+    itemID = 248776, name = "Caisse de compagnon scellee", icon = 1,
+    category = "crates", verified = true, variant = "sealed_crate",
+    deliveryMode = "sealed_crate", questID = 91900, requirementsVerified = false,
+    deliveryNPC = "Marcy Fournier / Dokimi",
+}
+view:SetEntries({ {
+    record = sealed, name = sealed.name, ownedKnown = 1,
+    delivery = { state = "immediate", immediateCount = 1, potentialCount = 1 },
+} }, { [248776] = 1 }, {})
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("remise directe", 1, true),
+    "sealed crates show direct turn-in and do not display unknown fill components")
+assert(view.detailBody.text:find("Marcy Fournier / Dokimi", 1, true),
+    "verified turn-in NPCs are shown in the player-facing details")
 
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,
