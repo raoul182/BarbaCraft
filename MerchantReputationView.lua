@@ -18,11 +18,17 @@ local STATE_LABEL = {
 }
 
 local function itemName(itemID, record)
-    if type(record.name) == "string" and record.name ~= "" then return record.name end
+    if type(record) == "table" and type(record.name) == "string" and record.name ~= "" then return record.name end
     if C_Item and type(C_Item.GetItemNameByID) == "function" then
         return C_Item.GetItemNameByID(itemID)
     end
     return nil
+end
+
+local function displayName(itemID, record)
+    local name = itemName(itemID, record)
+    if not name and NS.GetLocalizedComponentName then name = NS.GetLocalizedComponentName(itemID) end
+    return name or ("Objet " .. tostring(itemID))
 end
 
 local function createLabel(parent, template, text)
@@ -38,6 +44,137 @@ local function clearRows(view)
     wipe(view.rows)
     for _, block in ipairs(view.dynamicBlocks) do block:Hide() end
     wipe(view.dynamicBlocks)
+end
+
+local function componentRow(view, index)
+    local row = view.componentRowPool[index]
+    if row then row:Show(); return row end
+    row = CreateFrame("Frame", nil, view.detailContent)
+    row.Icon = row:CreateTexture(nil, "ARTWORK")
+    row.Icon:SetSize(22, 22)
+    row.Name = createLabel(row, "GameFontHighlightSmall")
+    row.Name:SetWordWrap(true)
+    row.Values = createLabel(row, "GameFontDisableSmall")
+    row.Sources = createLabel(row, "GameFontDisableSmall")
+    row:SetScript("OnEnter", function(button)
+        local item = button.item
+        if not item or not GameTooltip then return end
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(item.name, 1, 0.82, 0)
+        GameTooltip:AddLine(("Quantité requise par livraison : %d"):format(item.quantity), 1, 1, 1, true)
+        GameTooltip:AddLine("Sacs : " .. (item.bags ~= nil and tostring(item.bags) or "?"), 1, 1, 1, true)
+        GameTooltip:AddLine("Banque personnelle : " .. (item.bank ~= nil and tostring(item.bank) or "?"), 1, 1, 1, true)
+        if item.vendor then GameTooltip:AddLine("À acheter : " .. (item.buy ~= nil and tostring(item.buy) or "?"), 1, 1, 1, true) end
+        GameTooltip:AddLine("Manquant : " .. (item.missing ~= nil and tostring(item.missing) or "?"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    view.componentRowPool[index] = row
+    return row
+end
+
+local function detailLabel(view, index, text, template, y)
+    local label = view.detailLabelPool[index]
+    if not label then
+        label = createLabel(view.detailContent, template or "GameFontNormalSmall")
+        label:SetWordWrap(true)
+        view.detailLabelPool[index] = label
+    end
+    label:Show()
+    label:SetText(text)
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", 6, y)
+    label:SetWidth(math.max(1, view.detailContent:GetWidth() - 12))
+    local height = label.GetStringHeight and label:GetStringHeight() or math.max(14, math.ceil(#text / 55) * 14)
+    label:SetHeight(math.max(14, height))
+    view.detailLabels[#view.detailLabels + 1] = label
+    return y - math.max(14, height) - 4
+end
+
+local function componentCounts(view, component)
+    local bagsKnown, bankKnown = type(view.bagCounts) == "table", type(view.bankCounts) == "table"
+    local bags = bagsKnown and (view.bagCounts[component.itemID] or 0) or nil
+    local bank = bankKnown and (view.bankCounts[component.itemID] or 0) or nil
+    local missing = bagsKnown and bankKnown and math.max(0, component.quantity - bags - bank) or nil
+    local supply = NS.GetVendorSupply and NS.GetVendorSupply(component.itemID)
+    local buy = supply and missing or nil
+    return bags, bank, missing, supply, buy
+end
+
+local function moneyText(copper)
+    if type(copper) ~= "number" or copper < 0 or copper ~= math.floor(copper) then return nil end
+    local gold = math.floor(copper / 10000)
+    local silver = math.floor(copper % 10000 / 100)
+    local coins = copper % 100
+    local parts = {}
+    if gold > 0 then parts[#parts + 1] = gold .. " po" end
+    if silver > 0 then parts[#parts + 1] = silver .. " pa" end
+    if coins > 0 or #parts == 0 then parts[#parts + 1] = coins .. " pc" end
+    return table.concat(parts, " ")
+end
+
+local function renderRequirementRows(view, record, startY)
+    local y, rowIndex, labelIndex = startY, 0, 0
+    local function addLabel(text, template)
+        labelIndex = labelIndex + 1
+        y = detailLabel(view, labelIndex, text, template, y)
+    end
+    if record.requirementsVerified ~= true or type(record.requirements) ~= "table" then
+        addLabel("Composants et conditions : données Forever non vérifiées.", "GameFontDisableSmall")
+        view.detailContent:SetHeight(math.max(1, -y + 6))
+        return
+    end
+    addLabel("Composants nécessaires", "GameFontNormal")
+    for groupIndex, group in ipairs(record.requirements) do
+        local alternatives = group.alternatives or {}
+        if #alternatives > 1 then addLabel(("Choix %d — une seule alternative suffit"):format(groupIndex), "GameFontNormalSmall") end
+        for alternativeIndex, bundle in ipairs(alternatives) do
+            if #alternatives > 1 then addLabel("Option " .. alternativeIndex, "GameFontDisableSmall") end
+            for _, component in ipairs(bundle) do
+                rowIndex = rowIndex + 1
+                local row = componentRow(view, rowIndex)
+                local bags, bank, missing, supply, buy = componentCounts(view, component)
+                local name = displayName(component.itemID)
+                row.item = { itemID = component.itemID, quantity = component.quantity, name = name, bags = bags, bank = bank, missing = missing, vendor = supply, buy = buy }
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", 6, y)
+                row:SetPoint("RIGHT", view.detailContent, "RIGHT", -6, 0)
+                row.Icon:ClearAllPoints()
+                row.Icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+                local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(component.itemID)
+                row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+                row.Name:ClearAllPoints()
+                row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, 0)
+                row.Name:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+                row.Name:SetText(name)
+                local nameHeight = row.Name.GetStringHeight and row.Name:GetStringHeight() or math.max(14, math.ceil(#name / 36) * 14)
+                nameHeight = math.max(14, nameHeight)
+                row.Name:SetHeight(nameHeight)
+                row.Values:ClearAllPoints()
+                row.Values:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -1)
+                row.Values:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+                row.Values:SetText(("Requis : %d  |  Manquant : %s"):format(component.quantity, missing ~= nil and tostring(missing) or "?"))
+                row.Sources:ClearAllPoints()
+                row.Sources:SetPoint("TOPLEFT", row.Values, "BOTTOMLEFT", 0, -1)
+                row.Sources:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+                local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 13, 13) or "Sac"
+                local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") .. "  |TInterface\\Minimap\\Tracking\\Banker:13:13:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
+                if supply then
+                    text = text .. "  |TInterface\\Icons\\INV_Misc_Coin_01:13:13:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
+                    if buy and supply.priceCopper then
+                        local total = moneyText(buy * supply.priceCopper)
+                        if total then text = text .. " (" .. total .. ")" end
+                    end
+                end
+                row.Sources:SetText(text)
+                row:SetHeight(nameHeight + 40)
+                view.componentRows[#view.componentRows + 1] = row
+                y = y - nameHeight - 44
+            end
+        end
+    end
+    view.detailContent:SetHeight(math.max(1, -y + 6))
+    if view.detailScroll and view.detailScroll.UpdateScrollChildRect then view.detailScroll:UpdateScrollChildRect() end
 end
 
 local function rowButton(view, index)
@@ -56,6 +193,7 @@ local function rowButton(view, index)
     row.Count:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -2)
     row:SetScript("OnClick", function(button)
         view.selected = button.record
+        view.selectedEntry = button.entry
         view:RefreshDetails()
         view:RefreshList()
     end)
@@ -139,6 +277,27 @@ function View.Create(professionsFrame)
     local detailBody = createLabel(right, "GameFontHighlightSmall")
     detailBody:SetPoint("TOPLEFT", detailIcon, "BOTTOMLEFT", 0, -10)
     detailBody:SetPoint("RIGHT", right, "RIGHT", -8, 0)
+    detailBody:SetWordWrap(true)
+    detailBody:SetHeight(88)
+
+    local detailScroll = CreateFrame("ScrollFrame", nil, right, "ScrollFrameTemplate")
+    detailScroll:SetPoint("TOPLEFT", detailBody, "BOTTOMLEFT", -3, -5)
+    detailScroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -20, 2)
+    local detailContent = CreateFrame("Frame", nil, detailScroll)
+    detailContent:SetPoint("TOPLEFT", detailScroll, "TOPLEFT", 0, 0)
+    detailContent:SetWidth(300)
+    detailContent:SetHeight(1)
+    detailScroll:SetScrollChild(detailContent)
+    detailScroll:SetScript("OnSizeChanged", function(self, width)
+        detailContent:SetWidth(math.max(1, width - 4))
+        if View.selected then View:RefreshDetails() end
+    end)
+    detailScroll:EnableMouseWheel(true)
+    detailScroll:SetScript("OnMouseWheel", function(self, delta)
+        local current = self:GetVerticalScroll()
+        local maximum = math.max(0, detailContent:GetHeight() - self:GetHeight())
+        self:SetVerticalScroll(math.max(0, math.min(maximum, current - delta * 34)))
+    end)
 
     View.frame = frame
     View.left = left
@@ -149,9 +308,15 @@ function View.Create(professionsFrame)
     View.detailIcon = detailIcon
     View.detailTitle = detailTitle
     View.detailBody = detailBody
+    View.detailScroll = detailScroll
+    View.detailContent = detailContent
     View.rows = {}
     View.rowPool = {}
     View.dynamicBlocks = {}
+    View.componentRowPool = {}
+    View.componentRows = {}
+    View.detailLabelPool = {}
+    View.detailLabels = {}
     View.headers = {}
     View.emptyLabels = {}
     View.collapsed = { orders = false, crates = false }
@@ -237,6 +402,7 @@ function View:RefreshList()
                     row:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 2, y)
                     row:SetPoint("RIGHT", self.listContent, "RIGHT", -2, 0)
                     row.record = record
+                    row.entry = entry
                     local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
                     row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                     row.Name:SetText(name ~= "" and name or ("Objet " .. tostring(record.itemID)))
@@ -290,15 +456,21 @@ end
 
 function View:RefreshDetails()
     if not self.detailTitle then return end
+    for _, row in ipairs(self.componentRowPool or {}) do row:Hide() end
+    wipe(self.componentRows or {})
+    for _, label in ipairs(self.detailLabelPool or {}) do label:Hide() end
+    wipe(self.detailLabels or {})
     local record = self.selected
     if type(record) ~= "table" then
         self.detailIcon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
         self.detailTitle:SetText("Sélectionnez une commande ou une caisse")
-        self.detailBody:SetText("Les objets ne seront listés qu’après validation de leur identifiant et de leurs données Forever.\n\nLa banque inconnue reste distincte d’une banque vérifiée vide.")
+        self.detailBody:SetText("Les conditions détaillées apparaîtront ici lorsqu’elles auront été vérifiées.\n\nUne banque inconnue reste distincte d’une banque vérifiée vide.")
+        self.detailBody:SetHeight(58)
+        self.detailContent:SetHeight(1)
         return
     end
 
-    local title = (NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or record.name or ("Objet " .. tostring(record.itemID))
+    local title = displayName(record.itemID, record)
     local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
     self.detailIcon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     self.detailTitle:SetText(title)
@@ -309,51 +481,30 @@ function View:RefreshDetails()
             lines[#lines + 1] = "Possédé : " .. tostring(entry.ownedKnown or "?") .. (entry.ownedUncertain and " ou davantage (autre source inconnue)" or "")
             local delivery = entry.delivery or { state = "unknown" }
             lines[#lines + 1] = (COLOR[delivery.state] or COLOR.unknown) .. (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
-            if delivery.potentialCount ~= nil then lines[#lines + 1] = "Livraisons potentielles : " .. tostring(delivery.potentialCount) end
-            if entry.bankUnknown then lines[#lines + 1] = "Banque : quantité inconnue (aucune quantité n’est supposée nulle)." end
-            if entry.bagsUnknown then lines[#lines + 1] = "Sacs : quantité inconnue (aucune quantité n’est supposée nulle)." end
+            if delivery.potentialCount ~= nil then
+                lines[#lines + 1] = "Livraisons potentielles : " .. (delivery.potentialIsLowerBound and "≥" or "") .. tostring(delivery.potentialCount)
+            end
+            if entry.bankUnknown then lines[#lines + 1] = "Banque : quantité inconnue (non assimilée à zéro)." end
+            if entry.bagsUnknown then lines[#lines + 1] = "Sacs : quantité inconnue (non assimilée à zéro)." end
             break
         end
     end
-    if type(record.requirements) == "table" then
-        lines[#lines + 1] = "Composants requis :"
-        for _, requirement in ipairs(record.requirements) do
-            local optionNames = {}
-            for _, itemID in ipairs(requirement.itemIDs or {}) do
-                local name = C_Item and type(C_Item.GetItemNameByID) == "function" and C_Item.GetItemNameByID(itemID)
-                optionNames[#optionNames + 1] = name or ("objet " .. tostring(itemID))
-            end
-            local choice = #optionNames > 1 and ("Au choix : " .. table.concat(optionNames, " ou ")) or (optionNames[1] or "objet non identifié")
-            local required = type(requirement.quantity) == "number" and tostring(requirement.quantity) or "?"
-            local bag, bank = self.bagCounts, self.bankCounts
-            local availableText
-            if type(bag) == "table" and type(bank) == "table" and type(requirement.itemIDs) == "table" and #requirement.itemIDs == 1 then
-                local itemID = requirement.itemIDs[1]
-                local bagCount, bankCount = bag[itemID] or 0, bank[itemID] or 0
-                local missing = math.max(0, (requirement.quantity or 0) - bagCount - bankCount)
-                availableText = string.format("Sacs : %d | Banque : %d | Manquant : %d", bagCount, bankCount, missing)
-            elseif type(bag) == "table" and type(requirement.itemIDs) == "table" and #requirement.itemIDs == 1 then
-                local bagCount = bag[requirement.itemIDs[1]] or 0
-                availableText = "Sacs : " .. tostring(bagCount) .. " | Banque : ? | Manquant : ?"
-            else
-                availableText = "Disponibilité : ? (alternatives ou source non vérifiées)"
-            end
-            lines[#lines + 1] = string.format("• %s — requis : %s", choice, required)
-            lines[#lines + 1] = "  " .. availableText
-        end
-    else
-        lines[#lines + 1] = "Exigences : données Forever non vérifiées."
+    if record.candidate == true then
+        local observed = self.selectedEntry and self.selectedEntry.observedInInventory
+        lines[#lines + 1] = observed and "ID confirme par l'inventaire observe ; fiche de livraison encore candidate."
+            or "ID candidat : non validé individuellement."
     end
-    lines[#lines + 1] = "Faction : " .. tostring(record.faction or "à vérifier")
-    lines[#lines + 1] = "Réputation de cette livraison : " .. tostring(record.reputation or "à vérifier")
-    if type(record.individualRewards) == "table" then
-        lines[#lines + 1] = "Récompenses individuelles : " .. table.concat(record.individualRewards, ", ")
-    else
-        lines[#lines + 1] = "Récompenses individuelles : à vérifier"
-    end
+    if record.requiredLevel then lines[#lines + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
+    if record.tooltipText then lines[#lines + 1] = "Infobulle vérifiée : " .. record.tooltipText end
+    lines[#lines + 1] = "Faction : " .. tostring(record.faction or "non vérifiée")
+    lines[#lines + 1] = "Réputation individuelle : " .. tostring(record.reputation or "non vérifiée")
+    lines[#lines + 1] = "Récompenses individuelles : " .. (type(record.individualRewards) == "table" and table.concat(record.individualRewards, ", ") or "non vérifiées")
     if type(record.multiDeliveryRewards) == "table" then
         lines[#lines + 1] = "Récompenses de quête multi-livraison : " .. table.concat(record.multiDeliveryRewards, ", ")
     end
-    lines[#lines + 1] = "PNJ : " .. tostring(record.deliveryNPC or "à vérifier")
+    lines[#lines + 1] = "PNJ : " .. tostring(record.deliveryNPC or "non vérifié")
     self.detailBody:SetText(table.concat(lines, "\n"))
+    local bodyHeight = self.detailBody.GetStringHeight and self.detailBody:GetStringHeight() or (#lines * 14)
+    self.detailBody:SetHeight(math.max(58, bodyHeight))
+    renderRequirementRows(self, record, -4)
 end

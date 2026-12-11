@@ -52,7 +52,12 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                     immediateCount = nil,
                     preparableCount = nil,
                 }),
+                observedInInventory = record.verified ~= true,
+                verification = record.verification,
             }
+            if record.requirementsVerified == true and NS.EvaluateMerchantRequirements then
+                entries[#entries].delivery = NS.EvaluateMerchantRequirements(record, known, bags, bank)
+            end
         end
     end
     return entries
@@ -63,9 +68,6 @@ local function refresh()
     if not view or not view.frame then return end
     local bags, bank = getCounts()
     view:SetEntries(NS.BuildMerchantReputationOwnedEntries(bags, bank), bags, bank)
-    if not NS.MerchantReputationData or NS.MerchantReputationData.catalogVerified ~= true then
-        view.detailBody:SetText("Catalogue Forever en cours de vérification. Les objets inconnus ne sont pas assimilés à des objets absents.")
-    end
 end
 
 local function deferBankRefresh(delay)

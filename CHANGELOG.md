@@ -41,3 +41,12 @@
 - Réutilisation des lecteurs existants des sacs et de la banque vérifiée, avec actualisation sur les événements d'inventaire.
 - Ajout de tests sur les plages d'ID, leurs lacunes, les variantes, les noms localisés et les données de banque inconnues.
 
+
+## 0.5.0-alpha3
+
+- Séparation stricte des 5 identifiants individuellement documentés et des 191 candidats de plage encore à vérifier.
+- Ajout des exigences et alternatives sourcées pour les caisses 248682 et 248683 ; les autres conditions, récompenses et restrictions restent inconnues.
+- Ajout du détail des composants dans la page autonome, avec alternatives exclusives, quantités sacs/banque/fournisseur, manque, prix vérifié et infobulles.
+- Ajout d'un planificateur conservateur avec allocation sans double comptage ; aucune fabrication récursive en alpha3.
+- Ajout d'un collecteur optionnel, inactif par défaut, à une requête d'objet à la fois, avec provenance, niveau de confiance et stockage séparé dans les SavedVariables.
+- Ajout de tests sur la collecte asynchrone, la pause, les alternatives, les ressources partagées et les états inconnus.

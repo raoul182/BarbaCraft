@@ -16,6 +16,7 @@ local function newObject()
     function object:SetFontObject() end
     function object:SetJustifyH() end
     function object:SetJustifyV() end
+    function object:SetWordWrap() end
     function object:SetColorTexture() end
     function object:SetSize(width, height) self.width, self.height = width, height end
     function object:SetTexture(value) self.texture = value end
@@ -28,6 +29,8 @@ local function newObject()
     function object:IsShown() return self.shown end
     function object:GetFrameLevel() return 100 end
     function object:GetHeight() return self.height end
+    function object:GetWidth() return self.width end
+    function object:GetStringHeight() return math.max(14, math.ceil(#(self.text or "") / 40) * 14) end
     function object:GetVerticalScroll() return 0 end
     function object:SetVerticalScroll(value) self.scrollOffset = value end
     function object:SetScrollChild(child) self.scrollChild = child end
@@ -58,6 +61,11 @@ assert(view.detailBody.text:find("banque inconnue", 1, true), "detail placeholde
 local record = {
     itemID = 123, name = "Commande test", icon = 1,
     category = "orders", verified = true,
+    requirementsVerified = true,
+    requirements = { { alternatives = {
+        { { itemID = 2770, quantity = 20 } },
+        { { itemID = 2771, quantity = 20 } },
+    } } },
 }
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,
@@ -69,7 +77,20 @@ assert(view.rows[1].Count.text:find("%[%?%]"), "unknown delivery count is render
 assert(view.rows[1].Count.text:find("≥2", 1, true), "partial ownership is shown as a lower bound")
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailTitle.text == "Commande test", "selecting a record updates the detail pane")
+assert(#view.componentRows == 2, "each verified alternative has its own component row")
+assert(view.detailLabels[2].text:find("une seule alternative", 1, true), "alternatives are clearly exclusive")
+assert(view.componentRows[1].Values.text:find("Manquant : ?", 1, true), "unknown bank stock keeps missing quantity unknown")
+assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
 assert(view.detailBody.text:find("Banque : quantité inconnue", 1, true), "details do not present unknown bank stock as zero")
+
+local candidate = { itemID = 124, name = "Caisse candidate", icon = 1, category = "crates", candidate = true }
+view:SetEntries({ {
+    record = candidate, name = candidate.name, ownedKnown = 1, observedInInventory = true,
+    bankUnknown = true, delivery = { state = "unknown" },
+} }, { [124] = 1 }, nil)
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.detailBody.text:find("ID confirme par l'inventaire observe", 1, true),
+    "an actual inventory observation confirms the exact ID while keeping the delivery profile unknown")
 
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,
