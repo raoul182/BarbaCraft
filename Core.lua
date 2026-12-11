@@ -6,7 +6,7 @@ NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
     bank = { texture = "Interface\\Minimap\\Tracking\\Banker", enabled = true },
-    vendor = { texture = "Interface\\Icons\\INV_Misc_Coin_01", enabled = true },
+    vendor = { texture = "Interface\\Cursor\\Buy", enabled = true },
 }
 
 local driver = CreateFrame("Frame")

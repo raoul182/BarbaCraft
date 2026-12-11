@@ -160,7 +160,7 @@ local function renderRequirementRows(view, record, startY)
                 local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 13, 13) or "Sac"
                 local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") .. "  |TInterface\\Minimap\\Tracking\\Banker:13:13:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
                 if supply then
-                    text = text .. "  |TInterface\\Icons\\INV_Misc_Coin_01:13:13:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
+                    text = text .. "  |TInterface\\Cursor\\Buy:13:13:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
                     if buy and supply.priceCopper then
                         local total = moneyText(buy * supply.priceCopper)
                         if total then text = text .. " (" .. total .. ")" end
