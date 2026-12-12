@@ -1,5 +1,13 @@
 # Changelog / Historique
 
+## 0.5.0-alpha7
+
+- The reputation tab and window portrait now use the faction-specific Forever merchant tabard item icon (Alliance 262765, Horde 262764), loaded through the client item API. The native tab icon region keeps its template dimensions and anchors.
+- The left list now uses the native-style compact single-line layout, omits redundant commission/crate prefixes and per-item icons, and shows the potential-delivery count beside the shortened name. Full item names and owned quantities remain in the detail pane.
+- Added individually sourced Forever facts for Craftsman's Writ item 264025 / quest 94225: one Rough Bronze Leggings (2865), daily limit, 75 faction reputation, Coin Pouch (284584), and Ziz Fizziks. Current-day completion is not checked, so delivery availability stays unknown.
+- Structured individual and multi-delivery rewards now render safely as item names/counts instead of being passed directly to `table.concat`.
+- No changes to bank detection or taint-related hooks; the Lua Taint cause remains unproven.
+
 ## 0.5.0-alpha6
 
 - Reworked the merchant-reputation page as a sibling page that replaces the native crafting page while selected, updates the native title/portrait, and restores the current profession or overview presentation on return.

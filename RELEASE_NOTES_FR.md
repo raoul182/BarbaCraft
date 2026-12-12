@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha7
+
+- L'onglet et le portrait de réputation utilisent le tabard natif de la faction du personnage.
+- La liste reprend une présentation compacte de type recettes : noms raccourcis uniquement dans la liste, compteurs accolés aux noms et détails complets conservés à droite.
+- La commission des jambières grossières en bronze (objet 264025, quête 94225) est documentée avec son objet requis, sa récompense, son gain de réputation et son PNJ. Son état quotidien reste prudent lorsque la disponibilité du jour n'est pas vérifiée.
+- Les récompenses structurées sont rendues sans erreur; les règles de banque et les hooks surveillés pour le Lua Taint n'ont pas été modifiés.
+
+Compatibilité visée : WoW Forever 1.60.1.71346.
+
 # BarbaCraft 0.5.0-alpha5 - version de test
 
 - Catalogue enrichi avec 12 identifiants individuellement documentés sur les 196 candidats ; les composants restent séparés en alternatives lorsqu'ils sont exclusifs.

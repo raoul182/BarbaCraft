@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha7
+
+- The reputation tab and main portrait use the native merchant tabard icon for the character's faction.
+- The left list now follows a compact recipe-list style: redundant prefixes and per-item icons are removed, delivery counts sit beside names, and complete item names remain in the detail pane.
+- Craftsman's Writ item 264025 / quest 94225 is documented with its requested item, reward, reputation gain, and turn-in NPC. Availability remains unknown when today's daily completion state is unavailable.
+- Structured rewards render safely. Bank detection and taint-monitored hooks are unchanged.
+
+Target client: World of Warcraft Forever 1.60.1.71346.
+
 # 0.5.0-alpha5 Release Notes - English
 
 - Expands the Forever catalogue to 12 individually documented IDs out of 196 candidates; verified fill alternatives remain exclusive.

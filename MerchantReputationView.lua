@@ -2,6 +2,7 @@ local _, NS = ...
 
 local View = {}
 NS.MerchantReputationView = View
+local requestedRewardItemData = {}
 
 local COLOR = {
     immediate = "|cff55dd77",
@@ -36,6 +37,17 @@ local function displayName(itemID, record)
     local name = itemName(itemID, record)
     if not name and NS.GetLocalizedComponentName then name = NS.GetLocalizedComponentName(itemID) end
     return name or ("Objet " .. tostring(itemID))
+end
+
+-- Keep the full localized item name for the detail pane; shorten only list rows.
+local function listDisplayName(name, category)
+    name = type(name) == "string" and name or ""
+    if category == "orders" then
+        name = name:gsub("^Commission d[^:]*:%s*", "")
+    elseif category == "crates" then
+        name = name:gsub("^Caisse [^:]*:%s*", "")
+    end
+    return name
 end
 
 local function createLabel(parent, template, text)
@@ -121,6 +133,31 @@ local function moneyText(copper)
     if silver > 0 then parts[#parts + 1] = silver .. " pa" end
     if coins > 0 or #parts == 0 then parts[#parts + 1] = coins .. " pc" end
     return table.concat(parts, " ")
+end
+
+local function formatRewards(rewards)
+    if type(rewards) ~= "table" then return nil end
+    local labels = {}
+    for _, reward in ipairs(rewards) do
+        if type(reward) == "string" then
+            labels[#labels + 1] = reward
+        elseif type(reward) == "table" then
+            local name = reward.name
+            if not name and reward.itemID then
+                name = displayName(reward.itemID)
+                if name == "Objet " .. tostring(reward.itemID) and C_Item and
+                    type(C_Item.RequestLoadItemDataByID) == "function" and not requestedRewardItemData[reward.itemID] then
+                    requestedRewardItemData[reward.itemID] = true
+                    C_Item.RequestLoadItemDataByID(reward.itemID)
+                end
+            end
+            if type(name) == "string" and name ~= "" then
+                local quantity = reward.quantity
+                labels[#labels + 1] = quantity and quantity > 1 and (name .. " × " .. quantity) or name
+            end
+        end
+    end
+    return #labels > 0 and table.concat(labels, ", ") or nil
 end
 
 local function renderRequirementRows(view, record, startY)
@@ -224,19 +261,15 @@ local function rowButton(view, index)
     if row then row:Show(); return row end
 
     row = CreateFrame("Button", nil, view.listContent)
-    row:SetHeight(34)
-    row.Icon = row:CreateTexture(nil, "ARTWORK")
-    row.Icon:SetSize(26, 26)
-    row.Icon:SetPoint("LEFT", row, "LEFT", 2, 0)
+    row:SetHeight(24)
     row.Highlight = row:CreateTexture(nil, "BACKGROUND")
     row.Highlight:SetAllPoints(row)
     row.Highlight:SetColorTexture(0.75, 0.58, 0.12, 0.18)
     row.Highlight:Hide()
     row.Name = createLabel(row, "GameFontHighlightSmall")
-    row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, -1)
-    row.Name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    row.Count = createLabel(row, "GameFontDisableSmall")
-    row.Count:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -2)
+    row.Name:SetWordWrap(true)
+    row.Name:SetPoint("TOPLEFT", row, "TOPLEFT", 7, -3)
+    row.Name:SetPoint("RIGHT", row, "RIGHT", -5, 0)
     row:SetScript("OnClick", function(button)
         view.selected = button.record
         view.selectedEntry = button.entry
@@ -287,7 +320,7 @@ function View.Create(professionsFrame)
         { "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4 },
     })
 
-    local title = createLabel(left, "GameFontNormalLarge", "Vos commandes et caisses")
+    local title = createLabel(left, "GameFontNormalLarge", "Commissions et caisses")
     title:SetPoint("TOPLEFT", left, "TOPLEFT", 5, -4)
 
     local search = CreateFrame("EditBox", nil, left, "InputBoxTemplate")
@@ -438,7 +471,7 @@ function View:RefreshList()
     local y = -2
     local query = self.search and string.lower(self.search:GetText() or "") or ""
     local categories = {
-        { key = "orders", label = "Commandes" },
+        { key = "orders", label = "Commissions d'artisans" },
         { key = "crates", label = "Caisses" },
     }
     for _, category in ipairs(categories) do
@@ -481,21 +514,19 @@ function View:RefreshList()
                     row.record = record
                     row.entry = entry
                     if self.selected == record then self.selectedEntry = entry end
-                    local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(record.itemID, record) or record.icon
-                    row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-                    row.Name:SetText(name ~= "" and name or ("Objet " .. tostring(record.itemID)))
+                    local shortName = listDisplayName(name ~= "" and name or ("Objet " .. tostring(record.itemID)), recordCategory)
                     local state = entry.delivery and entry.delivery.state or "unknown"
                     local count = entry.delivery and entry.delivery.potentialCount
-                    row.Name:SetText((COLOR[state] or COLOR.unknown) .. row.Name:GetText() .. "|r")
-                    local knownOwned = tostring(entry.ownedKnown or "?")
-                    if entry.ownedUncertain and type(entry.ownedKnown) == "number" then knownOwned = "≥" .. knownOwned end
                     local countText = count ~= nil and tostring(count) or "?"
                     if entry.delivery and entry.delivery.potentialIsLowerBound then countText = "=" .. countText end
-                    row.Count:SetText("[" .. countText .. "]  Possédé : " .. knownOwned)
+                    row.Name:SetText((COLOR[state] or COLOR.unknown) .. shortName .. " [" .. countText .. "]|r")
+                    local rowHeight = math.max(22, (row.Name.GetStringHeight and row.Name:GetStringHeight() or 16) + 6)
+                    row.Name:SetHeight(rowHeight - 4)
+                    row:SetHeight(rowHeight)
                     if row.Highlight then
                         if self.selected == record then row.Highlight:Show() else row.Highlight:Hide() end
                     end
-                    y = y - 36
+                    y = y - rowHeight - 2
                 end
             end
             if not any and #self.entries == 0 then
@@ -596,6 +627,9 @@ function View:RefreshDetails()
         end
     end
     if record.requiredLevel then lines[#lines + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
+    if record.completionType == "daily" and record.dailyLimit then
+        lines[#lines + 1] = "Quotidienne : au plus " .. tostring(record.dailyLimit) .. " par jour; disponibilité du jour non vérifiée."
+    end
     local selectedEntry = self.selectedEntry
     local resourcePlan = selectedEntry and selectedEntry.delivery and selectedEntry.delivery.resourcePlan
     if resourcePlan then
@@ -627,14 +661,10 @@ function View:RefreshDetails()
     local hasVerifiedDeliveryFact = false
     if record.faction then lines[#lines + 1] = "Faction : " .. tostring(record.faction); hasVerifiedDeliveryFact = true end
     if record.reputation then lines[#lines + 1] = "Réputation individuelle : " .. tostring(record.reputation); hasVerifiedDeliveryFact = true end
-    if type(record.individualRewards) == "table" then
-        lines[#lines + 1] = "Récompenses : " .. table.concat(record.individualRewards, ", ")
-        hasVerifiedDeliveryFact = true
-    end
-    if type(record.multiDeliveryRewards) == "table" then
-        lines[#lines + 1] = "Récompenses de quête multi-livraison : " .. table.concat(record.multiDeliveryRewards, ", ")
-        hasVerifiedDeliveryFact = true
-    end
+    local individualRewards = formatRewards(record.individualRewards)
+    if individualRewards then lines[#lines + 1] = "Récompense individuelle : " .. individualRewards; hasVerifiedDeliveryFact = true end
+    local multiDeliveryRewards = formatRewards(record.multiDeliveryRewards)
+    if multiDeliveryRewards then lines[#lines + 1] = "Récompenses de quête multi-livraison : " .. multiDeliveryRewards; hasVerifiedDeliveryFact = true end
     if record.deliveryNPC then lines[#lines + 1] = "PNJ : " .. tostring(record.deliveryNPC); hasVerifiedDeliveryFact = true end
     if not hasVerifiedDeliveryFact then lines[#lines + 1] = "Récompenses et lieu de livraison : informations inconnues." end
     self.detailBody:SetText(table.concat(lines, "\n"))

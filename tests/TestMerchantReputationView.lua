@@ -61,17 +61,20 @@ assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -72,
     "the content panel keeps the alpha3 inset")
 local view = namespace.MerchantReputationView
 assert(frame.parent == parent, "the page is an independently owned sibling of the native profession page")
-assert(view.leftTitle.text == "Vos commandes et caisses", "the module title is not repeated in the list column")
+assert(view.leftTitle.text == "Commissions et caisses", "the module title is not repeated in the list column")
 view:SetEntries({}, {}, nil)
 view:Show()
 assert(view.frame.shown, "the BarbaCraft page appears")
 view:Hide()
 assert(not view.frame.shown, "the BarbaCraft page hides")
 assert(view.headers.orders and view.headers.crates, "both collapsible categories are created")
+assert(view.headers.orders.Text.text:find("Commissions d'artisans", 1, true), "commission category uses the requested player-facing label")
 assert(view.detailBody.text:find("banque inconnue", 1, true), "detail placeholder preserves unknown bank state")
 local record = {
-    itemID = 123, name = "Commande test", icon = 1,
+    itemID = 123, name = "Commission d'artisan : Commande test", icon = 1,
     category = "orders", verified = true,
+    completionType = "daily", dailyLimit = 1,
+    individualRewards = { { itemID = 900, quantity = 2 } },
     requirementsVerified = true,
     requirements = { { alternatives = {
         { { itemID = 2770, quantity = 20 } },
@@ -83,11 +86,14 @@ view:SetEntries({ {
     bankUnknown = true, delivery = { state = "unknown", potentialCount = nil },
 } }, { [123] = 2 }, nil)
 assert(#view.rows == 1, "an owned record appears in the list")
-assert(view.rows[1].Name.text:find("Commande test", 1, true), "the list uses the verified name")
-assert(view.rows[1].Count.text:find("%[%?%]"), "unknown delivery count is rendered as [?]")
-assert(view.rows[1].Count.text:find("≥2", 1, true), "partial ownership is shown as a lower bound")
+assert(view.rows[1].Name.text:find("Commande test", 1, true), "the list uses the shortened display name")
+assert(view.rows[1].Name.text:find("%[%?%]"), "unknown delivery count appears beside the name as [?]")
+assert(not view.rows[1].Name.text:find("Poss", 1, true), "the owned count is omitted from list rows")
+assert(view.rows[1].Icon == nil and view.rows[1].Count == nil, "list rows have no item icon or secondary count line")
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailTitle.text == "Commande test", "selecting a record updates the detail pane")
+assert(view.detailTitle.text == record.name, "the detail pane retains the full object name")
+assert(view.detailBody.text:find("Objet 900", 1, true), "structured individual rewards render without a table concatenation error")
+assert(view.detailBody.text:find("Quotidienne", 1, true), "daily availability is described without claiming today's status is known")
 local refreshedEntry = {
     record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "immediate", immediateCount = 1, potentialCount = 2 },
@@ -135,11 +141,14 @@ view.headers.orders.scripts.OnClick(view.headers.orders)
 assert(view.selected == nil, "collapsing the selected category clears the stale detail selection")
 view.headers.orders.scripts.OnClick(view.headers.orders)
 
-local candidate = { itemID = 124, name = "Caisse candidate", icon = 1, category = "crates", candidate = true }
+local candidate = { itemID = 124, name = "Caisse detournee : Caisse candidate", icon = 1, category = "crates", candidate = true }
 view:SetEntries({ {
     record = candidate, name = candidate.name, ownedKnown = 1, observedInInventory = true,
     bankUnknown = true, delivery = { state = "unknown" },
 } }, { [124] = 1 }, nil)
+assert(view.rows[1].Name.text:find("Caisse candidate", 1, true) and
+    not view.rows[1].Name.text:find("Caisse detournee", 1, true),
+    "crate list rows omit a redundant crate prefix")
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailHeader.record == candidate and view.detailHeader.scripts.OnEnter,
     "candidate ID and provenance are available in the private header tooltip rather than occupying the detail text")

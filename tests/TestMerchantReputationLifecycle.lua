@@ -34,6 +34,8 @@ hooksecurefunc = function(target, method, callback)
 end
 TRADE_SKILL_TITLE = "Professions"
 TRADE_SKILLS = "Professions"
+UnitFactionGroup = function(unit) assert(unit == "player"); return "Alliance" end
+C_Item = { GetItemIconByID = function(itemID) return "faction-tabard-" .. itemID end }
 C_TradeSkillUI = { GetTradeSkillTexture = function(id) return "profession-icon-" .. tostring(id) end }
 namespace.MerchantReputationView = {
     shown = false,
@@ -79,6 +81,15 @@ ProfessionsFrame = {
 callbacks["ProfessionsFrame.Show"].callback()
 local tabButton = namespace.MerchantReputationView.tabButton
 assert(tabButton and tabButton.shown, "the sixth tab appears from the first ProfessionsFrame.Show event")
+assert(tabButton.iconTexture == "faction-tabard-262765" and tabButton.Icon.texture == "faction-tabard-262765",
+    "the Alliance faction identity uses its Forever tabard item icon")
+assert(tabButton.Icon.width == nil,
+    "the native tab template retains its own icon dimensions")
+UnitFactionGroup = function(unit) assert(unit == "player"); return "Horde" end
+createdFrames[1].scripts.OnEvent(createdFrames[1], "UNIT_FACTION", "player")
+assert(tabButton.iconTexture == "faction-tabard-262764", "the Horde faction identity uses its Forever tabard item icon")
+UnitFactionGroup = function(unit) assert(unit == "player"); return "Alliance" end
+createdFrames[1].scripts.OnEvent(createdFrames[1], "UNIT_FACTION", "player")
 assert(tabButton.points[1][2] == professionTabs[5], "the sixth tab is anchored below the fifth native profession tab")
 for index = 1, 5 do professionTabs[index].shown = false end
 callbacks["Professions.ProfessionSelected"].callback()
@@ -89,7 +100,7 @@ tabButton.OnClick(tabButton)
 assert(not bookPage.shown and not craftPage.shown, "the custom page hides both previous Blizzard page contents")
 assert(namespace.MerchantReputationView.shown and ProfessionsFrame.title == "Réputation des marchands",
     "the merchant page uses the native title area without a duplicate panel heading")
-assert(ProfessionsFrame.portrait == "Interface\\Icons\\INV_Misc_Coin_01", "the portrait identifies the merchant reputation page")
+assert(ProfessionsFrame.portrait == "faction-tabard-262765", "the portrait uses the same faction tabard identity")
 assert(not overview.checked and not professionTabs[1].checked, "native side tabs are unchecked while the custom page is selected")
 
 ProfessionsFrame.selectedSkillLine = 165

@@ -4,6 +4,44 @@ local driver = CreateFrame("Frame")
 local tabButton
 local hookedFrames = setmetatable({}, { __mode = "k" })
 local lifecycleCallbacksInstalled = false
+local requestedTabardIcons = {}
+local DEFAULT_MERCHANT_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
+local ALLIANCE_TABARD_ICON_FALLBACK = "Interface\\Icons\\INV_Tabard_MerchantAlliancec60"
+
+local function getFactionTabardInfo()
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    local itemID
+    if faction == "Alliance" then itemID = 262765
+    elseif faction == "Horde" then itemID = 262764 end
+
+    if not itemID then return nil, DEFAULT_MERCHANT_ICON end
+
+    local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(itemID)
+    if not icon and C_Item and type(C_Item.GetItemIconByID) == "function" then
+        icon = C_Item.GetItemIconByID(itemID)
+    end
+    if not icon and GetItemInfo then
+        local _, _, _, _, _, _, _, _, _, itemTexture = GetItemInfo(itemID)
+        icon = itemTexture
+    end
+    if not icon and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" and not requestedTabardIcons[itemID] then
+        requestedTabardIcons[itemID] = true
+        C_Item.RequestLoadItemDataByID(itemID)
+    end
+    if not icon and faction == "Alliance" then icon = ALLIANCE_TABARD_ICON_FALLBACK end
+    return itemID, icon or DEFAULT_MERCHANT_ICON
+end
+
+local function applyFactionIdentity(frame)
+    if not tabButton then return DEFAULT_MERCHANT_ICON end
+    local itemID, icon = getFactionTabardInfo()
+    tabButton.iconTexture = icon
+    if tabButton.Icon then tabButton.Icon:SetTexture(icon) end
+    if frame and NS.MerchantReputationView and NS.MerchantReputationView:IsShown() and frame.SetPortraitToAsset then
+        frame:SetPortraitToAsset(icon)
+    end
+    return icon, itemID
+end
 
 local refreshEvents = {
     "BAG_UPDATE_DELAYED",
@@ -157,12 +195,6 @@ local function initialize()
     if not tabButton then
         tabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplate")
         tabButton.tooltipText = "Réputation des marchands"
-        tabButton.iconTexture = "Interface\\Icons\\INV_Misc_Coin_01"
-        if tabButton.Icon then
-            tabButton.Icon:SetTexture(tabButton.iconTexture)
-            tabButton.Icon:SetSize(30, 30)
-            tabButton.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
-        end
         tabButton.OnClick = function(button)
             if button.IsEnabled and not button:IsEnabled() then return end
             if frame.BookPage and frame.BookPage.IsShown and frame.BookPage:IsShown() then frame.BookPage:Hide() end
@@ -174,13 +206,15 @@ local function initialize()
                 if professionTab.SetChecked then professionTab:SetChecked(false) end
             end
             if frame.SetTitle then frame:SetTitle("Réputation des marchands") end
-            if frame.SetPortraitToAsset then frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_01") end
+            local factionIcon = applyFactionIdentity(frame)
+            if frame.SetPortraitToAsset then frame:SetPortraitToAsset(factionIcon) end
             view:Show()
             refresh()
         end
         view:SetTabButton(tabButton)
     end
 
+    applyFactionIdentity(frame)
     updateTabAnchor(frame)
     installNativeSelectionListeners(frame)
     refresh()
@@ -208,6 +242,7 @@ for _, event in ipairs(refreshEvents) do driver:RegisterEvent(event) end
 driver:RegisterEvent("TRADE_SKILL_SHOW")
 driver:RegisterEvent("TRADE_SKILL_CLOSE")
 driver:RegisterEvent("PLAYER_LOGIN")
+driver:RegisterEvent("UNIT_FACTION")
 driver:RegisterEvent("ADDON_LOADED")
 driver:SetScript("OnEvent", function(_, event, loadedAddon)
     if event == "TRADE_SKILL_CLOSE" then
@@ -229,6 +264,12 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
     end
 
     local frame = ProfessionsFrame
+    if event == "PLAYER_LOGIN" or (event == "UNIT_FACTION" and loadedAddon == "player") then
+        applyFactionIdentity(frame)
+    elseif event == "ITEM_DATA_LOAD_RESULT" then
+        local tabardItemID = getFactionTabardInfo()
+        if loadedAddon == tabardItemID then applyFactionIdentity(frame) end
+    end
     if frame then updateTabAnchor(frame) end
     if NS.MerchantReputationView and NS.MerchantReputationView:IsShown() then
         if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" or
