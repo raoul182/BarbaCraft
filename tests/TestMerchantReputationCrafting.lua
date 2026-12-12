@@ -103,10 +103,13 @@ local bankWrit = namespace.EvaluateMerchantRequirementsWithCrafting(writ, 1, { [
 assert(bankWrit.state == states.PREPARABLE and bankWrit.immediateCount == nil,
     "a writ in the bank must be retrieved before the crafted order can be started/turned in")
 local unknownRestrictions = namespace.EvaluateMerchantRequirementsWithCrafting(
-    { itemID = 913, verified = true, requirementsVerified = true, requirements = record.requirements },
-    1, { [201] = 1 }, {})
+    { itemID = 913, verified = true, deliveryMode = "crafted_order", itemMustBeInBags = true,
+        requirementsVerified = true, requirements = record.requirements },
+    1, { [913] = 1, [201] = 1 }, {})
 assert(unknownRestrictions.state == states.UNKNOWN and unknownRestrictions.potentialCount == nil,
     "known fill materials do not prove a delivery when quest repeatability or completion restrictions are unknown")
+assert(unknownRestrictions.materialPotentialCount == 1 and unknownRestrictions.deliveryRestrictionsUnknown,
+    "known materials still produce a separately marked physical potential while delivery eligibility stays unknown")
 
 local observeNS = {
     GetRecipeMaterialPlan = function()

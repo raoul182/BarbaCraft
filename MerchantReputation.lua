@@ -36,11 +36,30 @@ local function applyFactionIdentity(frame)
     if not tabButton then return DEFAULT_MERCHANT_ICON end
     local itemID, icon = getFactionTabardInfo()
     tabButton.iconTexture = icon
-    if tabButton.Icon then tabButton.Icon:SetTexture(icon) end
+    if tabButton.Icon then
+        tabButton.Icon:SetTexture(icon)
+        -- Use the full inner tab area while leaving the native frame edge and
+        -- selection/highlight layers visible. The outside button dimensions
+        -- and its Blizzard template remain unchanged.
+        if tabButton.Icon.ClearAllPoints and tabButton.Icon.SetPoint then
+            tabButton.Icon:ClearAllPoints()
+            tabButton.Icon:SetPoint("TOPLEFT", tabButton, "TOPLEFT", 4, -4)
+            tabButton.Icon:SetPoint("BOTTOMRIGHT", tabButton, "BOTTOMRIGHT", -4, 4)
+        end
+    end
     if frame and NS.MerchantReputationView and NS.MerchantReputationView:IsShown() and frame.SetPortraitToAsset then
         frame:SetPortraitToAsset(icon)
     end
     return icon, itemID
+end
+
+local function syncMerchantHeader(frame)
+    local view = NS.MerchantReputationView
+    if not frame or not view or not view:IsShown() then return false end
+    local _, icon = getFactionTabardInfo()
+    if frame.SetTitle then frame:SetTitle("Réputation des marchands") end
+    if frame.SetPortraitToAsset then frame:SetPortraitToAsset(icon) end
+    return true
 end
 
 local refreshEvents = {
@@ -109,6 +128,9 @@ local function refresh()
     if not view or not view.frame then return end
     local bags, bank = getCounts()
     view:SetEntries(NS.BuildMerchantReputationOwnedEntries(bags, bank), bags, bank)
+    -- Inventory callbacks can coincide with a native professions refresh.
+    -- Keep the page header tied to the currently visible BarbaCraft page.
+    syncMerchantHeader(ProfessionsFrame)
 end
 
 local function deferBankRefresh(delay)
@@ -205,10 +227,9 @@ local function initialize()
             for _, professionTab in ipairs(frame.rightProfessionTabs or {}) do
                 if professionTab.SetChecked then professionTab:SetChecked(false) end
             end
-            if frame.SetTitle then frame:SetTitle("Réputation des marchands") end
-            local factionIcon = applyFactionIdentity(frame)
-            if frame.SetPortraitToAsset then frame:SetPortraitToAsset(factionIcon) end
+            applyFactionIdentity(frame)
             view:Show()
+            syncMerchantHeader(frame)
             refresh()
         end
         view:SetTabButton(tabButton)
@@ -227,7 +248,10 @@ local function installProfessionLifecycleCallbacks()
     -- The modern Professions UI announces its own lifecycle. Legacy
     -- TRADE_SKILL_* events can arrive only after the user changes profession,
     -- which made the custom tab appear late on the first opening.
-    EventRegistry:RegisterCallback("ProfessionsFrame.Show", initialize, NS)
+    EventRegistry:RegisterCallback("ProfessionsFrame.Show", function(...)
+        initialize(...)
+        syncMerchantHeader(ProfessionsFrame)
+    end, NS)
     EventRegistry:RegisterCallback("Professions.ProfessionSelected", function()
         hidePage(true)
         initialize()
@@ -271,7 +295,13 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
         if loadedAddon == tabardItemID then applyFactionIdentity(frame) end
     end
     if frame then updateTabAnchor(frame) end
+    if frame and (event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or
+        event == "SKILL_LINES_CHANGED" or event == "PLAYER_LOGIN" or event == "UNIT_FACTION" or
+        event == "ADDON_LOADED") then
+        syncMerchantHeader(frame)
+    end
     if NS.MerchantReputationView and NS.MerchantReputationView:IsShown() then
+        syncMerchantHeader(frame)
         if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" or
             event == "BANK_TABS_CHANGED" or event == "BANK_TAB_SETTINGS_UPDATED" or
             event == "BANK_BAG_SLOT_FLAGS_UPDATED" or event == "BAG_UPDATE_DELAYED" then

@@ -32,7 +32,7 @@ local function newObject()
     function object:GetHeight() return self.height end
     function object:GetWidth() return self.width end
     function object:GetStringHeight() return math.max(14, math.ceil(#(self.text or "") / 40) * 14) end
-    function object:GetVerticalScroll() return 0 end
+    function object:GetVerticalScroll() return self.scrollOffset or 0 end
     function object:SetVerticalScroll(value) self.scrollOffset = value end
     function object:SetScrollChild(child) self.scrollChild = child end
     function object:UpdateScrollChildRect() end
@@ -48,6 +48,14 @@ CreateFrame = function(_, _, parent)
     return object
 end
 wipe = function(value) for key in pairs(value) do value[key] = nil end end
+GameTooltip = {
+    lines = {},
+    SetOwner = function() end,
+    SetText = function(self, text) self.title = text end,
+    AddLine = function(self, text) self.lines[#self.lines + 1] = text end,
+    Show = function() end,
+    Hide = function() end,
+}
 namespace.GetVendorSupply = function(itemID)
     if itemID == 2770 then return { priceCopper = 100 } end
 end
@@ -69,6 +77,7 @@ view:Hide()
 assert(not view.frame.shown, "the BarbaCraft page hides")
 assert(view.headers.orders and view.headers.crates, "both collapsible categories are created")
 assert(view.headers.orders.Text.text:find("Commissions d'artisans", 1, true), "commission category uses the requested player-facing label")
+assert(view.headers.crates.Text.text:find("Caisses détournées", 1, true), "crate category identifies the diverted crates")
 assert(view.detailBody.text:find("banque inconnue", 1, true), "detail placeholder preserves unknown bank state")
 local record = {
     itemID = 123, name = "Commission d'artisan : Commande test", icon = 1,
@@ -101,10 +110,40 @@ local refreshedEntry = {
 view:SetEntries({ refreshedEntry }, { [123] = 1 }, {})
 assert(view.selectedEntry == refreshedEntry, "refresh rebinds the selected detail to current inventory results")
 assert(view.detailBody.text:find("Livraisons imm", 1, true), "detail refreshes immediate delivery count")
+view.scroll:SetVerticalScroll(12)
+view.detailScroll:SetVerticalScroll(9)
+local movedRecord = {
+    itemID = record.itemID, name = "Commission d'artisan : élixir test", category = "orders", verified = true,
+}
+local movedEntry = { record = movedRecord, name = movedRecord.name, ownedKnown = 1,
+    delivery = { state = "unknown", materialPotentialCount = 1, deliveryRestrictionsUnknown = true } }
+view:SetEntries({ movedEntry }, { [123] = 0 }, { [123] = 1 })
+assert(view.selected == movedRecord and view.selectedEntry == movedEntry,
+    "selection follows the stable item ID through bank-to-bag inventory snapshots")
+local movedBackEntry = {
+    record = record, name = record.name, ownedKnown = 1,
+    delivery = { state = "unknown", materialPotentialCount = 1, deliveryRestrictionsUnknown = true },
+}
+view:SetEntries({ movedBackEntry }, { [123] = 0 }, { [123] = 1 })
+assert(view.selected == record and view.selectedEntry == movedBackEntry,
+    "selection also survives the reverse bag-to-bank transfer")
+view:SetEntries({ movedBackEntry }, { [123] = 0 }, { [123] = 1 })
+assert(view.selected == record and view.selectedEntry == movedBackEntry,
+    "duplicate inventory events for one transfer keep the same selected record")
+local detailMaximum = math.max(0, view.detailContent:GetHeight() - view.detailScroll:GetHeight())
+assert(view.scroll:GetVerticalScroll() == 12 and view.detailScroll:GetVerticalScroll() == math.min(9, detailMaximum),
+    "inventory refresh retains scroll offsets and clamps a shortened detail pane to its valid range")
+view.rows[1].scripts.OnEnter(view.rows[1])
+assert(view.rows[1].Name.text:find("[~1]", 1, true), "material-only potential is distinguished from confirmed delivery count")
 view.search:SetText("aucun résultat")
 view:RefreshList()
 assert(view.selected == nil and view.selectedEntry == nil, "filtering out a selected record clears stale selection")
 assert(view.detailTitle.text:find("S", 1, true), "detail pane returns to its neutral state after filtering")
+view.search:SetText("")
+local accentedRecord = { itemID = 126, name = "Commission d'artisan : élixir de test", category = "orders", verified = true }
+view:SetEntries({ { record = accentedRecord, name = accentedRecord.name, ownedKnown = 1,
+    delivery = { state = "unknown" } } }, { [126] = 1 }, {})
+assert(view.rows[1].Name.text:find("Élixir de test", 1, true), "French accented initials are capitalized in list labels")
 view.search:SetText("")
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,
@@ -118,7 +157,12 @@ for _, label in ipairs(view.detailLabels) do
     assert(not label.text:find("Option %d", 1, false), "numbered option labels are omitted")
 end
 assert(hasAlternativesHeading, "alternatives are clearly exclusive without numbered option labels")
-assert(view.componentRows[1].Values.text:find("Manquant : ?", 1, true), "unknown bank stock keeps missing quantity unknown")
+GameTooltip.lines = {}
+view.componentRows[1].scripts.OnEnter(view.componentRows[1])
+local missingUnknown = false
+for _, line in ipairs(GameTooltip.lines) do if line:find("Manquant : ?", 1, true) then missingUnknown = true end end
+assert(view.componentRows[1].item.missing == nil and missingUnknown,
+    "unknown bank stock keeps missing quantity unknown in the component tooltip")
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
 assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")

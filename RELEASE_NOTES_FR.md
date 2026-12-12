@@ -1,3 +1,18 @@
+# BarbaCraft 0.5.0-alpha8
+
+- Catalogue enrichi de cinq caisses documentées à partir de leurs infobulles Forever : textiles/curiosités de compagnon, herbes d’expert, minerai d’expert et lingots d’expert. Les lots acceptés sont présentés comme des alternatives; récompenses et conditions non vérifiées restent inconnues.
+- 21 fiches ont une identité vérifiée (4 commissions, 17 caisses), mais aucune fiche n’a encore tous ses champs de livraison confirmés.
+- Tabard de faction agrandi dans la zone intérieure de l’onglet; dimensions extérieures et cadre natif conservés.
+- Titre et portrait Réputation resynchronisés à l’affichage de la fenêtre.
+- Liste renommée « Caisses détournées », capitalisation française corrigée et mise en page des composants rapprochée des métiers classiques.
+- Conservation de la fiche sélectionnée, du texte de recherche, des catégories et des défilements pendant les actualisations d'inventaire; transferts dans les deux sens et événements répétés couverts par des tests. La sélection est effacée lorsque l'absence est confirmée.
+- Titre et portrait resynchronisés après une actualisation d'inventaire si la page de réputation est affichée.
+- Potentiel matériel distinct de l’éligibilité de livraison, qui reste inconnue si les sources se contredisent.
+- Les données de commission qui divergent après le hotfix du 8 décembre sont signalées et leur récompense n’est pas affichée comme certaine.
+- Le collecteur reste inactif. Pas de modification des SavedVariables, des fichiers Blizzard, des hooks ObjectiveTracker ni du suivi du Lua Taint.
+
+Compatibilité visée : WoW Forever 1.60.1.71346. Les vérifications automatisées ne remplacent pas le test en jeu.
+
 # BarbaCraft 0.5.0-alpha7
 
 - L'onglet et le portrait de réputation utilisent le tabard natif de la faction du personnage.

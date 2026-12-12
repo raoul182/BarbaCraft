@@ -100,6 +100,9 @@ local individuallyVerified = {
         requirementsVerified = true,
         questID = 94004,
         deliveryRestrictionsVerified = false,
+        deliveryCap = 1,
+        completionType = "one_time",
+        completionStatusUnknown = true,
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
         deliveryNPC = "Sos'mol",
@@ -117,34 +120,38 @@ local individuallyVerified = {
         requirementSource = "Forever quest 94225: one Rough Bronze Leggings (item 2865)",
         requirements = { { alternatives = { { { itemID = 2865, quantity = 1 } } } } },
         questID = 94225,
-        completionType = "daily",
-        dailyLimit = 1,
+        completionStatusUnknown = true,
+        reputationStatusUnknown = true,
         deliveryRestrictionsVerified = false,
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
         deliveryNPC = "Ziz Fizziks",
         deliveryLocation = "Stonetalon Mountains (59, 62.6)",
         faction = "Azeroth Commerce Authority / Durotar Supply and Logistics (both factions)",
-        reputation = 75,
+        -- Exact item/quest sources disagree after the December 8 hotfix.
+        -- Hide the individual reputation until this quest is rechecked in build 71346.
+        reputation = nil,
         individualRewards = { { itemID = 284584, quantity = 1 } },
-        verification = "Writ, quest, required item, daily limit, reward item and turn-in NPC verified; whether the daily quest is already completed is not evaluated",
+        verification = "Writ, quest, required item, reward item and turn-in NPC identified; daily/one-time status and reputation disagree between current general guides and this item-specific record",
     },
     [264096] = {
-        source = "Forever quest 94296 and item 8210; item/reward references cross-checked in Icy Veins Forever database",
+        source = "Forever quest 94296 and item 8210; NPC/zone cross-checked, reward sources conflict",
         confidence = "forever_quest_and_item_cross_checked",
         requiredLevel = 20,
         requirementsVerified = true,
         requirementSource = "Quête Forever 94296 : 1 Commission d'artisan et 1 Épaulières en cuir sauvage (objet 8210)",
         requirements = { { alternatives = { { { itemID = 8210, quantity = 1 } } } } },
         questID = 94296,
+        completionStatusUnknown = true,
+        reputationStatusUnknown = true,
         deliveryRestrictionsVerified = false,
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
         deliveryNPC = "Scout Raroul",
         deliveryLocation = "Féralas, 72.4, 52.4",
         faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
-        reputation = 225,
-        verification = "Commande, objet exigé, PNJ et gains de réputation vérifiés; complétion déjà effectuée non encore déterminée automatiquement",
+        reputation = nil,
+        verification = "Order, required item and NPC identified; quest-specific and current rank reward sources conflict, so reputation is withheld",
     },
     [264109] = {
         source = "Forever quest 94309 and item 4329; item/reward references cross-checked in Icy Veins Forever database",
@@ -154,6 +161,7 @@ local individuallyVerified = {
         requirementSource = "Quête Forever 94309 : 1 Commission d'artisan et 1 Ceinture de l'étoile (objet 4329)",
         requirements = { { alternatives = { { { itemID = 4329, quantity = 1 } } } } },
         questID = 94309,
+        completionStatusUnknown = true,
         deliveryRestrictionsVerified = false,
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
@@ -190,6 +198,47 @@ local individuallyVerified = {
         } } },
         alternativeMode = "one_bundle",
     },
+    [248688] = {
+        source = "ForeverChanges client item record for build 1.60.1.71346; item tooltip verified",
+        confidence = "exact_build_client_data",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Forever item 248688 tooltip: 20 Wool Cloth OR 40 Silk Cloth OR 20 Medium Leather",
+        requirements = { { alternatives = {
+            { { itemID = 2592, quantity = 20 } }, -- Wool Cloth
+            { { itemID = 4306, quantity = 40 } }, -- Silk Cloth
+            { { itemID = 2319, quantity = 20 } }, -- Medium Leather
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248689] = {
+        source = "Forever item 248689 tooltip, WoWhead Forever database",
+        confidence = "forever_item_tooltip",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Forever item 248689 tooltip: 20 Soul Dust OR 4 Greater Astral Essence OR 6 Small Glowing Shard OR 2 Large Glowing Shard",
+        requirements = { { alternatives = {
+            { { itemID = 11083, quantity = 20 } }, -- Soul Dust
+            { { itemID = 11082, quantity = 4 } }, -- Greater Astral Essence
+            { { itemID = 11138, quantity = 6 } }, -- Small Glowing Shard
+            { { itemID = 11139, quantity = 2 } }, -- Large Glowing Shard
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248690] = {
+        source = "Forever item 248690 tooltip, WoWhead Forever database",
+        confidence = "forever_item_tooltip",
+        requiredLevel = 20,
+        requirementsVerified = true,
+        requirementSource = "Forever item 248690 tooltip: 20 Liferoot OR 10 Fadeleaf OR 10 Goldthorn OR 10 Khadgar's Whisker",
+        requirements = { { alternatives = {
+            { { itemID = 3357, quantity = 20 } }, -- Liferoot
+            { { itemID = 3818, quantity = 10 } }, -- Fadeleaf
+            { { itemID = 3821, quantity = 10 } }, -- Goldthorn
+            { { itemID = 3358, quantity = 10 } }, -- Khadgar's Whisker
+        } } },
+        alternativeMode = "one_bundle",
+    },
     [248691] = {
         source = "Forever item record; tooltip confirmed in Forever-specific item data",
         confidence = "forever_tooltip_corroborated",
@@ -201,6 +250,18 @@ local individuallyVerified = {
             { { itemID = 4625, quantity = 10 } }, -- Firebloom
             { { itemID = 8831, quantity = 20 } }, -- Purple Lotus
             { { itemID = 8836, quantity = 10 } }, -- Arthas' Tears
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248692] = {
+        source = "Forever item 248692 tooltip, WoWhead Forever database",
+        confidence = "forever_item_tooltip",
+        requiredLevel = 20,
+        requirementsVerified = true,
+        requirementSource = "Forever item 248692 tooltip: 10 Gold Ore OR 20 Mithril Ore",
+        requirements = { { alternatives = {
+            { { itemID = 2776, quantity = 10 } }, -- Gold Ore
+            { { itemID = 3858, quantity = 20 } }, -- Mithril Ore
         } } },
         alternativeMode = "one_bundle",
     },
@@ -227,6 +288,19 @@ local individuallyVerified = {
         requirements = { { alternatives = {
             { { itemID = 2842, quantity = 10 } }, -- Silver Bar
             { { itemID = 3575, quantity = 20 } }, -- Iron Bar
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248709] = {
+        source = "ForeverChanges client item record for build 1.60.1.71346; tooltip verified",
+        confidence = "exact_build_client_data",
+        requiredLevel = 20,
+        requirementsVerified = true,
+        requirementSource = "Forever item 248709 tooltip: 20 Mithril Bar OR 15 Steel Bar OR 10 Gold Bar",
+        requirements = { { alternatives = {
+            { { itemID = 3860, quantity = 20 } }, -- Mithril Bar
+            { { itemID = 3859, quantity = 15 } }, -- Steel Bar
+            { { itemID = 3577, quantity = 10 } }, -- Gold Bar
         } } },
         alternativeMode = "one_bundle",
     },

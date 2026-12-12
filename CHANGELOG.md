@@ -1,5 +1,19 @@
 # Changelog / Historique
 
+## 0.5.0-alpha8
+
+- Ajout de cinq fiches de caisses Forever documentées par leurs infobulles propres : textiles de compagnon, curiosités de compagnon, herbes terrestres d’expert, minerai d’expert et lingots d’expert. Les alternatives restent exclusives; aucune récompense de livraison issue de commentaires de joueurs n’est déclarée comme vérifiée.
+- Le catalogue compte maintenant 21 fiches individuellement identifiées : 4 commissions et 17 caisses, toutes partielles; les autres 175 entrées restent candidates.
+- Agrandissement du tabard de faction dans la zone intérieure de l’onglet sans changer les dimensions extérieures du bouton ni masquer sa bordure native.
+- Synchronisation du titre et du portrait de la page Réputation lors de son affichage et des retours de cycle de vie de la fenêtre.
+- La catégorie des caisses est maintenant « Caisses détournées »; les initiales françaises accentuées sont correctement capitalisées dans la liste.
+- Les composants utilisent une ligne compacte inspirée des métiers classiques : icône, quantité disponible/requise et indicateurs de source; le manque détaillé reste dans l’infobulle.
+- La fiche sélectionnée, le texte de recherche, les catégories et les positions de défilement sont préservés pendant les actualisations d'inventaire lorsque l'état de possession ne prouve pas sa disparition; les transferts dans les deux sens et les événements doublons sont testés.
+- Le titre et le portrait sont resynchronisés après les actualisations d'inventaire lorsque la page de réputation reste affichée.
+- Le planificateur et la liste séparent le potentiel matériel de l’éligibilité de livraison. Les sources ou restrictions incertaines restent grisées et le potentiel matériel est marqué `~`.
+- Révision des commissions 264011, 264025, 264096 et 264109 à partir des données Forever postérieures au hotfix du 8 décembre. Les sources spécifiques et générales divergent pour certaines quêtes; les gains et limites concernés restent cachés ou inconnus.
+- Aucun changement aux lecteurs de banque, au collecteur, aux hooks ObjectiveTracker ou à la surveillance du Lua Taint.
+
 ## 0.5.0-alpha7
 
 - The reputation tab and window portrait now use the faction-specific Forever merchant tabard item icon (Alliance 262765, Horde 262764), loaded through the client item API. The native tab icon region keeps its template dimensions and anchors.

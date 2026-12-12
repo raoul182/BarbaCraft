@@ -240,7 +240,8 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
         local immediate = math.min(ownedCount, inBags)
         local potential = inBank ~= nil and math.min(ownedCount, inBags + inBank) or immediate
         if record.deliveryRestrictionsVerified ~= true then
-            return { state = unknown, potentialCount = nil, observedInBags = immediate,
+            return { state = unknown, potentialCount = nil, materialPotentialCount = potential,
+                materialPotentialIsLowerBound = inBank == nil, observedInBags = immediate,
                 observedInBank = inBank, deliveryRestrictionsUnknown = true }
         end
         if immediate > 0 then
@@ -301,7 +302,10 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
     end
     local preparable, plan = maxFeasible(record, potentialUpper, available, recipesByOutput, true, true)
     if record.deliveryRestrictionsVerified ~= true then
-        return { state = unknown, potentialCount = nil, fillableCount = math.max(immediate, preparable),
+        return { state = unknown, potentialCount = nil,
+            materialPotentialCount = math.max(immediate, preparable),
+            materialPotentialIsLowerBound = type(bankCounts) ~= "table" or immediatePlan == nil,
+            fillableCount = math.max(immediate, preparable),
             resourcePlan = plan or immediatePlan, deliveryRestrictionsUnknown = true }
     end
     if immediate > 0 then

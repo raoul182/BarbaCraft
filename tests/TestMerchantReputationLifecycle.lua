@@ -13,6 +13,7 @@ local function newFrame(template)
     function frame:IsShown() return self.shown end
     function frame:SetParent(value) self.parent = value end
     function frame:SetTexture(value) self.texture = value end
+    function frame:ClearAllPoints() self.points = {} end
     function frame:SetSize(width, height) self.width, self.height = width, height end
     function frame:SetTexCoord() end
     function frame:SetChecked(value) self.checked = value end
@@ -83,7 +84,11 @@ local tabButton = namespace.MerchantReputationView.tabButton
 assert(tabButton and tabButton.shown, "the sixth tab appears from the first ProfessionsFrame.Show event")
 assert(tabButton.iconTexture == "faction-tabard-262765" and tabButton.Icon.texture == "faction-tabard-262765",
     "the Alliance faction identity uses its Forever tabard item icon")
-assert(tabButton.Icon.width == nil,
+assert(#tabButton.Icon.points == 2 and tabButton.Icon.points[1][1] == "TOPLEFT" and
+    tabButton.Icon.points[2][1] == "BOTTOMRIGHT",
+    "the tabard image fills the inner tab area while leaving the native frame edge visible")
+assert(tabButton.Icon.points[1][4] == 4 and tabButton.Icon.points[1][5] == -4 and
+    tabButton.Icon.points[2][4] == -4 and tabButton.Icon.points[2][5] == 4 and tabButton.Icon.width == nil,
     "the native tab template retains its own icon dimensions")
 UnitFactionGroup = function(unit) assert(unit == "player"); return "Horde" end
 createdFrames[1].scripts.OnEvent(createdFrames[1], "UNIT_FACTION", "player")
@@ -101,6 +106,16 @@ assert(not bookPage.shown and not craftPage.shown, "the custom page hides both p
 assert(namespace.MerchantReputationView.shown and ProfessionsFrame.title == "Réputation des marchands",
     "the merchant page uses the native title area without a duplicate panel heading")
 assert(ProfessionsFrame.portrait == "faction-tabard-262765", "the portrait uses the same faction tabard identity")
+ProfessionsFrame.title = "Travail du cuir"
+ProfessionsFrame.portrait = "profession-icon-165"
+callbacks["ProfessionsFrame.Show"].callback()
+assert(ProfessionsFrame.title == "Réputation des marchands" and ProfessionsFrame.portrait == "faction-tabard-262765",
+    "the selected merchant page re-synchronizes its title and portrait when the profession frame is shown again")
+ProfessionsFrame.title = "Travail du cuir"
+ProfessionsFrame.portrait = "profession-icon-165"
+createdFrames[1].scripts.OnEvent(createdFrames[1], "BAG_UPDATE_DELAYED")
+assert(ProfessionsFrame.title:find("marchands", 1, true) and ProfessionsFrame.portrait == "faction-tabard-262765",
+    "an inventory refresh cannot leave the visible merchant page with a stale native profession header")
 assert(not overview.checked and not professionTabs[1].checked, "native side tabs are unchecked while the custom page is selected")
 
 ProfessionsFrame.selectedSkillLine = 165

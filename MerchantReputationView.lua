@@ -25,6 +25,23 @@ local TOOLTIP_TRANSLATIONS = {
         "Cet objet lance une quête. Obtenez les objets demandés par la commande d’artisan et livrez-les pour recevoir une récompense.",
 }
 
+local FRENCH_INITIALS = {
+    ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë",
+    ["à"] = "À", ["â"] = "Â", ["ä"] = "Ä", ["ù"] = "Ù",
+    ["û"] = "Û", ["ü"] = "Ü", ["î"] = "Î", ["ï"] = "Ï",
+    ["ô"] = "Ô", ["ö"] = "Ö", ["ç"] = "Ç", ["œ"] = "Œ", ["æ"] = "Æ",
+}
+
+local function capitalizeFrenchInitial(text)
+    if type(text) ~= "string" or text == "" then return text end
+    local first = text:sub(1, 1)
+    if first:byte() < 128 then return first:upper() .. text:sub(2) end
+    for lower, upper in pairs(FRENCH_INITIALS) do
+        if text:sub(1, #lower) == lower then return upper .. text:sub(#lower + 1) end
+    end
+    return text
+end
+
 local function itemName(itemID, record)
     if type(record) == "table" and type(record.name) == "string" and record.name ~= "" then return record.name end
     if C_Item and type(C_Item.GetItemNameByID) == "function" then
@@ -47,7 +64,7 @@ local function listDisplayName(name, category)
     elseif category == "crates" then
         name = name:gsub("^Caisse [^:]*:%s*", "")
     end
-    return name
+    return capitalizeFrenchInitial(name)
 end
 
 local function createLabel(parent, template, text)
@@ -215,21 +232,22 @@ local function renderRequirementRows(view, record, startY)
                 local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(component.itemID)
                 row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                 row.Name:ClearAllPoints()
-                row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, 0)
-                row.Name:SetWidth(math.max(1, columnWidth - 40))
+                row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 56, 0)
+                row.Name:SetWidth(math.max(1, columnWidth - 98))
                 row.Name:SetText(name)
                 local nameHeight = math.max(14, row.Name.GetStringHeight and row.Name:GetStringHeight() or 14)
                 row.Name:SetHeight(nameHeight)
                 row.Values:ClearAllPoints()
-                row.Values:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -1)
-                row.Values:SetWidth(math.max(1, columnWidth - 40))
-                row.Values:SetText(("Disponible : %s / %d  |  Manquant : %s"):format(
-                    bags ~= nil and bank ~= nil and tostring(bags + bank) or "?",
-                    component.quantity, missing ~= nil and tostring(missing) or "?"))
+                row.Values:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, 0)
+                row.Values:SetWidth(47)
+                local available = bags ~= nil and bank ~= nil and tostring(bags + bank) or "?"
+                local quantityColor = missing == 0 and "|cff55dd77" or
+                    (missing ~= nil and "|cffffa640" or "|cffaaaaaa")
+                row.Values:SetText(quantityColor .. available .. "|r / " .. tostring(component.quantity))
                 local valuesHeight = math.max(14, row.Values.GetStringHeight and row.Values:GetStringHeight() or 14)
                 row.Values:SetHeight(valuesHeight)
                 row.Sources:ClearAllPoints()
-                row.Sources:SetPoint("TOPLEFT", row.Values, "BOTTOMLEFT", 0, -1)
+                row.Sources:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, -17)
                 row.Sources:SetWidth(math.max(1, columnWidth - 40))
                 local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 13, 13) or "Sac"
                 local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") .. "  |TInterface\\Minimap\\Tracking\\Banker:13:13:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
@@ -243,7 +261,7 @@ local function renderRequirementRows(view, record, startY)
                 row.Sources:SetText(text)
                 local sourceHeight = math.max(14, row.Sources.GetStringHeight and row.Sources:GetStringHeight() or 14)
                 row.Sources:SetHeight(sourceHeight)
-                local rowHeight = math.max(36, nameHeight + valuesHeight + sourceHeight + 8)
+                local rowHeight = math.max(36, math.max(nameHeight, valuesHeight) + sourceHeight + 8)
                 row:SetHeight(rowHeight)
                 maxRowHeights[rowNumber] = math.max(maxRowHeights[rowNumber] or 0, rowHeight)
                 positions[#positions + 1] = row
@@ -270,8 +288,23 @@ local function rowButton(view, index)
     row.Name:SetWordWrap(true)
     row.Name:SetPoint("TOPLEFT", row, "TOPLEFT", 7, -3)
     row.Name:SetPoint("RIGHT", row, "RIGHT", -5, 0)
+    row:SetScript("OnEnter", function(button)
+        local delivery = button.entry and button.entry.delivery
+        if not delivery or delivery.materialPotentialCount == nil or not GameTooltip then return end
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Potentiel matériel", 1, 0.82, 0)
+        GameTooltip:AddLine(("Possibilités avec les ressources vérifiées : %d%s"):format(
+            delivery.materialPotentialCount,
+            delivery.materialPotentialIsLowerBound and " ou davantage" or ""), 1, 1, 1, true)
+        if delivery.deliveryRestrictionsUnknown then
+            GameTooltip:AddLine("Les restrictions de livraison ou l’état de complétion restent inconnus.", 0.75, 0.75, 0.75, true)
+        end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     row:SetScript("OnClick", function(button)
         view.selected = button.record
+        view.selectedItemID = button.record and button.record.itemID
         view.selectedEntry = button.entry
         view:RefreshDetails()
         view:RefreshList()
@@ -457,11 +490,43 @@ function View:IsShown()
 end
 
 function View:SetEntries(entries, bagCounts, bankCounts)
+    local listOffset = self.scroll and self.scroll.GetVerticalScroll and self.scroll:GetVerticalScroll() or 0
+    local detailOffset = self.detailScroll and self.detailScroll.GetVerticalScroll and self.detailScroll:GetVerticalScroll() or 0
+    local selectedItemID = self.selectedItemID or (self.selected and self.selected.itemID)
     self.entries = entries or {}
     self.bagCounts = bagCounts
     self.bankCounts = bankCounts
+    if selectedItemID then
+        self.selectedItemID = selectedItemID
+        local matched
+        for _, entry in ipairs(self.entries) do
+            if entry.record and entry.record.itemID == selectedItemID then matched = entry; break end
+        end
+        if matched then
+            self.selected = matched.record
+            self.selectedEntry = matched
+        else
+            local bagCount = type(bagCounts) == "table" and (bagCounts[selectedItemID] or 0) or nil
+            local bankCount = type(bankCounts) == "table" and (bankCounts[selectedItemID] or 0) or nil
+            if type(bagCounts) == "table" and type(bankCounts) == "table" and
+                (bagCount or 0) + (bankCount or 0) == 0 then
+                self.selected, self.selectedEntry, self.selectedItemID = nil, nil, nil
+            else
+                self.selectedEntry = nil
+            end
+        end
+    end
+    self._refreshingEntries = true
     self:RefreshList()
     self:RefreshDetails()
+    local function restoreOffset(scroll, child, offset)
+        if not scroll or not scroll.SetVerticalScroll then return end
+        local childHeight = child and child.GetHeight and child:GetHeight() or 0
+        local viewportHeight = scroll.GetHeight and scroll:GetHeight() or 0
+        scroll:SetVerticalScroll(math.max(0, math.min(math.max(0, childHeight - viewportHeight), offset or 0)))
+    end
+    restoreOffset(self.scroll, self.listContent, listOffset)
+    restoreOffset(self.detailScroll, self.detailContent, detailOffset)
 end
 
 function View:RefreshList()
@@ -472,7 +537,7 @@ function View:RefreshList()
     local query = self.search and string.lower(self.search:GetText() or "") or ""
     local categories = {
         { key = "orders", label = "Commissions d'artisans" },
-        { key = "crates", label = "Caisses" },
+        { key = "crates", label = "Caisses détournées" },
     }
     for _, category in ipairs(categories) do
         local header = self.headers[category.key]
@@ -516,9 +581,14 @@ function View:RefreshList()
                     if self.selected == record then self.selectedEntry = entry end
                     local shortName = listDisplayName(name ~= "" and name or ("Objet " .. tostring(record.itemID)), recordCategory)
                     local state = entry.delivery and entry.delivery.state or "unknown"
-                    local count = entry.delivery and entry.delivery.potentialCount
+                    local delivery = entry.delivery
+                    local count = delivery and (delivery.potentialCount or delivery.materialPotentialCount)
                     local countText = count ~= nil and tostring(count) or "?"
-                    if entry.delivery and entry.delivery.potentialIsLowerBound then countText = "=" .. countText end
+                    if delivery and delivery.potentialCount == nil and delivery.materialPotentialCount ~= nil then
+                        countText = "~" .. countText
+                    elseif delivery and delivery.potentialIsLowerBound then
+                        countText = "≥" .. countText
+                    end
                     row.Name:SetText((COLOR[state] or COLOR.unknown) .. shortName .. " [" .. countText .. "]|r")
                     local rowHeight = math.max(22, (row.Name.GetStringHeight and row.Name:GetStringHeight() or 16) + 6)
                     row.Name:SetHeight(rowHeight - 4)
@@ -567,13 +637,20 @@ function View:RefreshList()
     -- and collapsed categories therefore clear stale detail state immediately.
     local selectedVisible = false
     for _, row in ipairs(self.rows) do
-        if row.record == self.selected then selectedVisible = true; break end
+        if self.selectedItemID and row.record and row.record.itemID == self.selectedItemID then
+            selectedVisible = true
+            self.selected = row.record
+            self.selectedEntry = row.entry
+            break
+        end
     end
-    if self.selected and not selectedVisible then
+    if self.selectedItemID and not selectedVisible and not self._refreshingEntries then
         self.selected = nil
         self.selectedEntry = nil
+        self.selectedItemID = nil
         self:RefreshDetails()
     end
+    self._refreshingEntries = false
 
     self.listContent:SetHeight(math.max(1, -y))
     if self.scroll and self.scroll.UpdateScrollChildRect then self.scroll:UpdateScrollChildRect() end
@@ -615,7 +692,12 @@ function View:RefreshDetails()
             else
                 lines[#lines + 1] = (COLOR[delivery.state] or COLOR.unknown) .. (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
             end
-            if delivery.potentialCount ~= nil and record.deliveryMode ~= "sealed_crate" then
+            if delivery.materialPotentialCount ~= nil then
+                lines[#lines + 1] = "Possibilités matérielles : " .. tostring(delivery.materialPotentialCount)
+                if delivery.deliveryRestrictionsUnknown then
+                    lines[#lines + 1] = "Ce nombre ne confirme pas l’éligibilité à la livraison."
+                end
+            elseif delivery.potentialCount ~= nil and record.deliveryMode ~= "sealed_crate" then
                 lines[#lines + 1] = "Livraisons potentielles : " .. (delivery.potentialIsLowerBound and "≥" or "") .. tostring(delivery.potentialCount)
             end
             if entry.bankUnknown then lines[#lines + 1] = "Banque : quantité inconnue (non assimilée à zéro)." end
@@ -627,8 +709,15 @@ function View:RefreshDetails()
         end
     end
     if record.requiredLevel then lines[#lines + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
-    if record.completionType == "daily" and record.dailyLimit then
+    if record.completionType == "one_time" then
+        lines[#lines + 1] = "Quête à complétion unique; statut déjà accompli non vérifié."
+    elseif record.completionType == "daily" and record.dailyLimit then
         lines[#lines + 1] = "Quotidienne : au plus " .. tostring(record.dailyLimit) .. " par jour; disponibilité du jour non vérifiée."
+    elseif record.completionStatusUnknown then
+        lines[#lines + 1] = "Statut de complétion de cette commission non vérifié."
+    end
+    if record.reputationStatusUnknown then
+        lines[#lines + 1] = "Gain de réputation masqué : les sources consultées ne concordent pas."
     end
     local selectedEntry = self.selectedEntry
     local resourcePlan = selectedEntry and selectedEntry.delivery and selectedEntry.delivery.resourcePlan

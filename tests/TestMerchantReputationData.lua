@@ -11,14 +11,15 @@ assert(data.catalogVerified == false and data.hasUnverifiedCandidates == true)
 assert(#namespace.GetMerchantReputationRecords() == 196,
     "candidate index includes 30 typed crates, 15 sealed crate variants, 150 writs and one generic crate")
 local verified, candidates = namespace.GetMerchantReputationVerificationCounts()
-assert(verified == 16 and candidates == 180,
+assert(verified == 21 and candidates == 175,
     "individual validation counts are kept separate from range-only candidates")
 
 for itemID = 248682, 248699 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates" and record.variant == "unfilled_waylaid")
     local individuallyChecked = itemID == 248682 or itemID == 248683 or itemID == 248686 or
-        itemID == 248687 or itemID == 248691 or itemID == 248694
+        itemID == 248687 or itemID == 248688 or itemID == 248689 or itemID == 248690 or
+        itemID == 248691 or itemID == 248692 or itemID == 248694
     if not individuallyChecked then assert(record.candidate == true and record.verified == false) end
 end
 for itemID = 248702, 248713 do
@@ -51,13 +52,15 @@ for itemID = 264011, 264160 do
         assert(record.verified and record.questID == 94004 and record.requirementsVerified)
         assert(record.requirements[1].alternatives[1][1].itemID == 3391)
         assert(record.deliveryNPC == "Sos'mol" and record.reputation == 175)
+        assert(record.completionType == "one_time" and record.deliveryCap == 1)
     elseif itemID == 264025 then
         assert(record.verified and record.questID == 94225 and record.requirementsVerified)
         assert(record.requirements[1].alternatives[1][1].itemID == 2865)
-        assert(record.completionType == "daily" and record.dailyLimit == 1)
-        assert(record.deliveryRestrictionsVerified == false,
-            "daily availability remains unknown until current-day completion state can be checked")
-        assert(record.individualRewards[1].itemID == 284584 and record.reputation == 75)
+        assert(record.completionType == nil and record.deliveryCap == nil)
+        assert(record.deliveryRestrictionsVerified == false and record.completionStatusUnknown == true,
+            "conflicting completion sources remain unresolved")
+        assert(record.individualRewards[1].itemID == 284584 and record.reputation == nil,
+            "conflicting reputation sources are withheld")
         assert(record.deliveryNPC == "Ziz Fizziks")
     elseif itemID == 264096 then
         assert(record.verified and record.questID == 94296 and record.requirementsVerified)
@@ -73,16 +76,19 @@ assert(ogreWrit.requirements[1].alternatives[1][1].itemID == 3391,
     "the Ogre Strength writ requests item 3391, not Greater Agility item 9187")
 local shouldersWrit = namespace.GetMerchantReputationRecord(264096)
 assert(shouldersWrit.verified and shouldersWrit.questID == 94296 and shouldersWrit.requirements[1].alternatives[1][1].itemID == 8210)
-assert(shouldersWrit.reputation == 225 and shouldersWrit.deliveryNPC == "Scout Raroul")
+assert(shouldersWrit.reputation == nil and shouldersWrit.deliveryNPC == "Scout Raroul",
+    "conflicting quest and post-hotfix rank rewards are not shown as verified")
 local beltWrit = namespace.GetMerchantReputationRecord(264109)
 assert(beltWrit.verified and beltWrit.questID == 94309 and beltWrit.requirements[1].alternatives[1][1].itemID == 4329)
 assert(beltWrit.reputation == 225 and beltWrit.deliveryNPC == "Mylentha Riverbend")
 assert(loadfile("MerchantReputationPlanner.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputationCrafting.lua"))("BarbaCraft", namespace)
 local bronzeLeggingsWrit = namespace.GetMerchantReputationRecord(264025)
-local dailyStatus = namespace.EvaluateMerchantRequirementsWithCrafting(bronzeLeggingsWrit, 1, { [2865] = 1 }, {})
-assert(dailyStatus.state == namespace.MerchantDeliveryState.UNKNOWN and dailyStatus.potentialCount == nil,
-    "known requested item does not override the unverified current daily-completion state")
+local oneTimeStatus = namespace.EvaluateMerchantRequirementsWithCrafting(bronzeLeggingsWrit, 1,
+    { [264025] = 1, [2865] = 1 }, {})
+assert(oneTimeStatus.state == namespace.MerchantDeliveryState.UNKNOWN and oneTimeStatus.potentialCount == nil and
+    oneTimeStatus.materialPotentialCount == 1,
+    "known material potential is shown separately while one-time completion state remains unknown")
 assert(namespace.GetMerchantReputationRecord(248549).variant == "waylaid_state_unverified")
 assert(namespace.GetMerchantReputationRecord(264010) == nil)
 local herbs = namespace.GetMerchantReputationRecord(248682)
@@ -91,12 +97,24 @@ assert(herbs.requirements[1].alternatives[1][1].itemID == 2447 and herbs.require
 local ore = namespace.GetMerchantReputationRecord(248683)
 assert(ore.verified and ore.requirementsVerified and #ore.requirements[1].alternatives == 2)
 assert(ore.requirements[1].alternatives[1][1].itemID == 2770 and ore.requirements[1].alternatives[2][1].itemID == 2771)
-for _, itemID in ipairs({ 248686, 248687, 248691, 248694, 248706, 248708 }) do
+for _, itemID in ipairs({ 248686, 248687, 248688, 248689, 248690, 248691, 248692, 248694, 248706, 248708, 248709 }) do
     local crate = namespace.GetMerchantReputationRecord(itemID)
     assert(crate.verified and crate.requirementsVerified and #crate.requirements[1].alternatives > 1,
         "targeted Forever crate facts are individually verified with exclusive fill alternatives")
     assert(crate.confidence and crate.requirementSource)
 end
+local textileCrate = namespace.GetMerchantReputationRecord(248688)
+assert(textileCrate.requirements[1].alternatives[3][1].itemID == 2319,
+    "the Journeyman textile crate uses Medium Leather (item 2319), not Light Leather")
+local journeymanEnchanting = namespace.GetMerchantReputationRecord(248689)
+assert(journeymanEnchanting.requirements[1].alternatives[4][1].itemID == 11139,
+    "the Journeyman curiosities crate has the specifically listed Large Glowing Shard option")
+local expertOre = namespace.GetMerchantReputationRecord(248692)
+assert(expertOre.requirements[1].alternatives[2][1].itemID == 3858,
+    "the Expert Ore crate maps Mithril Ore to its item ID")
+local expertIngots = namespace.GetMerchantReputationRecord(248709)
+assert(expertIngots.requirements[1].alternatives[1][1].itemID == 3860,
+    "the Expert Ingots crate maps Mithril Bar, not Mithril Ore")
 assert(namespace.GetMerchantReputationItemName(248765) == "Nom français 248765",
     "French/localized names are sourced from the client API")
 assert(namespace.GetMerchantReputationItemIcon(248765) == "icon-248765")
