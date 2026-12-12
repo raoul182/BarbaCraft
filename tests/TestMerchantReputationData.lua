@@ -11,7 +11,7 @@ assert(data.catalogVerified == false and data.hasUnverifiedCandidates == true)
 assert(#namespace.GetMerchantReputationRecords() == 196,
     "candidate index includes 30 typed crates, 15 sealed crate variants, 150 writs and one generic crate")
 local verified, candidates = namespace.GetMerchantReputationVerificationCounts()
-assert(verified == 12 and candidates == 184,
+assert(verified == 15 and candidates == 181,
     "individual validation counts are kept separate from range-only candidates")
 
 for itemID = 248682, 248699 do
@@ -34,6 +34,10 @@ for itemID = 248765, 248779 do
     if itemID == 248776 then
         assert(record.verified and record.variant == "sealed_crate" and record.questID == 91900)
         assert(record.deliveryMode == "sealed_crate" and record.requirementsVerified == false)
+    elseif itemID == 248777 then
+        assert(record.verified and record.variant == "sealed_crate" and record.deliveryMode == "sealed_crate")
+        assert(record.requirementsVerified == false and record.deliveryRestrictionsVerified == false)
+        assert(record.deliveryNPC == "Marcy Fournier (Alliance)")
     else
         assert(record.variant == "sealed_variant_unverified")
         assert(record.requirements == nil and record.deliveryCap == nil and record.individualRewards == nil,
@@ -45,13 +49,26 @@ for itemID = 264011, 264160 do
     assert(record and record.category == "orders" and record.variant == "craftsmans_writ")
     if itemID == 264011 then
         assert(record.verified and record.questID == 94004 and record.requirementsVerified)
-        assert(record.requirements[1].alternatives[1][1].itemID == 9187)
+        assert(record.requirements[1].alternatives[1][1].itemID == 3391)
         assert(record.deliveryNPC == "Sos'mol" and record.reputation == 175)
+    elseif itemID == 264096 then
+        assert(record.verified and record.questID == 94296 and record.requirementsVerified)
+    elseif itemID == 264109 then
+        assert(record.verified and record.questID == 94309 and record.requirementsVerified)
     else
         assert(record.requirements == nil and record.questID == nil and record.deliveryCap == nil,
             "unverified writ details remain unknown")
     end
 end
+local ogreWrit = namespace.GetMerchantReputationRecord(264011)
+assert(ogreWrit.requirements[1].alternatives[1][1].itemID == 3391,
+    "the Ogre Strength writ requests item 3391, not Greater Agility item 9187")
+local shouldersWrit = namespace.GetMerchantReputationRecord(264096)
+assert(shouldersWrit.verified and shouldersWrit.questID == 94296 and shouldersWrit.requirements[1].alternatives[1][1].itemID == 8210)
+assert(shouldersWrit.reputation == 225 and shouldersWrit.deliveryNPC == "Scout Raroul")
+local beltWrit = namespace.GetMerchantReputationRecord(264109)
+assert(beltWrit.verified and beltWrit.questID == 94309 and beltWrit.requirements[1].alternatives[1][1].itemID == 4329)
+assert(beltWrit.reputation == 225 and beltWrit.deliveryNPC == "Mylentha Riverbend")
 assert(namespace.GetMerchantReputationRecord(248549).variant == "waylaid_state_unverified")
 assert(namespace.GetMerchantReputationRecord(264010) == nil)
 local herbs = namespace.GetMerchantReputationRecord(248682)

@@ -83,28 +83,51 @@ end
 
 local function updateTabAnchor(frame)
     if not tabButton or not frame or type(frame.rightProfessionTabs) ~= "table" then return end
-    if frame.BookPage and frame.BookPage:IsShown() then
-        tabButton:Hide()
-        return
-    end
-    local lastVisible
+    local anchor = frame.ProfessionsOverviewTab
     for _, professionTab in ipairs(frame.rightProfessionTabs) do
         if professionTab and professionTab.IsShown and professionTab:IsShown() then
-            lastVisible = professionTab
+            anchor = professionTab
         end
     end
-    if not lastVisible then
-        tabButton:Hide()
-        return
-    end
+    if not anchor then return end
     tabButton:ClearAllPoints()
-    tabButton:SetPoint("TOPLEFT", lastVisible, "BOTTOMLEFT", 0, -2)
+    tabButton:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
     tabButton:Show()
 end
 
-local function hidePage()
-    if NS.MerchantReputationView then NS.MerchantReputationView:Hide() end
-    if ProfessionsFrame then updateTabAnchor(ProfessionsFrame) end
+local function restoreNativeHeader(frame)
+    if not frame then return end
+    if frame.BookPage and frame.BookPage:IsShown() then
+        -- Match Blizzard's own SelectBookPage presentation.
+        if frame.SetTitleFormatted and TRADE_SKILL_TITLE and TRADE_SKILLS then
+            frame:SetTitleFormatted(TRADE_SKILL_TITLE, TRADE_SKILLS)
+        end
+        if frame.SetPortraitToAsset then
+            frame:SetPortraitToAsset("Interface/ICONS/INV_SideTab_Professions_c60")
+        end
+        return
+    end
+    local info = frame.professionInfo
+    if info then
+        if frame.SetTitle then frame:SetTitle(info.professionName or info.parentProfessionName or "") end
+        if frame.SetPortraitToAsset and C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillTexture then
+            frame:SetPortraitToAsset(C_TradeSkillUI.GetTradeSkillTexture(info.professionID))
+        end
+    end
+end
+
+local function hidePage(restoreCraftingPage)
+    local frame = ProfessionsFrame
+    local view = NS.MerchantReputationView
+    if view and view:IsShown() then
+        view:Hide()
+        if restoreCraftingPage and frame and frame.CraftingPage and
+            not (frame.BookPage and frame.BookPage:IsShown()) and frame.selectedSkillLine then
+            frame.CraftingPage:Show()
+        end
+        restoreNativeHeader(frame)
+    end
+    if frame then updateTabAnchor(frame) end
 end
 
 local function installNativeSelectionListeners(frame)
@@ -113,12 +136,12 @@ local function installNativeSelectionListeners(frame)
 
     -- Post-hook only: the native method and tab collection are left untouched.
     if type(frame.RightTabSelected) == "function" and type(hooksecurefunc) == "function" then
-        hooksecurefunc(frame, "RightTabSelected", hidePage)
+        hooksecurefunc(frame, "RightTabSelected", function() hidePage(true) end)
     end
 
     -- Blizzard emits this after its own named page tab changes.
     if EventRegistry and type(EventRegistry.RegisterCallback) == "function" then
-        EventRegistry:RegisterCallback("ProfessionsFrame.TabSet", hidePage, NS)
+        EventRegistry:RegisterCallback("ProfessionsFrame.TabSet", function() hidePage(false) end, NS)
     end
 end
 
@@ -142,6 +165,16 @@ local function initialize()
         end
         tabButton.OnClick = function(button)
             if button.IsEnabled and not button:IsEnabled() then return end
+            if frame.BookPage and frame.BookPage.IsShown and frame.BookPage:IsShown() then frame.BookPage:Hide() end
+            if frame.CraftingPage and frame.CraftingPage.IsShown then frame.CraftingPage:Hide() end
+            if frame.ProfessionsOverviewTab and frame.ProfessionsOverviewTab.SetChecked then
+                frame.ProfessionsOverviewTab:SetChecked(false)
+            end
+            for _, professionTab in ipairs(frame.rightProfessionTabs or {}) do
+                if professionTab.SetChecked then professionTab:SetChecked(false) end
+            end
+            if frame.SetTitle then frame:SetTitle("Réputation des marchands") end
+            if frame.SetPortraitToAsset then frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_01") end
             view:Show()
             refresh()
         end
@@ -161,7 +194,10 @@ local function installProfessionLifecycleCallbacks()
     -- TRADE_SKILL_* events can arrive only after the user changes profession,
     -- which made the custom tab appear late on the first opening.
     EventRegistry:RegisterCallback("ProfessionsFrame.Show", initialize, NS)
-    EventRegistry:RegisterCallback("Professions.ProfessionSelected", initialize, NS)
+    EventRegistry:RegisterCallback("Professions.ProfessionSelected", function()
+        hidePage(true)
+        initialize()
+    end, NS)
     lifecycleCallbacksInstalled = true
     return true
 end

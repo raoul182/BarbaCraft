@@ -18,3 +18,13 @@ Les détails techniques d’identification et de provenance sont disponibles au 
 Les fonctionnalités de l’alpha4 sont conservées : planification récursive prudente, calculs d’achat, détection des objets possédés et icône fournisseur native. Aucun compteur Blizzard n’est remplacé, aucune fabrication/achat/livraison n’est automatisé, et aucune erreur n’est masquée.
 
 Compatibilité visée : WoW Forever 1.60.1.71346. Version destinée à une validation visuelle progressive en jeu.
+# BarbaCraft 0.5.0-alpha6
+
+- La page Réputation des marchands occupe désormais la place de la page métier : le titre et le portrait de la fenêtre sont remplacés, le contenu natif du métier est masqué, puis restauré à la sélection d'un métier. Le sixième onglet reste visible sur l'aperçu général, même sans métier affiché.
+- Les composants du module sont affichés dans des blocs autonomes à hauteur dynamique, avec icône, quantités, sources sac/banque/fournisseur et infobulles. Les alternatives sont regroupées sous « Composants au choix » et séparées par « ou ».
+- Une caisse scellée affiche distinctement « Caisse remplie » et son éligibilité à la livraison; aucune exigence de remplissage ni récompense inconnue n'est supposée.
+- Corrections de données Forever : la commission d'élixir de force d'ogre demande l'élixir ID 3391 (et non l'ID 9187 de l'élixir d'agilité supérieure); ajout des exigences et récompenses de réputation vérifiées pour les commissions Wild Leather Shoulders (264096) et Star Belt (264109).
+- Le catalogue passe de 12 à 15 fiches individuellement documentées. Les autres IDs restent des candidats tant qu'ils ne sont pas validés individuellement.
+- Le suivi du Lua Taint reste sans cause démontrée. `RecipeTracker.lua` modifie bien les textes de lignes du tracker et demande `MarkDirty`, mais les éléments disponibles ne prouvent pas que ce pont a contaminé le chemin des auras lors de la transition de zone observée. Aucun filtrage d'erreur ni lecture d'aura n'est ajouté.
+
+Compatibilité visée : WoW Forever 1.60.1.71346. Version destinée à des tests en jeu après `/reload`.

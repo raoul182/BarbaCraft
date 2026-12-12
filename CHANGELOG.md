@@ -1,5 +1,14 @@
 # Changelog / Historique
 
+## 0.5.0-alpha6
+
+- Reworked the merchant-reputation page as a sibling page that replaces the native crafting page while selected, updates the native title/portrait, and restores the current profession or overview presentation on return.
+- Keep the sixth tab visible on the overview when all profession tabs are hidden.
+- Rebuilt merchant component blocks with adaptive height, wrapping, optional two-column layout, source indicators, and individual tooltips. Alternatives now share a concise “Composants au choix” heading.
+- Show sealed crates as filled independently from unknown turn-in eligibility.
+- Corrected Craftsman's Writ 264011 to request Elixir of Ogre Strength item 3391; added verified Forever item/quest facts for writs 264096 and 264109, and individually identified sealed Expert crate 248777.
+- Kept the taint investigation open: RecipeTracker-to-ObjectiveTracker interactions are confirmed, but no causal link to the aura access error or zone transition is proven.
+
 ## 0.5.0-alpha5
 
 - Enrichissement vérifié de six caisses Forever supplémentaires et de la Commission d'artisan 264011 ; les noms et icônes français restent fournis par les données localisées du client.

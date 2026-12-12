@@ -58,11 +58,14 @@ local function componentRow(view, index)
     if row then row:Show(); return row end
     row = CreateFrame("Frame", nil, view.detailContent)
     row.Icon = row:CreateTexture(nil, "ARTWORK")
-    row.Icon:SetSize(22, 22)
+    row.Icon:SetSize(32, 32)
     row.Name = createLabel(row, "GameFontHighlightSmall")
     row.Name:SetWordWrap(true)
     row.Values = createLabel(row, "GameFontDisableSmall")
     row.Sources = createLabel(row, "GameFontDisableSmall")
+    row.Name:SetWordWrap(true)
+    row.Values:SetWordWrap(true)
+    row.Sources:SetWordWrap(true)
     row:SetScript("OnEnter", function(button)
         local item = button.item
         if not item or not GameTooltip then return end
@@ -127,7 +130,10 @@ local function renderRequirementRows(view, record, startY)
         y = detailLabel(view, labelIndex, text, template, y)
     end
     if record.deliveryMode == "sealed_crate" then
-        addLabel("Caisse scellée : remise directe, sans composants à préparer.", "GameFontNormalSmall")
+        addLabel("|cff55dd77Caisse remplie|r", "GameFontNormal")
+        local delivery = view.selectedEntry and view.selectedEntry.delivery
+        local eligibility = record.deliveryRestrictionsVerified == true and delivery and delivery.state or "unknown"
+        addLabel("Livraison : " .. (STATE_LABEL[eligibility] or STATE_LABEL.unknown), "GameFontDisableSmall")
         view.detailContent:SetHeight(math.max(1, -y + 6))
         return
     end
@@ -136,12 +142,22 @@ local function renderRequirementRows(view, record, startY)
         view.detailContent:SetHeight(math.max(1, -y + 6))
         return
     end
-    addLabel("Composants nécessaires", "GameFontNormal")
-    for groupIndex, group in ipairs(record.requirements) do
+    local detailWidth = math.max(1, view.detailContent:GetWidth() or 0)
+    local columns = detailWidth >= 430 and 2 or 1
+    local columnGap = 10
+    local columnWidth = math.max(120, (detailWidth - 12 - (columns - 1) * columnGap) / columns)
+    local rowIndex = 0
+    for _, group in ipairs(record.requirements) do
         local alternatives = group.alternatives or {}
-        if #alternatives > 1 then addLabel(("Choix %d — une seule alternative suffit"):format(groupIndex), "GameFontNormalSmall") end
+        if #alternatives > 1 then addLabel("Composants au choix", "GameFontNormal") end
         for alternativeIndex, bundle in ipairs(alternatives) do
-            if #alternatives > 1 then addLabel("Option " .. alternativeIndex, "GameFontDisableSmall") end
+            if #alternatives > 1 and alternativeIndex > 1 then
+                addLabel("ou", "GameFontDisableSmall")
+            elseif #alternatives == 1 then
+                addLabel("Composants nécessaires", "GameFontNormal")
+            end
+            local positions = {}
+            local maxRowHeights = {}
             for _, component in ipairs(bundle) do
                 rowIndex = rowIndex + 1
                 local row = componentRow(view, rowIndex)
@@ -149,26 +165,35 @@ local function renderRequirementRows(view, record, startY)
                 local name = displayName(component.itemID)
                 row.item = { itemID = component.itemID, quantity = component.quantity, name = name, bags = bags, bank = bank, missing = missing, vendor = supply, buy = buy }
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", 6, y)
-                row:SetPoint("RIGHT", view.detailContent, "RIGHT", -6, 0)
+                local itemIndex = #positions
+                local column = itemIndex % columns
+                local rowNumber = math.floor(itemIndex / columns) + 1
+                local x = 6 + column * (columnWidth + columnGap)
+                local rowY = y
+                for prior = 1, rowNumber - 1 do rowY = rowY - (maxRowHeights[prior] or 0) - 5 end
+                row:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", x, rowY)
+                row:SetWidth(columnWidth)
                 row.Icon:ClearAllPoints()
                 row.Icon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
                 local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(component.itemID)
                 row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                 row.Name:ClearAllPoints()
                 row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, 0)
-                row.Name:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+                row.Name:SetWidth(math.max(1, columnWidth - 40))
                 row.Name:SetText(name)
-                local nameHeight = row.Name.GetStringHeight and row.Name:GetStringHeight() or math.max(14, math.ceil(#name / 36) * 14)
-                nameHeight = math.max(14, nameHeight)
+                local nameHeight = math.max(14, row.Name.GetStringHeight and row.Name:GetStringHeight() or 14)
                 row.Name:SetHeight(nameHeight)
                 row.Values:ClearAllPoints()
                 row.Values:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -1)
-                row.Values:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-                row.Values:SetText(("Requis : %d  |  Manquant : %s"):format(component.quantity, missing ~= nil and tostring(missing) or "?"))
+                row.Values:SetWidth(math.max(1, columnWidth - 40))
+                row.Values:SetText(("Disponible : %s / %d  |  Manquant : %s"):format(
+                    bags ~= nil and bank ~= nil and tostring(bags + bank) or "?",
+                    component.quantity, missing ~= nil and tostring(missing) or "?"))
+                local valuesHeight = math.max(14, row.Values.GetStringHeight and row.Values:GetStringHeight() or 14)
+                row.Values:SetHeight(valuesHeight)
                 row.Sources:ClearAllPoints()
                 row.Sources:SetPoint("TOPLEFT", row.Values, "BOTTOMLEFT", 0, -1)
-                row.Sources:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+                row.Sources:SetWidth(math.max(1, columnWidth - 40))
                 local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 13, 13) or "Sac"
                 local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") .. "  |TInterface\\Minimap\\Tracking\\Banker:13:13:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
                 if supply then
@@ -179,10 +204,15 @@ local function renderRequirementRows(view, record, startY)
                     end
                 end
                 row.Sources:SetText(text)
-                row:SetHeight(nameHeight + 40)
+                local sourceHeight = math.max(14, row.Sources.GetStringHeight and row.Sources:GetStringHeight() or 14)
+                row.Sources:SetHeight(sourceHeight)
+                local rowHeight = math.max(36, nameHeight + valuesHeight + sourceHeight + 8)
+                row:SetHeight(rowHeight)
+                maxRowHeights[rowNumber] = math.max(maxRowHeights[rowNumber] or 0, rowHeight)
+                positions[#positions + 1] = row
                 view.componentRows[#view.componentRows + 1] = row
-                y = y - nameHeight - 44
             end
+            for _, rowHeight in ipairs(maxRowHeights) do y = y - rowHeight - 5 end
         end
     end
     view.detailContent:SetHeight(math.max(1, -y + 6))
@@ -198,6 +228,10 @@ local function rowButton(view, index)
     row.Icon = row:CreateTexture(nil, "ARTWORK")
     row.Icon:SetSize(26, 26)
     row.Icon:SetPoint("LEFT", row, "LEFT", 2, 0)
+    row.Highlight = row:CreateTexture(nil, "BACKGROUND")
+    row.Highlight:SetAllPoints(row)
+    row.Highlight:SetColorTexture(0.75, 0.58, 0.12, 0.18)
+    row.Highlight:Hide()
     row.Name = createLabel(row, "GameFontHighlightSmall")
     row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 5, -1)
     row.Name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -228,8 +262,11 @@ end
 function View.Create(professionsFrame)
     if View.frame or not professionsFrame or not professionsFrame.CraftingPage then return View.frame end
 
-    local frame = CreateFrame("Frame", nil, professionsFrame.CraftingPage)
-    -- Keep the alpha3 content inset; the separate module header owns the band above it.
+    local frame = CreateFrame("Frame", nil, professionsFrame)
+    frame:SetParent(professionsFrame)
+    -- This BarbaCraft page occupies the existing crafting-page bounds. The
+    -- Blizzard page is hidden while selected, so none of its profession UI
+    -- (rank bar, schematic details, Cost/Gains or previous title content) leaks through.
     frame:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, -72)
     frame:SetPoint("BOTTOMRIGHT", professionsFrame.CraftingPage, "BOTTOMRIGHT", -5, 5)
     frame:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 4)
@@ -239,25 +276,6 @@ function View.Create(professionsFrame)
     local backing = frame:CreateTexture(nil, "BACKGROUND")
     backing:SetAllPoints(frame)
     backing:SetColorTexture(0.055, 0.047, 0.035, 1)
-
-    local header = CreateFrame("Frame", nil, professionsFrame.CraftingPage)
-    header:SetPoint("TOPLEFT", professionsFrame.CraftingPage, "TOPLEFT", 5, 0)
-    header:SetPoint("BOTTOMRIGHT", professionsFrame.CraftingPage, "TOPRIGHT", -5, -72)
-    -- This BarbaCraft-owned opaque band sits above Blizzard's stale profession
-    -- header while selected; no native frame is moved, hidden, or resized.
-    header:SetFrameLevel(professionsFrame.CraftingPage:GetFrameLevel() + 50)
-    header:Hide()
-    local headerBacking = header:CreateTexture(nil, "BACKGROUND")
-    headerBacking:SetAllPoints(header)
-    headerBacking:SetColorTexture(0.055, 0.047, 0.035, 1)
-    local headerIcon = header:CreateTexture(nil, "ARTWORK")
-    headerIcon:SetSize(34, 34)
-    headerIcon:SetPoint("LEFT", header, "LEFT", 8, 0)
-    headerIcon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
-    headerIcon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
-    local headerTitle = createLabel(header, "GameFontNormalLarge", "Réputation des marchands")
-    headerTitle:SetPoint("LEFT", headerIcon, "RIGHT", 9, 0)
-    headerTitle:SetPoint("RIGHT", header, "RIGHT", -8, 0)
 
     local left = makePanel(frame, {
         { "TOPLEFT", frame, "TOPLEFT", 4, -4 },
@@ -352,9 +370,7 @@ function View.Create(professionsFrame)
     end)
 
     View.frame = frame
-    View.header = header
-    View.headerIcon = headerIcon
-    View.headerTitle = headerTitle
+    View.professionsFrame = professionsFrame
     View.leftTitle = title
     View.left = left
     View.right = right
@@ -388,7 +404,6 @@ end
 function View:Show()
     if not self.frame then return false end
     self.frame:Show()
-    if self.header then self.header:Show() end
     local listWidth = self.scroll and self.scroll:GetWidth() or 0
     if listWidth > 0 then self.listContent:SetWidth(math.max(1, listWidth - 4)) end
     local detailWidth = self.detailScroll and self.detailScroll:GetWidth() or 0
@@ -401,7 +416,6 @@ end
 
 function View:Hide()
     if self.frame then self.frame:Hide() end
-    if self.header then self.header:Hide() end
     if self.tabButton then self.tabButton:SetChecked(false) end
 end
 
@@ -478,7 +492,9 @@ function View:RefreshList()
                     local countText = count ~= nil and tostring(count) or "?"
                     if entry.delivery and entry.delivery.potentialIsLowerBound then countText = "=" .. countText end
                     row.Count:SetText("[" .. countText .. "]  Possédé : " .. knownOwned)
-                    if self.selected == record then row.Name:SetText("|cffffd100" .. name .. "|r") end
+                    if row.Highlight then
+                        if self.selected == record then row.Highlight:Show() else row.Highlight:Hide() end
+                    end
                     y = y - 36
                 end
             end
@@ -561,8 +577,14 @@ function View:RefreshDetails()
         if entry.record == record then
             lines[#lines + 1] = "Possédé : " .. tostring(entry.ownedKnown or "?") .. (entry.ownedUncertain and " ou davantage (autre source inconnue)" or "")
             local delivery = entry.delivery or { state = "unknown" }
-            lines[#lines + 1] = (COLOR[delivery.state] or COLOR.unknown) .. (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
-            if delivery.potentialCount ~= nil then
+            if record.deliveryMode == "sealed_crate" then
+                lines[#lines + 1] = "|cff55dd77Caisse remplie|r"
+                local eligibility = record.deliveryRestrictionsVerified == true and delivery.state or "unknown"
+                lines[#lines + 1] = "Éligibilité à la livraison : " .. (STATE_LABEL[eligibility] or STATE_LABEL.unknown)
+            else
+                lines[#lines + 1] = (COLOR[delivery.state] or COLOR.unknown) .. (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
+            end
+            if delivery.potentialCount ~= nil and record.deliveryMode ~= "sealed_crate" then
                 lines[#lines + 1] = "Livraisons potentielles : " .. (delivery.potentialIsLowerBound and "≥" or "") .. tostring(delivery.potentialCount)
             end
             if entry.bankUnknown then lines[#lines + 1] = "Banque : quantité inconnue (non assimilée à zéro)." end

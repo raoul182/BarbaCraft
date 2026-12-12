@@ -11,6 +11,7 @@ local function newFrame(template)
     function frame:Show() self.shown = true end
     function frame:Hide() self.shown = false end
     function frame:IsShown() return self.shown end
+    function frame:SetParent(value) self.parent = value end
     function frame:SetTexture(value) self.texture = value end
     function frame:SetSize(width, height) self.width, self.height = width, height end
     function frame:SetTexCoord() end
@@ -28,14 +29,20 @@ EventRegistry = {
         callbacks[event] = { callback = callback, owner = owner }
     end,
 }
-hooksecurefunc = function() end
+hooksecurefunc = function(target, method, callback)
+    target.__postHook = callback
+end
+TRADE_SKILL_TITLE = "Professions"
+TRADE_SKILLS = "Professions"
+C_TradeSkillUI = { GetTradeSkillTexture = function(id) return "profession-icon-" .. tostring(id) end }
 namespace.MerchantReputationView = {
-    frame = {},
+    shown = false,
     Create = function(frame) return frame.CraftingPage end,
     SetTabButton = function(self, button) self.tabButton = button end,
     SetEntries = function(self, entries) self.entries = entries end,
-    IsShown = function() return false end,
-    Hide = function() end,
+    IsShown = function(self) return self.shown end,
+    Show = function(self) self.shown = true end,
+    Hide = function(self) self.shown = false end,
 }
 namespace.GetCarriedItemCounts = function() return {} end
 namespace.GetVerifiedBankItemCounts = function() return nil end
@@ -48,17 +55,50 @@ assert(callbacks["Professions.ProfessionSelected"], "profession selection refres
 
 local professionTabs = {}
 for index = 1, 5 do
-    professionTabs[index] = { IsShown = function() return true end, index = index }
+    professionTabs[index] = {
+        shown = true, IsShown = function(self) return self.shown end,
+        SetChecked = function(self, value) self.checked = value end, index = index,
+    }
 end
+local craftPage = newFrame(); craftPage.shown = true; craftPage.GetFrameLevel = function() return 100 end
+local bookPage = newFrame(); bookPage.shown = true
+local overview = newFrame(); overview.shown = true
 ProfessionsFrame = {
-    CraftingPage = { GetFrameLevel = function() return 100 end },
+    CraftingPage = craftPage,
+    BookPage = bookPage,
+    ProfessionsOverviewTab = overview,
     rightProfessionTabs = professionTabs,
+    professionInfo = { professionName = "Travail du cuir", professionID = 165 },
+    selectedSkillLine = nil,
+    SetTitle = function(self, value) self.title = value end,
+    SetTitleFormatted = function(self, value) self.title = value end,
+    SetPortraitToAsset = function(self, value) self.portrait = value end,
+    RightTabSelected = function() end,
 }
 
 callbacks["ProfessionsFrame.Show"].callback()
 local tabButton = namespace.MerchantReputationView.tabButton
 assert(tabButton and tabButton.shown, "the sixth tab appears from the first ProfessionsFrame.Show event")
 assert(tabButton.points[1][2] == professionTabs[5], "the sixth tab is anchored below the fifth native profession tab")
+for index = 1, 5 do professionTabs[index].shown = false end
+callbacks["Professions.ProfessionSelected"].callback()
+assert(tabButton.shown and tabButton.points[1][2] == overview,
+    "the custom tab remains available on the professions overview when no profession tab is visible")
+
+tabButton.OnClick(tabButton)
+assert(not bookPage.shown and not craftPage.shown, "the custom page hides both previous Blizzard page contents")
+assert(namespace.MerchantReputationView.shown and ProfessionsFrame.title == "Réputation des marchands",
+    "the merchant page uses the native title area without a duplicate panel heading")
+assert(ProfessionsFrame.portrait == "Interface\\Icons\\INV_Misc_Coin_01", "the portrait identifies the merchant reputation page")
+assert(not overview.checked and not professionTabs[1].checked, "native side tabs are unchecked while the custom page is selected")
+
+ProfessionsFrame.selectedSkillLine = 165
+namespace.MerchantReputationView.shown = true
+ProfessionsFrame.__postHook(ProfessionsFrame)
+assert(not namespace.MerchantReputationView.shown and craftPage.shown,
+    "selecting a profession restores the native crafting page")
+assert(ProfessionsFrame.title == "Travail du cuir" and ProfessionsFrame.portrait == "profession-icon-165",
+    "the native profession title and icon are restored from the currently selected profession")
 
 callbacks["Professions.ProfessionSelected"].callback()
 assert(tabButton.shown, "native profession selection keeps the BarbaCraft tab available")

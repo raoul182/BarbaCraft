@@ -9,6 +9,7 @@ local function newObject()
     function object:SetWidth(value) self.width = value end
     function object:SetHeight(value) self.height = value end
     function object:SetFrameLevel(value) self.frameLevel = value end
+    function object:SetParent(value) self.parent = value end
     function object:EnableMouse() end
     function object:EnableMouseWheel() end
     function object:SetAutoFocus() end
@@ -58,17 +59,14 @@ assert(frame and namespace.MerchantReputationView.left and namespace.MerchantRep
     "the page owns separate list and detail regions")
 assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -72,
     "the content panel keeps the alpha3 inset")
-assert(namespace.MerchantReputationView.header and namespace.MerchantReputationView.headerTitle.text == "Réputation des marchands",
-    "a separate BarbaCraft header owns the title while the content keeps its original size")
-
 local view = namespace.MerchantReputationView
-assert(view.header.frameLevel == 150, "the own header overlays the native profession title band")
+assert(frame.parent == parent, "the page is an independently owned sibling of the native profession page")
 assert(view.leftTitle.text == "Vos commandes et caisses", "the module title is not repeated in the list column")
 view:SetEntries({}, {}, nil)
 view:Show()
-assert(view.header.shown and view.frame.shown, "the own header and content page appear together")
+assert(view.frame.shown, "the BarbaCraft page appears")
 view:Hide()
-assert(not view.header.shown and not view.frame.shown, "the own header and content page hide together")
+assert(not view.frame.shown, "the BarbaCraft page hides")
 assert(view.headers.orders and view.headers.crates, "both collapsible categories are created")
 assert(view.detailBody.text:find("banque inconnue", 1, true), "detail placeholder preserves unknown bank state")
 local record = {
@@ -108,12 +106,30 @@ view:SetEntries({ {
 } }, { [123] = 2 }, nil)
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(#view.componentRows == 2, "each verified alternative has its own component row")
-assert(view.detailLabels[2].text:find("une seule alternative", 1, true), "alternatives are clearly exclusive")
+local hasAlternativesHeading = false
+for _, label in ipairs(view.detailLabels) do
+    if label.text == "Composants au choix" then hasAlternativesHeading = true end
+    assert(not label.text:find("Option %d", 1, false), "numbered option labels are omitted")
+end
+assert(hasAlternativesHeading, "alternatives are clearly exclusive without numbered option labels")
 assert(view.componentRows[1].Values.text:find("Manquant : ?", 1, true), "unknown bank stock keeps missing quantity unknown")
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
 assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")
 assert(view.detailBody.text:find("Banque : quantité inconnue", 1, true), "details do not present unknown bank stock as zero")
+
+local twoColumnRecord = {
+    itemID = 125, name = "Commande à deux composants", category = "orders", verified = true,
+    requirementsVerified = true,
+    requirements = { { alternatives = { { { itemID = 2770, quantity = 2 }, { itemID = 2771, quantity = 3 } } } } },
+}
+view:SetEntries({ { record = twoColumnRecord, name = twoColumnRecord.name, ownedKnown = 1,
+    delivery = { state = "unknown" } } }, {}, {})
+view.rows[1].scripts.OnClick(view.rows[1])
+view.detailContent:SetWidth(500)
+view:RefreshDetails()
+assert(#view.componentRows == 2 and view.componentRows[1].points[1][4] < view.componentRows[2].points[1][4],
+    "wide detail panes place independent component rectangles in two columns")
 
 view.headers.orders.scripts.OnClick(view.headers.orders)
 assert(view.selected == nil, "collapsing the selected category clears the stale detail selection")
@@ -140,8 +156,10 @@ view:SetEntries({ {
     delivery = { state = "immediate", immediateCount = 1, potentialCount = 1 },
 } }, { [248776] = 1 }, {})
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("remise directe", 1, true),
-    "sealed crates show direct turn-in and do not display unknown fill components")
+assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("Caisse remplie", 1, true),
+    "sealed crates show their filled state independently of unknown delivery eligibility and without fill components")
+assert(view.detailBody.text:find("Éligibilité à la livraison", 1, true),
+    "filled state and turn-in eligibility are shown separately")
 assert(view.detailBody.text:find("Marcy Fournier / Dokimi", 1, true),
     "verified turn-in NPCs are shown in the player-facing details")
 
