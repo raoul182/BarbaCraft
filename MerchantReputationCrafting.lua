@@ -231,32 +231,59 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
         return { state = unknown, potentialCount = nil }
     end
 
-    if record.deliveryMode == "sealed_crate" then
-        if type(bagCounts) ~= "table" then return { state = unknown, potentialCount = nil } end
-        local inBags = bagCounts[record.itemID] or 0
-        if not validInteger(inBags, 0) then return { state = unknown, potentialCount = nil } end
+    if record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and
+        record.filledStateVerified == true then
+        local inBags = type(bagCounts) == "table" and (bagCounts[record.itemID] or 0) or nil
+        if inBags ~= nil and not validInteger(inBags, 0) then return { state = unknown, potentialCount = nil } end
         local inBank = type(bankCounts) == "table" and (bankCounts[record.itemID] or 0) or nil
         if inBank ~= nil and not validInteger(inBank, 0) then return { state = unknown, potentialCount = nil } end
-        local immediate = math.min(ownedCount, inBags)
-        local potential = inBank ~= nil and math.min(ownedCount, inBags + inBank) or immediate
+
+        -- Ownership is a material fact for a sealed crate: it is already
+        -- filled. A known bag or verified-bank count contributes to physical
+        -- potential; a missing source remains unknown and makes the count a
+        -- lower bound. Only a known bag snapshot can establish immediacy.
+        local observed = (inBags or 0) + (inBank or 0)
+        local potential = math.min(ownedCount, observed)
+        local immediate = inBags ~= nil and math.min(ownedCount, inBags) or nil
+        local countIsLowerBound = inBags == nil or inBank == nil
         if record.deliveryRestrictionsVerified ~= true then
             return { state = unknown, potentialCount = nil, materialPotentialCount = potential,
-                materialPotentialIsLowerBound = inBank == nil, observedInBags = immediate,
-                observedInBank = inBank, deliveryRestrictionsUnknown = true }
+                materialPotentialIsLowerBound = countIsLowerBound, observedInBags = inBags,
+                observedInBank = inBank, deliveryRestrictionsUnknown = true,
+                filledState = "sealed", filledStateVerified = true }
+        end
+
+        local cap = record.deliveryCap
+        if cap ~= nil and not validInteger(cap, 0) then return { state = unknown, potentialCount = nil } end
+        if cap ~= nil then
+            potential = math.min(potential, cap)
+            if immediate ~= nil then immediate = math.min(immediate, cap) end
+        end
+        if potential == 0 then
+            return { state = NS.MerchantDeliveryState.IMPOSSIBLE, immediateCount = 0,
+                potentialCount = 0, filledState = "sealed", filledStateVerified = true }
+        end
+        if immediate == nil then
+            return { state = unknown, potentialCount = nil, materialPotentialCount = potential,
+                materialPotentialIsLowerBound = true, observedInBags = nil, observedInBank = inBank,
+                deliveryEligibilityUnknown = true, filledState = "sealed", filledStateVerified = true }
         end
         if immediate > 0 then
             return {
                 state = NS.MerchantDeliveryState.IMMEDIATE,
                 immediateCount = immediate,
                 potentialCount = potential,
-                potentialIsLowerBound = inBank == nil,
+                potentialIsLowerBound = countIsLowerBound,
+                filledState = "sealed", filledStateVerified = true,
             }
         end
         if inBank and inBank > 0 then
-            return { state = NS.MerchantDeliveryState.PREPARABLE, potentialCount = potential }
+            return { state = NS.MerchantDeliveryState.PREPARABLE, potentialCount = potential,
+                filledState = "sealed", filledStateVerified = true }
         end
         if inBank == nil then return { state = unknown, potentialCount = nil } end
-        return { state = NS.MerchantDeliveryState.IMPOSSIBLE, potentialCount = 0 }
+        return { state = NS.MerchantDeliveryState.IMPOSSIBLE, potentialCount = 0,
+            filledState = "sealed", filledStateVerified = true }
     end
 
     if record.requirementsVerified ~= true or not validGroups(record.requirements) then

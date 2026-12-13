@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha9
+
+- Verified sealed crates are treated as already filled even when turn-in restrictions are unknown.
+- Physical material potential stays separate from actual delivery eligibility; incomplete bag or bank coverage is labeled as a lower bound.
+- Nine sealed-crate candidate IDs were researched from external pages but were not independently checked against the target client. They remain unpromoted candidates; private research notes preserve the leads outside the distributable tree.
+- Production coverage remains at 21 individually identified records and 175 candidates. Only IDs 248776 and 248777 have a verified sealed state in this catalog.
+- Inventory and quest events arriving together are coalesced into one deferred refresh.
+- Automated tests cover multiple sealed crates, bag/bank counts, unknown bank state, crate conversion, partial turn-in, selection and redundant events.
+
 # BarbaCraft 0.5.0-alpha7
 
 - The reputation tab and main portrait use the native merchant tabard icon for the character's faction.

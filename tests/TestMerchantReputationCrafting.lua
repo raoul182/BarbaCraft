@@ -87,12 +87,19 @@ assert(bankCrateOnly.state == states.PREPARABLE and bankCrateOnly.potentialCount
 
 local sealed = {
     itemID = 911, verified = true, variant = "sealed_crate", deliveryMode = "sealed_crate",
+    filledState = "sealed", filledStateVerified = true,
     deliveryRestrictionsVerified = true,
 }
 local sealedPlan = namespace.EvaluateMerchantRequirementsWithCrafting(
     sealed, 2, { [911] = 1 }, { [911] = 1 })
 assert(sealedPlan.state == states.IMMEDIATE and sealedPlan.immediateCount == 1 and sealedPlan.potentialCount == 2,
     "sealed crates are turned in directly and bank copies are not counted as immediate")
+local exhaustedSealedRestriction = namespace.EvaluateMerchantRequirementsWithCrafting({
+    itemID = 914, verified = true, variant = "sealed_crate", deliveryMode = "sealed_crate",
+    filledState = "sealed", filledStateVerified = true, deliveryRestrictionsVerified = true, deliveryCap = 0,
+}, 1, { [914] = 1 }, {})
+assert(exhaustedSealedRestriction.state == states.IMPOSSIBLE and exhaustedSealedRestriction.potentialCount == 0,
+    "a verified zero remaining delivery cap cannot be reported as preparable")
 
 local writ = {
     itemID = 912, verified = true, deliveryMode = "crafted_order", itemMustBeInBags = true,

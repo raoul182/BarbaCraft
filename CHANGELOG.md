@@ -1,5 +1,16 @@
 # Changelog / Historique
 
+## 0.5.0-alpha9
+
+- Les caisses scellées dont l’état est individuellement confirmé passent au planificateur spécialisé même si elles n’ont pas d’exigences de remplissage.
+- Le potentiel matériel d’une caisse scellée est borné par les exemplaires connus dans les sacs et la banque vérifiée; une banque inconnue n’est jamais assimilée à une banque vide. L’éligibilité de livraison reste inconnue tant que les restrictions ne sont pas vérifiées.
+- Le modèle distingue l’état scellé, les composants, le potentiel matériel et l’éligibilité de livraison. Les récompenses, gains de réputation ou destinataires inconnus ne bloquent pas le calcul matériel.
+- Neuf identifiants candidats de caisses scellées ont été étudiés à partir de pages externes, mais leur état n’a pas été vérifié indépendamment dans le client cible : ils restent candidats et ne sont pas promus dans le catalogue de production. Les références et divergences sont conservées dans une note de recherche locale non destinée à la distribution.
+- La couverture du catalogue de production reste à 21 fiches individuellement identifiées et 175 candidats. Les anciennes fiches 248765 et 248775 conservent leur état de variante scellée non vérifiée; seules 248776 et 248777 ont un état scellé vérifié.
+- Les événements d’inventaire et de quête rapprochés sont regroupés en un rafraîchissement différé unique; les rafraîchissements explicites d’ouverture de page restent immédiats.
+- Ajout de tests sur les piles scellées, les sacs et la banque, l’état de banque inconnu, les variantes incertaines, la transformation d’une caisse et les événements redondants.
+- Aucun changement aux SavedVariables, au lecteur bancaire, aux hooks ObjectiveTracker, au collecteur ou à l’installation du jeu.
+
 ## 0.5.0-alpha8
 
 - Ajout de cinq fiches de caisses Forever documentées par leurs infobulles propres : textiles de compagnon, curiosités de compagnon, herbes terrestres d’expert, minerai d’expert et lingots d’expert. Les alternatives restent exclusives; aucune récompense de livraison issue de commentaires de joueurs n’est déclarée comme vérifiée.

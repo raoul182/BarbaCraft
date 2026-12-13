@@ -32,17 +32,23 @@ assert(namespace.GetMerchantReputationRecord(248700) == nil and namespace.GetMer
 for itemID = 248765, 248779 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates")
-    if itemID == 248776 then
-        assert(record.verified and record.variant == "sealed_crate" and record.questID == 91900)
-        assert(record.deliveryMode == "sealed_crate" and record.requirementsVerified == false)
-    elseif itemID == 248777 then
+    if itemID == 248776 or itemID == 248777 then
         assert(record.verified and record.variant == "sealed_crate" and record.deliveryMode == "sealed_crate")
+        assert(record.filledState == "sealed" and record.filledStateVerified == true)
         assert(record.requirementsVerified == false and record.deliveryRestrictionsVerified == false)
-        assert(record.deliveryNPC == "Marcy Fournier (Alliance)")
+        assert(record.requirements == nil and record.individualRewards == nil,
+            "sealed identification does not infer extra fill materials or rewards")
+    elseif itemID == 248765 or itemID == 248775 then
+        assert(record.verified and record.variant == "sealed_variant_unverified" and
+            record.filledStateVerified ~= true and record.deliveryMode == nil,
+            "existing item identity alone does not promote a crate's sealed state")
     else
+        assert(itemID == 248766 or itemID == 248767 or itemID == 248768 or itemID == 248769 or
+            itemID == 248770 or itemID == 248771 or itemID == 248772 or itemID == 248773 or
+            itemID == 248774 or itemID == 248778 or itemID == 248779)
         assert(record.variant == "sealed_variant_unverified")
         assert(record.requirements == nil and record.deliveryCap == nil and record.individualRewards == nil,
-        "sealed variants do not inherit unverified fill requirements or rewards")
+            "uncertain sealed candidates do not inherit unverified facts")
     end
 end
 for itemID = 264011, 264160 do

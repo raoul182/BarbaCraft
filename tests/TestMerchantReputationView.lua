@@ -130,6 +130,26 @@ assert(view.selected == record and view.selectedEntry == movedBackEntry,
 view:SetEntries({ movedBackEntry }, { [123] = 0 }, { [123] = 1 })
 assert(view.selected == record and view.selectedEntry == movedBackEntry,
     "duplicate inventory events for one transfer keep the same selected record")
+local partialPileRecord = { itemID = 248777, name = "Caisse scellée", category = "crates", verified = true }
+local partialPile = { record = partialPileRecord, name = partialPileRecord.name, ownedKnown = 4,
+    delivery = { state = "unknown", materialPotentialCount = 4 } }
+view:SetEntries({ partialPile }, { [248777] = 4 }, {})
+view.selected = partialPileRecord
+view.selectedEntry = partialPile
+view.selectedItemID = 248777
+local partialPileAfterTurnIn = { record = partialPileRecord, name = partialPileRecord.name, ownedKnown = 3,
+    delivery = { state = "unknown", materialPotentialCount = 3 } }
+view:SetEntries({ partialPileAfterTurnIn }, { [248777] = 3 }, {})
+assert(view.selectedItemID == 248777 and view.selectedEntry == partialPileAfterTurnIn and
+    view.selectedEntry.ownedKnown == 3,
+    "a partial pile delivery refreshes the count while keeping the selected item")
+view:SetEntries({}, {}, nil)
+assert(view.selectedItemID == 248777 and view.selectedEntry == nil,
+    "a missing bag entry does not clear selection while bank contents are unknown")
+view:SetEntries({}, {}, {})
+assert(view.selectedItemID == nil and view.selected == nil and view.selectedEntry == nil,
+    "the final item copy clears selection after both inventory sources prove zero")
+view:SetEntries({ movedBackEntry }, { [123] = 0 }, { [123] = 1 })
 local detailMaximum = math.max(0, view.detailContent:GetHeight() - view.detailScroll:GetHeight())
 assert(view.scroll:GetVerticalScroll() == 12 and view.detailScroll:GetVerticalScroll() == math.min(9, detailMaximum),
     "inventory refresh retains scroll offsets and clamps a shortened detail pane to its valid range")
@@ -201,7 +221,8 @@ assert(not view.detailBody.text:find("ID candidat", 1, true), "technical verific
 local sealed = {
     itemID = 248776, name = "Caisse de compagnon scellee", icon = 1,
     category = "crates", verified = true, variant = "sealed_crate",
-    deliveryMode = "sealed_crate", questID = 91900, requirementsVerified = false,
+    deliveryMode = "sealed_crate", filledState = "sealed", filledStateVerified = true,
+    questID = 91900, requirementsVerified = false,
     deliveryNPC = "Marcy Fournier / Dokimi",
 }
 view:SetEntries({ {

@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha9
+
+- Les caisses dont l’état scellé est vérifié sont comptées comme déjà remplies, même sans données sur leurs restrictions de livraison.
+- Le potentiel matériel reste séparé de l’éligibilité effective. Une quantité fondée sur une source incomplète est marquée comme borne basse.
+- Neuf identifiants candidats de caisses scellées ont été étudiés sur des pages externes, sans vérification indépendante dans le client cible. Ils restent non promus; les pistes sont conservées dans une note locale hors de l’arbre distribuable.
+- La couverture de production reste à 21 fiches identifiées individuellement et 175 candidats. Seuls les IDs 248776 et 248777 ont un état scellé vérifié dans ce catalogue.
+- Les événements d’inventaire rapprochés déclenchent un seul rafraîchissement différé.
+- Les tests couvrent les piles, les transferts sacs/banque, les conversions de caisse, les livraisons partielles, la disparition et les événements redondants.
+
 # BarbaCraft 0.5.0-alpha8
 
 - Catalogue enrichi de cinq caisses documentées à partir de leurs infobulles Forever : textiles/curiosités de compagnon, herbes d’expert, minerai d’expert et lingots d’expert. Les lots acceptés sont présentés comme des alternatives; récompenses et conditions non vérifiées restent inconnues.

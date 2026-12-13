@@ -85,6 +85,18 @@ The Forever-specific item data supplies exclusive fill alternatives for the six 
 
 The planner now separates **fillable** resources from **deliverable** counts. It may return a resource plan or a known fillable lower bound, but its player-facing delivery state remains unknown unless delivery restrictions are verified. No current production entry claims verified repeatability/completion restrictions, so alpha5 intentionally displays `?` for potential delivery count even when the filling materials are known. This avoids treating an assumed one-delivery-per-owned-item limit as a verified server rule.
 
+## Alpha9: sealed crate planning and candidate review
+
+The production catalogue retains 21 individually identified records (4 commissions and 17 crates) and 175 range candidates. The nine supplemental candidate IDs researched during alpha9 (248766–248768, 248770–248774 and 248779) were not independently checked against the target client in this environment. Their production records therefore remain unchanged as range candidates. 248769 and 248778 also remain candidates. IDs are kept distinct; identical localized names never merge records.
+
+External item pages were used only as research leads. Their item build labels were inconsistent or stale across pages, and the local environment did not contain the WoW Forever client files. No site-derived tooltip text, item attributes, quest associations or rewards from those nine pages are shipped by this alpha9 candidate. The original source links, their reported values, and the discrepancies are preserved in a separate local research note excluded from the repository. This keeps the research available without treating a site's database as a redistributable source.
+
+The planner routes a record to the sealed-crate path only when `filledState == "sealed"` and `filledStateVerified == true`. Its material potential uses known bags and verified-bank counts, remains a lower bound when one inventory source is unknown, and does not imply turn-in eligibility. Only IDs 248776 and 248777 currently carry individually verified sealed-state fields. The alpha9 code changes for material potential and event-coalesced refresh are preserved.
+
+No additional recipes, quest requirements, rewards, vendor facts, or delivery restrictions were promoted during this data review. The localized client remains the source for runtime names and icons.
+
+The alpha9 refresh path queues a single event-driven refresh for an inventory/quest event burst. This avoids repeated whole-list rebuilding without polling. Existing bank verification logic is untouched. When a selected item is partially delivered or transferred and remains present, its stable item ID keeps the selection; when both snapshots are verified and the combined quantity reaches zero, the view clears it. An unknown bank snapshot never proves disappearance from all owned storage.
+
 ## Alpha8: source reconciliation and material potential
 
 The alpha8 review used current Forever-specific pages, while keeping item/quest facts separate from broader guide summaries:

@@ -113,7 +113,14 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                 observedInInventory = record.verified ~= true,
                 verification = record.verification,
             }
-            if record.requirementsVerified == true and NS.EvaluateMerchantRequirementsWithCrafting then
+            -- Sealed status is an independent fact: these crates are already
+            -- filled, so they have no fill requirements. Route only records
+            -- whose sealed state was individually verified through the
+            -- specialized planner; uncertain variants stay unknown.
+            if record.filledState == "sealed" and record.filledStateVerified == true and
+                NS.EvaluateMerchantRequirementsWithCrafting then
+                entries[#entries].delivery = NS.EvaluateMerchantRequirementsWithCrafting(record, known, bags, bank)
+            elseif record.requirementsVerified == true and NS.EvaluateMerchantRequirementsWithCrafting then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirementsWithCrafting(record, known, bags, bank)
             elseif record.requirementsVerified == true and NS.EvaluateMerchantRequirements then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirements(record, known, bags, bank)
@@ -133,10 +140,17 @@ local function refresh()
     syncMerchantHeader(ProfessionsFrame)
 end
 
-local function deferBankRefresh(delay)
+local refreshQueued = false
+local function queueRefresh(delay)
+    if refreshQueued then return end
+    refreshQueued = true
     if C_Timer and type(C_Timer.After) == "function" then
-        C_Timer.After(delay, refresh)
+        C_Timer.After(delay or 0, function()
+            refreshQueued = false
+            refresh()
+        end)
     else
+        refreshQueued = false
         refresh()
     end
 end
@@ -305,9 +319,9 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
         if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" or
             event == "BANK_TABS_CHANGED" or event == "BANK_TAB_SETTINGS_UPDATED" or
             event == "BANK_BAG_SLOT_FLAGS_UPDATED" or event == "BAG_UPDATE_DELAYED" then
-            deferBankRefresh(event == "BANKFRAME_OPENED" and 0.25 or 0.15)
+            queueRefresh(event == "BANKFRAME_OPENED" and 0.25 or 0.15)
         else
-            refresh()
+            queueRefresh(0)
         end
     end
 end)
