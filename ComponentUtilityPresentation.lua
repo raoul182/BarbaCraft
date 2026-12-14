@@ -7,6 +7,7 @@ local AUCTION_ICON = "Interface\\AuctionFrame\\UI-AuctionFrame-Auctioneer"
 local CRATE_ICON_ITEM = 248682
 local TIP_TYPES = Enum and Enum.TooltipDataType
 local detailFrame, detailContent
+local tooltipDataHookInstalled = false
 
 local function itemIDFromLink(link)
     if type(link) ~= "string" then return nil end
@@ -15,9 +16,15 @@ local function itemIDFromLink(link)
 end
 
 local function tooltipItem(tooltip)
-    if not tooltip or type(tooltip.GetItem) ~= "function" then return nil end
-    local ok, _, link = pcall(tooltip.GetItem, tooltip)
-    return ok and itemIDFromLink(link) or nil
+    if not tooltip then return nil end
+    if TooltipUtil and type(TooltipUtil.GetDisplayedItem) == "function" then
+        local _, link, itemID = TooltipUtil.GetDisplayedItem(tooltip)
+        if type(itemID) == "number" and itemID > 0 then return itemID end
+        return itemIDFromLink(link)
+    end
+    if type(tooltip.GetItem) ~= "function" then return nil end
+    local _, link = tooltip:GetItem()
+    return itemIDFromLink(link)
 end
 
 local function texturePath(value)
@@ -317,6 +324,7 @@ end
 
 local function openCurrentTooltipItem(button)
     if button ~= "LeftButton" or type(IsAltKeyDown) ~= "function" or not IsAltKeyDown() then return end
+    if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then return end
     local tooltip = ItemRefTooltip and ItemRefTooltip:IsShown() and ItemRefTooltip or GameTooltip
     if not tooltip or not tooltip:IsShown() then return end
     local itemID = tooltipItem(tooltip)
@@ -325,11 +333,25 @@ end
 
 local function installTooltipHook(tooltip)
     if not tooltip or tooltip.__BarbaCraftComponentHook then return end
-    tooltip.__BarbaCraftComponentHook = true
-    if type(tooltip.HookScript) == "function" then
-        tooltip:HookScript("OnTooltipSetItem", function(self) addTooltipIcons(self) end)
-        tooltip:HookScript("OnTooltipCleared", function(self) self.__BarbaCraftComponentIconsFor = nil end)
-    end
+    if type(tooltip.HasScript) ~= "function" or type(tooltip.HookScript) ~= "function" or
+        tooltip:HasScript("OnHide") ~= true then return end
+    local installed = tooltip:HookScript("OnHide", function(self)
+        self.__BarbaCraftComponentIconsFor = nil
+    end)
+    if installed == true then tooltip.__BarbaCraftComponentHook = true end
+end
+
+local function installTooltipDataHook()
+    if tooltipDataHookInstalled then return true end
+    if not TooltipDataProcessor or type(TooltipDataProcessor.AddTooltipPostCall) ~= "function" or
+        not TIP_TYPES or not TIP_TYPES.Item then return false end
+
+    TooltipDataProcessor.AddTooltipPostCall(TIP_TYPES.Item, function(tooltip, data)
+        installTooltipHook(tooltip)
+        addTooltipIcons(tooltip, data)
+    end)
+    tooltipDataHookInstalled = true
+    return true
 end
 
 local hookDriver = CreateFrame("Frame")
@@ -337,11 +359,9 @@ hookDriver:RegisterEvent("PLAYER_LOGIN")
 hookDriver:RegisterEvent("GLOBAL_MOUSE_UP")
 hookDriver:SetScript("OnEvent", function(_, event, button)
     if event == "PLAYER_LOGIN" then
+        installTooltipDataHook()
         installTooltipHook(GameTooltip)
         installTooltipHook(ItemRefTooltip)
-        if TooltipDataProcessor and type(TooltipDataProcessor.AddTooltipPostCall) == "function" and TIP_TYPES and TIP_TYPES.Item then
-            TooltipDataProcessor.AddTooltipPostCall(TIP_TYPES.Item, addTooltipIcons)
-        end
     elseif event == "GLOBAL_MOUSE_UP" then
         openCurrentTooltipItem(button)
     end

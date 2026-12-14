@@ -24,15 +24,26 @@ BarbaCraftDB = {}
 local namespace = { RecipeDemandData = { classicQuestItems = {}, commissions = {} }, MerchantReputationData = { recordsByItemID = {} } }
 assert(loadfile("ComponentUtility.lua"))("BarbaCraft", namespace)
 assert(loadfile("ComponentUtilityScanner.lua"))("BarbaCraft", namespace)
+local storeProfession = namespace.StoreComponentUtilityProfession
+local storeCount = 0
+namespace.StoreComponentUtilityProfession = function(...)
+    storeCount = storeCount + 1
+    return storeProfession(...)
+end
 local scanner = frames[#frames]
 scanner.scripts.OnEvent(scanner, "TRADE_SKILL_SHOW")
 while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
 local status = namespace.GetComponentUtilityScanStatus()
 assert(status.professions == 1 and status.recipes == 1, "opening a profession indexes its complete recipe list")
+assert(storeCount == 1, "the opening event stores one complete profession scan")
 local stored = BarbaCraftDB.componentUtility.professions[171].recipes[1]
 assert(stored.learned == false and stored.relativeDifficulty == "orange", "unlearned recipes and native difficulty are indexed")
 assert(stored.reagents[1].itemID == 12203 and stored.reagents[2].itemID == 12204 and
     stored.reagents[1].quantity == 2, "all reagent alternatives and exact quantities are indexed")
+
+scanner.scripts.OnEvent(scanner, "SKILL_LINES_CHANGED")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+assert(storeCount == 2, "a Forever skill-line change refreshes the current profession")
 
 C_TradeSkillUI.GetRecipeSchematic = function() return { outputItemID = 500, reagentSlotSchematics = {} } end
 scanner.scripts.OnEvent(scanner, "NEW_RECIPE_LEARNED")

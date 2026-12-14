@@ -168,7 +168,7 @@ scanner:RegisterEvent("TRADE_SKILL_SHOW")
 scanner:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 scanner:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
 scanner:RegisterEvent("TRADE_SKILL_CLOSE")
-scanner:RegisterEvent("PLAYER_SKILL_UPDATE")
+scanner:RegisterEvent("SKILL_LINES_CHANGED")
 scanner:RegisterEvent("NEW_RECIPE_LEARNED")
 scanner:SetScript("OnEvent", function(_, event)
     if event == "TRADE_SKILL_CLOSE" then
@@ -177,9 +177,9 @@ scanner:SetScript("OnEvent", function(_, event)
         scheduleGeneration = scheduleGeneration + 1
         scanStartPending, forcePending = false, false
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or
-        event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "PLAYER_SKILL_UPDATE" or event == "NEW_RECIPE_LEARNED" then
+        event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" then
         local force = event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or
-            event == "PLAYER_SKILL_UPDATE" or event == "NEW_RECIPE_LEARNED"
+            event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED"
         scheduleScan(force)
     end
 end)

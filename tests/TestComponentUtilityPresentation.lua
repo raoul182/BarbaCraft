@@ -19,7 +19,12 @@ assert(namespace.StoreComponentUtilityProfession(171, "Cuisine", 120, {
 }, true))
 
 local tooltip = { lines = {}, scripts = {}, shown = true }
-function tooltip:HookScript(name, callback) self.scripts[name] = callback end
+function tooltip:HasScript(name) return name == "OnHide" end
+function tooltip:HookScript(name, callback)
+    assert(name == "OnHide", "legacy tooltip scripts are never hooked")
+    self.scripts[name] = callback
+    return true
+end
 function tooltip:AddLine(line) self.lines[#self.lines + 1] = line end
 function tooltip:GetItem() return "Viande de loup rouge", "|Hitem:12203|h[Viande de loup rouge]|h" end
 function tooltip:IsShown() return self.shown end
@@ -30,14 +35,18 @@ TooltipDataProcessor = { AddTooltipPostCall = function(_, callback) postCall = c
 assert(loadfile("ComponentUtilityPresentation.lua"))("BarbaCraft", namespace)
 local hooks = frames[#frames]
 hooks.scripts.OnEvent(hooks, "PLAYER_LOGIN")
-tooltip.scripts.OnTooltipSetItem(tooltip)
 postCall(tooltip, { id = 12203 })
 assert(#tooltip.lines == 1, "tooltip icons are not duplicated by both native post-call routes")
+postCall(tooltip, { id = 12203 })
+assert(#tooltip.lines == 1, "repeated post-calls for the same display do not duplicate the icon line")
 assert(tooltip.lines[1]:find("|TInterface\\Icons\\Trade_Cooking:16:16:0:0|t", 1, true),
     "native profession textures are rendered at the established indicator size")
 assert(not tooltip.lines[1]:find("AuctionFrame", 1, true), "partial coverage never shows an auction icon")
-tooltip.scripts.OnTooltipCleared(tooltip)
+assert(tooltip.__BarbaCraftComponentHook == true, "the per-tooltip marker follows successful OnHide hook installation")
+assert(tooltip.scripts.OnTooltipSetItem == nil and tooltip.scripts.OnTooltipCleared == nil,
+    "the removed tooltip item scripts are not installed")
+tooltip.scripts.OnHide(tooltip)
 tooltip.lines = {}
-tooltip.scripts.OnTooltipSetItem(tooltip)
+postCall(tooltip, { id = 12203 })
 assert(#tooltip.lines == 1, "the reused tooltip receives one icon line after clearing")
 print("TestComponentUtilityPresentation.lua: all assertions passed")

@@ -1,5 +1,14 @@
 # Changelog / Historique
 
+## 0.5.0-alpha13-dev.2
+
+- Remplacement de l’événement non pris en charge `PLAYER_SKILL_UPDATE` par `SKILL_LINES_CHANGED`; `NEW_RECIPE_LEARNED` reste l’événement de rafraîchissement à l’apprentissage d’une recette.
+- Remplacement des scripts de tooltip supprimés `OnTooltipSetItem` / `OnTooltipCleared` par `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item)` et un `OnHide` natif uniquement pour réinitialiser le marqueur de déduplication.
+- Le marqueur `__BarbaCraftComponentHook` n’est posé qu’après le retour de succès de `HookScript`; l’installation du callback TooltipDataProcessor n’est marquée qu’après son retour sans erreur.
+- Alt + clic gauche identifie l’objet via `TooltipUtil.GetDisplayedItem`, observe `GLOBAL_MOUSE_UP` et ne bloque pas l’action native. Alt + Maj + clic gauche est laissé au raccourci natif, notamment l’insertion de lien.
+- Ajout de deux suites de compatibilité qui reproduisent l’événement rejeté et le HookScript invalide, puis vérifient les API de remplacement, la déduplication, le marqueur et les raccourcis.
+- Aucun changement visuel ou fonctionnel supplémentaire; l’icône Hôtel des ventes reste désactivée faute de couverture suffisante.
+
 ## 0.5.0-alpha13-dev.1
 
 - Création d’un index inverse de recettes par composant, alimenté en lots depuis les API du client Forever lorsque le joueur ouvre une profession. Les entrées restent liées au build du client et sont stockées dans `BarbaCraftDB.componentUtility`.
