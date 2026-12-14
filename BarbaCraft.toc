@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BarbaCraft
-## Notes: Combine les sacs, la banque et les fournitures de métier illimitées pour les recettes.
-## Version: 0.4.2-alpha5
+## Notes: Suivi des recettes et des livraisons de reputation de WoW Forever.
+## Version: 0.5.0-alpha12
 ## SavedVariablesPerCharacter: BarbaCraftDB
 ## LoadOnDemand: 0
 ## AllowLoad: game
@@ -12,6 +12,14 @@ Bank.lua
 Recipes.lua
 RecipeSources.lua
 VendorSupplies.lua
+MerchantReputationData.lua
+RecipeDemandData.lua
+MerchantReputationCollector.lua
+MerchantReputationPlanner.lua
+MerchantReputationCrafting.lua
+MerchantReputationView.lua
+MerchantReputation.lua
 ComponentDetails.lua
 RecipeRows.lua
+RecipeIndicators.lua
 RecipeTracker.lua

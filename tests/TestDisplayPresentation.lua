@@ -30,6 +30,10 @@ local function makeRow()
     end
     function row:GetWidth() return 300 end
     function row:CreateTexture() error("recipe rows must not create BarbaCraft source icons") end
+    function row:SetCraftableCount()
+        self.Count:SetText(" [?] ")
+        self.Count:Show()
+    end
     return row
 end
 
@@ -45,12 +49,24 @@ namespace.CombineItemCountsForPlan = function() return { [4234] = 0 } end
 namespace.CountCraftsWithVendorSupplies = function() return 0 end
 local zeroRow = makeRow()
 namespace.RefreshRecipeRow(zeroRow, { [4234] = 0 })
-assert(zeroRow.Count.visible and zeroRow.Count.text == " [0] ", "zero potential is displayed explicitly")
+assert(not zeroRow.Count.visible, "zero potential count is hidden")
+
+namespace.CountCraftsFromPlan = function() return 3 end
+namespace.GetNativeCraftableCount = function() return 3 end
+namespace.CombineItemCountsForPlan = function() return { [4234] = 3 } end
+namespace.CountCraftsWithVendorSupplies = function() return 3 end
+namespace.RefreshRecipeRow(zeroRow, { [4234] = 3 })
+assert(zeroRow.Count.visible and zeroRow.Count.text == " [3] ", "positive count returns after a zero state")
+
+namespace.GetRecipeMaterialPlan = function() return nil end
+namespace.RefreshRecipeRow(zeroRow, { [4234] = 3 })
+assert(zeroRow.Count.visible and zeroRow.Count.text == " [?] ", "unknown state restores the native unknown count")
 
 namespace.CountCraftsFromPlan = function() return 0 end
 namespace.GetNativeCraftableCount = function() return 0 end
 namespace.CountCraftsWithVendorSupplies = function() return namespace.UNBOUNDED_CRAFTS end
 local unboundedRow = makeRow()
+namespace.GetRecipeMaterialPlan = function() return materialPlan end
 namespace.RefreshRecipeRow(unboundedRow, { [4234] = 0 })
 assert(unboundedRow.Count.visible and unboundedRow.Count.text == " [∞] ", "unbounded vendor-only potential remains explicit")
 

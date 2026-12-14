@@ -5,7 +5,9 @@
 
 ## Français
 
-BarbaCraft enrichit la fenêtre native des métiers avec des informations sur les composants, les quantités disponibles dans les sacs et la banque personnelle vérifiée, ainsi que les fournitures ordinaires confirmées auprès de fournisseurs de métiers. Les composants qui ne figurent pas dans la liste blanche restent limitants dans le calcul des fabrications potentielles.
+BarbaCraft enrichit la fenêtre native des métiers avec les quantités de composants des sacs et de la banque personnelle vérifiée, un calcul prudent des fabrications potentielles, et les quantités de fournitures ordinaires à acheter. Dans les listes de recettes, trois marqueurs distincts et cumulables signalent les objectifs de quêtes classiques, les commissions d’artisan et les ressources demandées pour remplir des caisses détournées. Les marqueurs décrivent les demandes du jeu et restent indépendants de la progression du personnage. Les composants non inscrits à la liste blanche de fournitures ordinaires restent limitants.
+
+L’index alpha12 comprend 3 750 relations ordinaires d’objectifs de quête couvrant 2 854 objets du snapshot EG Link Forever 1.60.1.71346. Pour les commissions, 147 liens produit sur 150 sont directement fournis par des objectifs item; trois liens restent partiels et leurs quantités sont inconnues. Le catalogue de réputation et de livraison demeure incomplet. Les infobulles des marqueurs de recette ont un défaut connu dans cette préversion.
 
 ### Compatibilité
 
@@ -26,13 +28,17 @@ Aucune dépendance externe n'est requise. Les données de personnage sont enregi
 - [Installation guide in English](docs/en/INSTALLATION.md)
 - [Catalogue des fournitures vérifiées](VENDOR_SUPPLIES.md)
 - [Historique des versions](CHANGELOG.md)
+- [Validation en jeu de l’alpha12 et limites](docs/ALPHA12_GAME_VALIDATION.md)
+- [Provenance des relations de quête alpha12](docs/ALPHA12_DATA_SOURCES.md)
 - Les tests Lua se trouvent dans `tests/` et peuvent être lancés avec Lua 5.1 depuis la racine du dépôt.
 
 Cette préversion alpha est fournie sans garantie. Aucun fichier de licence n'est inclus.
 
 ## English
 
-BarbaCraft adds information to the native professions window about recipe components, quantities available in bags and the verified personal bank, and ordinary supplies confirmed to be sold by profession vendors. Components outside the verified whitelist remain limiting when potential craft counts are calculated.
+BarbaCraft adds recipe-component quantities from bags and the verified personal bank, conservative potential-craft counts, and the number of ordinary supplies still needed. Three independent, stackable markers distinguish ordinary quest objectives, artisan commissions, and resources requested to fill diverted crates. Markers describe game requests independently of the character's own quest progress. Components outside the verified vendor-supply whitelist remain limiting.
+
+The alpha12 index contains 3,750 ordinary quest-objective relations across 2,854 item IDs from the EG Link snapshot for Forever build 1.60.1.71346. Of 150 artisan commissions, 147 requested products are directly linked by item-objective IDs; three more links are partial and have unknown quantities. The merchant reputation and delivery catalogue remains incomplete. The recipe-marker tooltips have a known issue in this prerelease.
 
 ### Compatibility
 
@@ -53,6 +59,8 @@ No external dependencies are required. Character data is stored by WoW in local 
 - [Guide d'installation en français](docs/fr/INSTALLATION.md)
 - [Verified vendor supply catalogue](VENDOR_SUPPLIES.md)
 - [Version history](CHANGELOG.md)
+- [Alpha12 in-game validation and known limits](docs/ALPHA12_GAME_VALIDATION.md)
+- [Alpha12 quest-relation provenance](docs/ALPHA12_DATA_SOURCES.md)
 - Lua tests are in `tests/` and can be run with Lua 5.1 from the repository root.
 
 This alpha prerelease is provided without warranty. No license file is included.

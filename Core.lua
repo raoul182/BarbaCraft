@@ -1,12 +1,12 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.4.2-alpha5"
+NS.Version = "0.5.0-alpha12"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
     bank = { texture = "Interface\\Minimap\\Tracking\\Banker", enabled = true },
-    vendor = { texture = "Interface\\Icons\\INV_Misc_Coin_01", enabled = true },
+    vendor = { texture = "Interface\\Cursor\\Buy", enabled = true },
 }
 
 local driver = CreateFrame("Frame")
@@ -138,16 +138,22 @@ end
 driver:RegisterEvent("ADDON_LOADED")
 driver:RegisterEvent("PLAYER_LOGIN")
 driver:RegisterEvent("BAG_UPDATE_DELAYED")
+driver:RegisterEvent("BAG_UPDATE")
 driver:RegisterEvent("TRADE_SKILL_SHOW")
 driver:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 driver:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED")
 driver:RegisterEvent("TRADE_SKILL_CLOSE")
+driver:RegisterEvent("QUEST_LOG_UPDATE")
+driver:RegisterEvent("QUEST_ACCEPTED")
+driver:RegisterEvent("QUEST_REMOVED")
+driver:RegisterEvent("QUEST_TURNED_IN")
+driver:RegisterEvent("PLAYER_LEVEL_UP")
 driver:SetScript("OnEvent", function(_, event, loadedAddon)
     if event == "ADDON_LOADED" then
-                if NS.TryInstallProfessionTrackerHook then
+        if NS.TryInstallProfessionTrackerHook then
             NS.TryInstallProfessionTrackerHook()
         end
-if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded() then
+        if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded() then
             NS.TryInstallHooks()
         end
         return
@@ -166,6 +172,12 @@ if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded(
         return
     end
 
+    if event == "BAG_UPDATE" then
+        if NS.InvalidateInventory then NS.InvalidateInventory() end
+        scheduleRefresh(false)
+        return
+    end
+
     if event == "BAG_UPDATE_DELAYED" then
         if NS.InvalidateInventory then
             NS.InvalidateInventory()
@@ -174,7 +186,14 @@ if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded(
         return
     end
 
+    if event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or
+        event == "QUEST_TURNED_IN" or event == "PLAYER_LEVEL_UP" then
+        scheduleRefresh(false)
+        return
+    end
+
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
+        if NS.InvalidateRecipeDemandRecipeCache then NS.InvalidateRecipeDemandRecipeCache() end
         NS.TryInstallHooks()
         if NS.TryInstallProfessionTrackerHook then
             NS.TryInstallProfessionTrackerHook()

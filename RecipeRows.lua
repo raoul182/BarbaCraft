@@ -13,6 +13,9 @@ local function getRecipeID(row)
     local recipeInfo = data and data.recipeInfo
     local recipeID = recipeInfo and recipeInfo.recipeID
     if type(recipeID) ~= "number" and data then recipeID = data.recipeID end
+    if type(recipeID) == "number" and NS.ObserveMerchantRecipe then
+        NS.ObserveMerchantRecipe(recipeID)
+    end
     return type(recipeID) == "number" and recipeID > 0 and recipeID or nil
 end
 
@@ -20,14 +23,19 @@ local function setPotentialCount(row, count)
     if not row.Count then return end
     if count == NS.UNBOUNDED_CRAFTS then
         row.Count:SetText(" [∞] ")
+        row.Count:Show()
     elseif type(count) == "number" and count >= 0 then
-        row.Count:SetFormattedText(" [%d] ", count)
+        if count == 0 then
+            row.Count:Hide()
+        else
+            row.Count:SetFormattedText(" [%d] ", count)
+            row.Count:Show()
+        end
     else
         return
     end
     -- This is the one BarbaCraft addition beside the recipe name. Keep the
     -- native count fontstring, and leave all other Blizzard row elements alone.
-    row.Count:Show()
 end
 
 local function layoutRow(row)
@@ -42,13 +50,17 @@ local function layoutRow(row)
         leftOffset = (xOffset or -9) + (row.SkillUps:GetWidth() or 26) + 4
     end
     if leftOffset < 0 then leftOffset = 0 end
+    local rightReserve = row.__BarbaCraftIndicatorReserve or 0
 
     local countWidth = row.Count:IsShown() and (row.Count:GetStringWidth() or 0) or 0
     local lockedWidth = row.LockedIcon and row.LockedIcon:IsShown() and (row.LockedIcon:GetWidth() or 0) or 0
-    local maximumLabelWidth = math.max(1, width - leftOffset - countWidth - lockedWidth - LABEL_PADDING)
+    local maximumLabelWidth = math.max(1, width - leftOffset - countWidth - lockedWidth - rightReserve - LABEL_PADDING)
     local naturalWidth = label:GetStringWidth() or maximumLabelWidth
     if naturalWidth < 1 then naturalWidth = maximumLabelWidth end
     row.Label:SetWidth(math.min(maximumLabelWidth, naturalWidth))
+    if NS.LayoutRecipeDemandIndicators then
+        pcall(NS.LayoutRecipeDemandIndicators, row)
+    end
 end
 
 function NS.RestoreNativeCount(row)
@@ -63,6 +75,9 @@ end
 function NS.RefreshRecipeRow(row, itemCounts)
     if not row or not row.Label or not row.Count or row.__BarbaCraftRefreshingNative then return end
     local recipeID = getRecipeID(row)
+    if NS.RefreshRecipeDemandIndicators then
+        pcall(NS.RefreshRecipeDemandIndicators, row, recipeID)
+    end
     if not recipeID then
         NS.RestoreNativeCount(row)
         layoutRow(row)

@@ -1,5 +1,115 @@
 # Changelog / Historique
 
+## 0.5.0-alpha12
+
+- Séparation stricte des indicateurs de demandes en trois index : objectifs d’objets de quêtes classiques (point d’exclamation), produits de commissions (tabard) et composants de caisses détournées (icône native de caisse). Les demandes de caisse ne déclenchent plus le tabard; les quêtes de commission n’activent pas le point d’exclamation.
+- Import de 2 854 identifiants d’objets d’objectifs de quêtes du build Forever 1.60.1.71346. Les objets des commissions et des caisses sont classés séparément. La progression, la faction, le niveau, les sacs et le nombre fabriqué ne changent aucun marqueur.
+- Confirmation du cas de validation : Cape d’homme des collines, ID 3719, est demandée une fois par la quête 565, « Bartolo’s Yeti Fur Cloak », dans les données EG Link au build cible.
+- Intégration de 150 liens produit/commission : 147 objectifs directs avec ID et quantité; trois liens partiels fondés sur le texte Foreverhead et une correspondance unique avec l’objet et la recette client, sans inventer leur quantité.
+- Les icônes apparaissent après le nom et le compteur, dans l’ordre quête, commission, caisse; elles ne déplacent plus les éléments natifs à gauche. Elles suivent le nom si le compteur est masqué, ne réservent pas de place lorsqu’elles sont absentes et gardent leurs infobulles propres.
+- Les données de recherche volumineuses restent en développement et ne sont plus chargées par le jeu. Le runtime utilise un index compact avec attribution CC BY 4.0; calculs de fabrication, inventaires, données personnelles et suivi des métiers restent inchangés.
+- Tests en jeu partiels : indicateurs cumulables, compteurs, recherche/défilement, filtre natif, compteurs de fabrication, fournitures, détection en banque, persistance après `/reload`, transferts, sélection et composants alternatifs validés sur les scénarios essayés.
+- Anomalie connue : les infobulles des trois marqueurs dans la liste des recettes ne s’ouvrent pas au survol. Les validations de fabrication, livraison et taint restent à compléter; le test n’est pas exhaustif.
+
+## 0.5.0-alpha11
+
+- Enrichissement de recherche du catalogue : les 150 commissions ont une relation explicite vers une quête Foreverhead. Sur les noms de produits, 143 ont une correspondance exacte unique (139 restent des candidats, quatre sont déjà confirmés par l’alpha10), quatre sont ambigus et trois n’ont pas de correspondance exacte (dont un rapprochement de ponctuation alpha10 conservé, un candidat orthographique et un sans candidat).
+- Les recettes client du build 1.60.1.71346 fournissent les métiers, sorts et composants exacts pour 143 rapprochements uniques. Les quantités d’objectif qui ne sont pas explicitement confirmées restent inconnues.
+- Les 46 fiches de caisses sont reliées au plus à huit quêtes de caisses scellées; contenu, transition vide→scellée, gains de réputation individuels et lieux restent inconnus lorsqu’ils ne sont pas retournés par la source.
+- Les nouvelles relations sont isolées dans MerchantReputationResearchData.lua; elles ne changent pas le calcul, les conditions de livraison, les indicateurs actuels, les inventaires, le collecteur ni la surveillance Lua Taint.
+- Sources Foreverhead et données de quêtes EG Link créditées dans le catalogue et docs/research/ALPHA11_DATA_SOURCES.md.
+
+## 0.5.0-alpha10
+
+- Les compteurs nuls sont masqués dans les listes de recettes et de réputation marchande; les valeurs positives et inconnues restent visibles. Les transitions zéro/positif/inconnu sont couvertes.
+- Ajout de marqueurs de quête et de réputation marchande à gauche des noms de recettes, sans modifier le texte natif. L’index est construit à partir des exigences de fiches marchandes explicitement vérifiées; le tabard natif de la faction et le point d’exclamation de quête ont chacun leur infobulle.
+- Le marqueur de quête ne s’affiche que si la relation produit/quête et les règles de complétion sont explicitement renseignées et que l’état du personnage est déterminable. Les requêtes d’objet/schéma sont mises en cache; les états de quête sont invalidés sur les événements de journal/acceptation/complétion et de niveau.
+- Ajout de données partielles pour la Commission d’artisan : balle en cuir lourd (264038), quête 94238, produit demandé 18662. Les composants de fabrication, récompense et lieu de livraison ne sont pas ajoutés faute de confirmation pour le build cible; le schéma natif reste la source des réactifs de recette.
+- Les neuf identifiants de caisses provisoires de l’alpha9 restent candidats : les sources de pages externes sont incomplètes ou signalent des builds divergents, et ne documentent pas de façon suffisante les lots d’ingrédients.
+- Simplification des textes de la page Réputation, sans assimiler les sources d’inventaire inconnues à zéro.
+- Aucun changement au moteur de calcul, aux filtres natifs, au collecteur automatique, aux lecteurs de banque ou aux hooks RecipeTracker surveillés pour le Lua Taint.
+
+## 0.5.0-alpha9
+
+- Les caisses scellées dont l’état est individuellement confirmé passent au planificateur spécialisé même si elles n’ont pas d’exigences de remplissage.
+- Le potentiel matériel d’une caisse scellée est borné par les exemplaires connus dans les sacs et la banque vérifiée; une banque inconnue n’est jamais assimilée à une banque vide. L’éligibilité de livraison reste inconnue tant que les restrictions ne sont pas vérifiées.
+- Le modèle distingue l’état scellé, les composants, le potentiel matériel et l’éligibilité de livraison. Les récompenses, gains de réputation ou destinataires inconnus ne bloquent pas le calcul matériel.
+- Neuf identifiants candidats de caisses scellées ont été étudiés à partir de pages externes, mais leur état n’a pas été vérifié indépendamment dans le client cible : ils restent candidats et ne sont pas promus dans le catalogue de production. Les références et divergences sont conservées dans une note de recherche locale non destinée à la distribution.
+- La couverture du catalogue de production reste à 21 fiches individuellement identifiées et 175 candidats. Les anciennes fiches 248765 et 248775 conservent leur état de variante scellée non vérifiée; seules 248776 et 248777 ont un état scellé vérifié.
+- Les événements d’inventaire et de quête rapprochés sont regroupés en un rafraîchissement différé unique; les rafraîchissements explicites d’ouverture de page restent immédiats.
+- Ajout de tests sur les piles scellées, les sacs et la banque, l’état de banque inconnu, les variantes incertaines, la transformation d’une caisse et les événements redondants.
+- Aucun changement aux SavedVariables, au lecteur bancaire, aux hooks ObjectiveTracker, au collecteur ou à l’installation du jeu.
+
+## 0.5.0-alpha8
+
+- Ajout de cinq fiches de caisses Forever documentées par leurs infobulles propres : textiles de compagnon, curiosités de compagnon, herbes terrestres d’expert, minerai d’expert et lingots d’expert. Les alternatives restent exclusives; aucune récompense de livraison issue de commentaires de joueurs n’est déclarée comme vérifiée.
+- Le catalogue compte maintenant 21 fiches individuellement identifiées : 4 commissions et 17 caisses, toutes partielles; les autres 175 entrées restent candidates.
+- Agrandissement du tabard de faction dans la zone intérieure de l’onglet sans changer les dimensions extérieures du bouton ni masquer sa bordure native.
+- Synchronisation du titre et du portrait de la page Réputation lors de son affichage et des retours de cycle de vie de la fenêtre.
+- La catégorie des caisses est maintenant « Caisses détournées »; les initiales françaises accentuées sont correctement capitalisées dans la liste.
+- Les composants utilisent une ligne compacte inspirée des métiers classiques : icône, quantité disponible/requise et indicateurs de source; le manque détaillé reste dans l’infobulle.
+- La fiche sélectionnée, le texte de recherche, les catégories et les positions de défilement sont préservés pendant les actualisations d'inventaire lorsque l'état de possession ne prouve pas sa disparition; les transferts dans les deux sens et les événements doublons sont testés.
+- Le titre et le portrait sont resynchronisés après les actualisations d'inventaire lorsque la page de réputation reste affichée.
+- Le planificateur et la liste séparent le potentiel matériel de l’éligibilité de livraison. Les sources ou restrictions incertaines restent grisées et le potentiel matériel est marqué `~`.
+- Révision des commissions 264011, 264025, 264096 et 264109 à partir des données Forever postérieures au hotfix du 8 décembre. Les sources spécifiques et générales divergent pour certaines quêtes; les gains et limites concernés restent cachés ou inconnus.
+- Aucun changement aux lecteurs de banque, au collecteur, aux hooks ObjectiveTracker ou à la surveillance du Lua Taint.
+
+## 0.5.0-alpha7
+
+- The reputation tab and window portrait now use the faction-specific Forever merchant tabard item icon (Alliance 262765, Horde 262764), loaded through the client item API. The native tab icon region keeps its template dimensions and anchors.
+- The left list now uses the native-style compact single-line layout, omits redundant commission/crate prefixes and per-item icons, and shows the potential-delivery count beside the shortened name. Full item names and owned quantities remain in the detail pane.
+- Added individually sourced Forever facts for Craftsman's Writ item 264025 / quest 94225: one Rough Bronze Leggings (2865), daily limit, 75 faction reputation, Coin Pouch (284584), and Ziz Fizziks. Current-day completion is not checked, so delivery availability stays unknown.
+- Structured individual and multi-delivery rewards now render safely as item names/counts instead of being passed directly to `table.concat`.
+- No changes to bank detection or taint-related hooks; the Lua Taint cause remains unproven.
+
+## 0.5.0-alpha6
+
+- Reworked the merchant-reputation page as a sibling page that replaces the native crafting page while selected, updates the native title/portrait, and restores the current profession or overview presentation on return.
+- Keep the sixth tab visible on the overview when all profession tabs are hidden.
+- Rebuilt merchant component blocks with adaptive height, wrapping, optional two-column layout, source indicators, and individual tooltips. Alternatives now share a concise “Composants au choix” heading.
+- Show sealed crates as filled independently from unknown turn-in eligibility.
+- Corrected Craftsman's Writ 264011 to request Elixir of Ogre Strength item 3391; added verified Forever item/quest facts for writs 264096 and 264109, and individually identified sealed Expert crate 248777.
+- Kept the taint investigation open: RecipeTracker-to-ObjectiveTracker interactions are confirmed, but no causal link to the aura access error or zone transition is proven.
+
+## 0.5.0-alpha5
+
+- Enrichissement vérifié de six caisses Forever supplémentaires et de la Commission d'artisan 264011 ; les noms et icônes français restent fournis par les données localisées du client.
+- Ajout de données vérifiées pour les lots alternatifs des caisses 248686, 248687, 248691, 248694, 248706 et 248708, ainsi que l'objet requis par la quête 94004.
+- Identification partielle de la caisse scellée 248776 et de sa quête/son PNJ ; récompense et restrictions de répétition toujours inconnues.
+- Le planificateur récursif affiche les possibilités de remplissage, mais conserve l'état `?` tant que les restrictions de livraison et d'accomplissement ne sont pas vérifiées.
+- Ajout de tests sur les caisses scellées, les commandes portées en sacs, les stocks en banque et les restrictions de livraison inconnues.
+- Enquête taint : le journal disponible ne couvre pas l'incident du 11 décembre à 22:08. `RecipeTracker.lua` reste inchangé dans cette version ; son hook de suivi natif est documenté comme piste à isoler, sans preuve suffisante pour lui attribuer la contamination. Le changement de couche est traité comme déclencheur possible, pas comme cause.
+- Aucun collecteur activé, aucune modification des fichiers Blizzard, des SavedVariables ou de Config.wtf.
+
+## 0.5.0-alpha4.1
+
+- Remplacement des tentatives temporisées par les événements de cycle de vie `ProfessionsFrame.Show` et `Professions.ProfessionSelected`, absents du déclenchement alpha4.
+- Restauration de l'inset de contenu de l'alpha3 ; le titre et l'icône du module sont placés dans un en-tête BarbaCraft indépendant.
+- L'en-tête propre au module recouvre seulement la bande native supérieure pendant sa sélection ; les éléments natifs réapparaissent au retour vers un métier.
+- Dimensionnement initial et actualisé du contenu des deux listes déroulantes selon leur largeur disponible.
+- Réduction des détails techniques dans le texte courant ; identifiants, provenance et vérification sont consultables sur l'en-tête de la fiche.
+- Traduction française des deux descriptions anglaises présentes dans les fiches vérifiées ; aucun composant, gain ou condition n'est extrapolé.
+- Ajout de tests sur la création au premier événement d'ouverture, l'ancrage sous le cinquième onglet, la visibilité de l'en-tête et les informations techniques en infobulle.
+
+## 0.5.0-alpha4
+
+- Intégration de l'icône native du curseur d'achat marchand `Interface\\Cursor\\Buy` dans les indicateurs fournisseur déjà utilisés par les métiers et la page Réputation.
+- Ajout de nouvelles tentatives temporisées pour créer et positionner l'onglet Réputation lorsque l'interface des métiers est chargée après sa première ouverture.
+- Extension du panneau appartenant à BarbaCraft pour recouvrir le titre, l'icône, la progression et les champs de coût/récompense métier résiduels, sans déplacer ni modifier les cadres natifs.
+- Effacement de la sélection de détail lorsque la recherche ou le repli de catégorie masque la fiche ; actualisation de la fiche retenue avec les résultats d'inventaire les plus récents.
+- Invalidation du cache des sacs dès `BAG_UPDATE`, en complément de `BAG_UPDATE_DELAYED`, sans remplacer le compteur natif Blizzard.
+- Ajout d'un planificateur récursif borné pour les recettes apprises effectivement observées dans les lignes visibles, leurs schémas complets, les alternatives, les objets finis, la banque vérifiée et les fournitures ordinaires illimitées.
+- Conservation de l'état inconnu lorsque le graphe observé est incomplet, qu'une recette ou une condition manque, ou qu'une boucle/limite de recherche empêche une conclusion fiable.
+- Aucun nouvel identifiant de commande/caisse ni exigence Forever n'a été ajouté sans source vérifiée ; aucune cause de disparition du curseur ou du Lua Taint n'est démontrée par les sources accessibles.
+- Ajout de tests de fabrications intermédiaires, de ressources partagées, de cycles, d'achats whitelistés, de rafraîchissement de sélection et de données de recette apprises.
+
+## 0.5.0-alpha1
+
+- Ajout d'une page de réputation des marchands isolée dans la fenêtre Forever.
+- Ajout d'un résolveur conservateur qui maintient les disponibilités inconnues à l'état inconnu.
+- Catalogue de production laissé vide jusqu'à vérification des objets, quêtes, récompenses et noms Forever.
+- Ajout de tests sur le catalogue vérifié et les plafonds de livraison.
+
 ## 0.4.2-alpha5
 
 - Amélioration de la disposition des composants dans la fenêtre des métiers.
@@ -25,3 +135,21 @@
 
 - Ajout des fournitures ordinaires confirmées via une liste blanche.
 - Calcul des fabrications potentielles avec les inventaires vérifiés et protection des composants limitants.
+## 0.5.0-alpha2
+
+- Ajout du catalogue Forever des caisses de ravitaillement et des commandes d'artisan identifiées par leur ID.
+- Récupération des noms localisés et des icônes depuis le client Forever.
+- Maintien à l'état inconnu des exigences, plafonds, récompenses, factions et PNJ non vérifiés individuellement.
+- Séparation des caisses à remplir, scellées et d'état générique inconnu.
+- Réutilisation des lecteurs existants des sacs et de la banque vérifiée, avec actualisation sur les événements d'inventaire.
+- Ajout de tests sur les plages d'ID, leurs lacunes, les variantes, les noms localisés et les données de banque inconnues.
+
+
+## 0.5.0-alpha3
+
+- Séparation stricte des 5 identifiants individuellement documentés et des 191 candidats de plage encore à vérifier.
+- Ajout des exigences et alternatives sourcées pour les caisses 248682 et 248683 ; les autres conditions, récompenses et restrictions restent inconnues.
+- Ajout du détail des composants dans la page autonome, avec alternatives exclusives, quantités sacs/banque/fournisseur, manque, prix vérifié et infobulles.
+- Ajout d'un planificateur conservateur avec allocation sans double comptage ; aucune fabrication récursive en alpha3.
+- Ajout d'un collecteur optionnel, inactif par défaut, à une requête d'objet à la fois, avec provenance, niveau de confiance et stockage séparé dans les SavedVariables.
+- Ajout de tests sur la collecte asynchrone, la pause, les alternatives, les ressources partagées et les états inconnus.

@@ -51,7 +51,7 @@ local function frame()
         function texture:SetSize(width, height) self.width, self.height = width, height end
         function texture:SetPoint(...) self.point = { ... } end
         function texture:SetAtlas() end
-        function texture:SetTexture() end
+        function texture:SetTexture(value) self.texture = value end
         return texture
     end
     function value:CreateFontString() return fontString() end
@@ -77,16 +77,12 @@ Professions = {
             direction = direction, heights = heights,
         }
         if emulateNativeLayout then
+            local columns = math.max(1, math.ceil(#slots / stride))
             for index, slot in ipairs(slots) do
-                local column = math.floor((index - 1) / stride)
-                local row = (index - 1) % stride
+                local column = (index - 1) % columns
+                local row = math.floor((index - 1) / columns)
                 slot.left = 1 + column * ((slot.width or 180) + spacingX)
-                if row == 0 then
-                    slot.top = -20
-                else
-                    local previous = slots[index - 1]
-                    slot.top = previous.top - previous.height + spacingY
-                end
+                slot.top = -20 + row * (spacingY - 50)
             end
         end
         if container.Layout then container:Layout() end
@@ -121,6 +117,12 @@ namespace.GetVendorPurchaseNeeds = function() return { [2321] = 2, [2320] = 1 } 
 
 local function reagentSlot(itemID, name, alternatives, width)
     local slot = { Name = fontString(), height = 50 }
+    local imageButton = { points = { { "LEFT", slot, "LEFT", 0, 0 } } }
+    function imageButton:GetNumPoints() return #self.points end
+    function imageButton:GetPoint(index) return unpack(self.points[index]) end
+    function imageButton:ClearAllPoints() self.points = {} end
+    function imageButton:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    slot.Button = imageButton
     slot.Name.width, slot.Name.height = 108, 36
     slot.Name:SetPoint("LEFT", slot, "LEFT", 46, 0)
     slot.Name:SetText(name)
@@ -128,15 +130,23 @@ local function reagentSlot(itemID, name, alternatives, width)
     slot.left = 0
     slot.top = 0
     function slot:GetWidth() return self.width end
+    function slot:GetHeight() return self.height end
     function slot:GetLeft() return self.left end
     function slot:GetRight() return self.left + self.width end
     function slot:GetTop() return self.top end
     function slot:GetBottom() return self.top - self.height end
+    function slot:ClearAllPoints() end
+    function slot:SetPoint(_, relativeTo, _, x, y)
+        local left = relativeTo and (relativeTo.GetLeft and relativeTo:GetLeft() or relativeTo.left) or 0
+        local top = relativeTo and (relativeTo.GetTop and relativeTo:GetTop() or relativeTo.top) or 0
+        self.left, self.top = (left or 0) + (x or 0), (top or 0) + (y or 0)
+    end
     function slot:GetReagentSlotSchematic()
         return { required = true, reagents = alternatives or { { itemID = itemID } } }
     end
     function slot:GetReagent() return { itemID = itemID } end
     function slot:SetHeight(height) self.height = height end
+    function slot:SetWidth(width) self.width = width end
     function slot:GetNameColor() return nil end
     return slot
 end
@@ -152,7 +162,13 @@ form.currentRecipeInfo = { recipeID = 101 }
 form.isRecraft = false
 form.forCraftingOrders = false
 form.reagentSlots = { [1] = { leatherSlot, threadSlot } }
-form.Reagents = { Layout = function() end, GetRight = function() return 400 end }
+form.Reagents = {
+    left = 0, top = 0,
+    Layout = function() end,
+    GetLeft = function(self) return self.left end,
+    GetTop = function(self) return self.top end,
+    GetRight = function() return 400 end,
+}
 function form:GetRecipeInfo() return { recipeID = 101 } end
 ProfessionsFrame = { CraftingPage = { SchematicForm = form } }
 
@@ -183,6 +199,7 @@ assert(threadIndicators.bag.Count.text == "4", "bag icon displays owned thread u
 assert(threadIndicators.bank.Count.text == "0", "bank icon displays zero from a verified bank snapshot")
 local vendor = threadIndicators["vendor:2321"]
 assert(vendor and vendor.Count.text == "2", "supplier icon displays remaining thread units to buy")
+assert(vendor.Icon.texture == "Interface\\Cursor\\Buy", "supplier indicator uses the native merchant buy cursor texture")
 assert(threadSlot.__BarbaCraftIndicators.bag.point[4] == 46 and vendor.point[5] == -(7 + threadSlot.Name.height + 7),
     "indicator line is aligned under the measured component name with a consistent gap")
 assert(vendor.Icon.width == 14 * 1.15 and vendor.Icon.height == 14 * 1.15, "all detail icons are enlarged by exactly 15 percent")
@@ -218,44 +235,71 @@ assert(namespace.RefreshComponentDetails(form), "two-column reagent detail refre
 assert(threadSlot.Name.width == 111, "a two-column component uses the width remaining before its right neighbor")
 assert(threadSlot.Name.height > 14, "a long component name wraps and receives enough text height")
 assert(alternateVendor.point[5] < vendor.point[5], "overflowing source indicators continue on a lower icon line")
+assert(alternateVendor.Icon.point[2] == alternateVendor and alternateVendor.Count.points[1][2] == alternateVendor.Icon,
+    "an indicator icon and its numeric value remain an indivisible horizontal pair")
 assert(vendor.point[5] <= -(7 + threadSlot.Name.height + 7), "vendor indicators keep a readable gap below a multiline name")
 assert(threadSlot.height > threadSlot.Name.height + 14 * 1.15 + 5, "wrapped icon rows expand their reagent slot to avoid overlap")
 assert(alternateVendor.point[4] + alternateVendor.width < neighborSlot.left, "wrapped vendor hit area stays clear of the neighboring column")
-assert(nativeLayoutCalls[4].heights[2] > 50,
-    "the final native grid pass receives the expanded multiline slot height")
+assert(neighborSlot.top == threadSlot.top,
+    "components in one native row stay top-aligned after their heights change")
+assert(math.abs((leatherSlot.top - leatherSlot.height - threadSlot.top) - 5) < 0.01,
+    "the following row starts after the previous row's tallest component and native spacing")
 GameTooltip.lines = {}
 alternateVendor.scripts.OnEnter(alternateVendor)
 assert(GameTooltip.lines[1] == "Bobine de fil grossier : 1 à acheter.", "asynchronously resolved localized name is used in the vendor tooltip")
 
 emulateNativeLayout = true
 local columnSlots = {
-    reagentSlot(4234, "20 / 4 Cuir léger"),
-    reagentSlot(4234, "0 / 2 Composant de cuir travaillé avec une finition renforcée pour les gants de cérémonie"),
+    reagentSlot(4234, "20 / 4 Composant de cuir travaillé avec une finition renforcée pour les gants de cérémonie"),
+    reagentSlot(4234, "0 / 2 Bobine de fil raffiné utilisée pour les travaux de cuir de qualité supérieure"),
     reagentSlot(4234, "0 / 3 Cuir moyen"),
-    reagentSlot(4234, "0 / 1 Composant court"),
-    reagentSlot(4234, "0 / 2 Nom de la seconde colonne"),
+    reagentSlot(4234, "0 / 1 Composant nécessitant plusieurs lignes pour vérifier la hauteur dynamique des rangées"),
+    reagentSlot(4234, "0 / 2 Cuir léger"),
 }
 local columnForm = frame()
-columnForm.left, columnForm.width = 0, 600
+columnForm.left, columnForm.width = 0, 400
 columnForm.transaction = {}
 columnForm.recipeSchematic = {}
 columnForm.currentRecipeInfo = { recipeID = 102 }
 columnForm.isRecraft = false
 columnForm.forCraftingOrders = false
 columnForm.reagentSlots = { [1] = columnSlots }
-columnForm.Reagents = { Layout = function() end, left = 0, top = 0, GetRight = function() return 400 end }
+columnForm.Reagents = {
+    Layout = function() end, left = 0, top = 0,
+    GetLeft = function(self) return self.left end,
+    GetTop = function(self) return self.top end,
+    GetRight = function() return 400 end,
+}
 function columnForm:GetRecipeInfo() return { recipeID = 102 } end
 ProfessionsFrame.CraftingPage.SchematicForm = columnForm
 assert(namespace.RefreshComponentDetails(columnForm), "single- and two-column native grid refresh succeeds")
-assert(columnSlots[1].left < columnSlots[5].left and columnSlots[1].Name.width == 131,
-    "the first native column stops its text at the neighboring column")
-assert(columnSlots[2].Name.height > 14, "a long name uses multiple measured text lines")
-assert(math.abs((columnSlots[2].top - columnSlots[2].height - columnSlots[3].top) - 5) < 0.01,
-    "native re-layout preserves the five-pixel vertical gap after a multiline component")
-assert(columnSlots[2].Name.text:find("Composant de cuir travaillé", 1, true),
+assert(columnSlots[1].left < columnSlots[2].left and columnSlots[1].Name.width == 131,
+    "the first native column stops its text before the neighboring component")
+assert(columnSlots[1].Name.height > 14 and columnSlots[2].Name.height > 14,
+    "long names wrap in both columns using their available widths")
+assert(columnSlots[1].Name.height >= 42 or columnSlots[2].Name.height >= 42,
+    "a particularly long component label is measured across at least three lines")
+assert(math.abs((columnSlots[1].top - math.max(columnSlots[1].height, columnSlots[2].height) - columnSlots[3].top) - 5) < 0.01,
+    "the next row begins after the tallest block in a two-column row")
+assert(math.abs((columnSlots[3].top - math.max(columnSlots[3].height, columnSlots[4].height) - columnSlots[5].top) - 5) < 0.01,
+    "successive rows use their own dynamic maximum heights")
+assert(columnSlots[1].Name.text:find("Composant de cuir travaillé", 1, true),
     "resizing the native name region preserves its original text")
-assert(columnSlots[2].Name.width > 108, "a component without a neighbor to its right uses the available width")
+assert(columnSlots[5].Name.width > 108, "a component without a neighbor to its right uses the available width")
 assert(columnSlots[1].Name.points[1][4] == columnSlots[1].__BarbaCraftIndicators.bag.point[4],
     "name and indicators remain horizontally aligned in the first of two columns")
+assert(columnSlots[1].Button.points[1][1] == "TOPLEFT" and columnSlots[1].Button.points[1][4] == 0 and
+    columnSlots[1].Button.points[1][5] == 0,
+    "the native component image stays aligned to the block's upper-left corner")
+
+local previousLongHeight = columnSlots[2].height
+columnSlots[2].Name:SetText("0 / 1 Cuir léger")
+columnForm.currentRecipeInfo.recipeID = 103
+columnForm.reagentSlots = { [1] = { columnSlots[2] } }
+assert(namespace.RefreshComponentDetails(columnForm), "refresh after a recipe change succeeds")
+assert(columnSlots[2].Name.text == "0 / 1 Cuir léger" and columnSlots[2].Name.height == 14,
+    "changing recipes restores the native label and recalculates its short text height")
+assert(columnSlots[2].width > 180 and columnSlots[2].height < previousLongHeight,
+    "changing recipes clears the old column width and tall-row dimensions")
 
 print("TestComponentDetailsPresentation.lua: all assertions passed")
