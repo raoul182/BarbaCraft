@@ -49,4 +49,30 @@ tooltip.scripts.OnHide(tooltip)
 tooltip.lines = {}
 postCall(tooltip, { id = 12203 })
 assert(#tooltip.lines == 1, "the reused tooltip receives one icon line after clearing")
+
+namespace.GetMerchantReputationFactionTabardIcon = function() return "Interface\\Icons\\MerchantFactionTabard" end
+namespace.GetComponentUtilityInfo = function()
+    return {
+        professions = {
+            { id = 171, icon = "Interface\\Icons\\Trade_Alchemy" },
+            { id = 171, icon = "Interface\\Icons\\Trade_Alchemy" },
+        },
+        demands = { quest_indirect = true, commission_indirect = true, crate_indirect = true },
+    }
+end
+tooltip.scripts.OnHide(tooltip)
+tooltip.lines = {}
+postCall(tooltip, { id = 40 })
+assert(tooltip.lines[1] == "|TInterface\\Icons\\Trade_Alchemy:16:16:0:0|t",
+    "indirect crafting demand adds no direct-demand icons and duplicate professions collapse")
+namespace.GetComponentUtilityInfo = function()
+    return { professions = {}, demands = { quest = true, commission = true, crate = true } }
+end
+tooltip.scripts.OnHide(tooltip)
+tooltip.lines = {}
+postCall(tooltip, { id = 41 })
+assert(tooltip.lines[1]:find("|TInterface\\Icons\\MerchantFactionTabard:16:16:0:0|t", 1, true),
+    "a direct commission uses the same faction tabard icon source as the reputation tab")
+assert(tooltip.lines[1]:find("AvailableQuestIcon", 1, true) and tooltip.lines[1]:find("INV_Misc_Crate_01", 1, true),
+    "direct quest and crate markers can be displayed cumulatively")
 print("TestComponentUtilityPresentation.lua: all assertions passed")

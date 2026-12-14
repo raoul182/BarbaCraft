@@ -407,6 +407,10 @@ function View.Create(professionsFrame)
         if record.source then GameTooltip:AddLine("Source : " .. record.source, 0.8, 0.8, 0.8, true) end
         if record.requirementSource then GameTooltip:AddLine("Conditions : " .. record.requirementSource, 0.8, 0.8, 0.8, true) end
         if record.tooltipText then GameTooltip:AddLine(record.tooltipText, 1, 1, 1, true) end
+        if button.analysisNotes and button.analysisNotes ~= "" then
+            GameTooltip:AddLine("Informations à confirmer", 1, 0.82, 0)
+            GameTooltip:AddLine(button.analysisNotes, 0.8, 0.8, 0.8, true)
+        end
         GameTooltip:Show()
     end)
     detailHeader:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -681,44 +685,40 @@ function View:RefreshDetails()
     self.detailHeader:SetHeight(math.max(36, titleHeight))
     self.detailHeader.record = record
 
-    local lines = {}
+    local lines, analysisNotes = {}, {}
     for _, entry in ipairs(self.entries or {}) do
         if entry.record == record then
             lines[#lines + 1] = "Possédé : " .. tostring(entry.ownedKnown or "?") .. (entry.ownedUncertain and " minimum" or "")
             local delivery = entry.delivery or { state = "unknown" }
             if record.deliveryMode == "sealed_crate" then
                 lines[#lines + 1] = "|cff55dd77Caisse remplie|r"
-                local eligibility = record.deliveryRestrictionsVerified == true and delivery.state or "unknown"
-                lines[#lines + 1] = "Éligibilité à la livraison : " .. (STATE_LABEL[eligibility] or STATE_LABEL.unknown)
             else
                 lines[#lines + 1] = (COLOR[delivery.state] or COLOR.unknown) .. (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
             end
             if delivery.materialPotentialCount ~= nil then
-                lines[#lines + 1] = "Possibilités matérielles : " .. tostring(delivery.materialPotentialCount)
-                if delivery.deliveryRestrictionsUnknown then
-                    lines[#lines + 1] = "Ce nombre ne confirme pas l’éligibilité à la livraison."
-                end
+                lines[#lines + 1] = "Préparations possibles : " .. tostring(delivery.materialPotentialCount)
+                if delivery.deliveryRestrictionsUnknown then analysisNotes[#analysisNotes + 1] = "Les composants disponibles ne confirment pas l’éligibilité à la livraison." end
             elseif delivery.potentialCount ~= nil and record.deliveryMode ~= "sealed_crate" then
-                lines[#lines + 1] = "Livraisons potentielles : " .. (delivery.potentialIsLowerBound and "≥" or "") .. tostring(delivery.potentialCount)
+                lines[#lines + 1] = "Livraisons préparables : " .. (delivery.potentialIsLowerBound and "≥" or "") .. tostring(delivery.potentialCount)
             end
-            if entry.bankUnknown then lines[#lines + 1] = "Banque non consultée." end
-            if entry.bagsUnknown then lines[#lines + 1] = "Sacs non actualisés." end
+            if entry.bankUnknown then analysisNotes[#analysisNotes + 1] = "Le contenu de la banque n’est pas connu." end
+            if entry.bagsUnknown then analysisNotes[#analysisNotes + 1] = "Le contenu des sacs n’est pas actualisé." end
             if delivery.immediateCount ~= nil then
                 lines[#lines + 1] = "Livraisons immédiates : " .. tostring(delivery.immediateCount)
             end
             break
         end
     end
-    if record.requiredLevel then lines[#lines + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
+    if record.requiredLevel then analysisNotes[#analysisNotes + 1] = "Niveau requis : " .. tostring(record.requiredLevel) end
     if record.completionType == "one_time" then
-        lines[#lines + 1] = "Quête à faire une seule fois; votre statut sera vérifié en jeu."
+        analysisNotes[#analysisNotes + 1] = "Quête à faire une seule fois; le statut personnel n’est pas vérifié."
     elseif record.completionType == "daily" and record.dailyLimit then
-        lines[#lines + 1] = "Quête quotidienne : jusqu’à " .. tostring(record.dailyLimit) .. " fois par jour; disponibilité inconnue."
+        analysisNotes[#analysisNotes + 1] = "Quête quotidienne, limite " .. tostring(record.dailyLimit) .. "; disponibilité inconnue."
     elseif record.completionStatusUnknown then
-        lines[#lines + 1] = "Disponibilité de cette quête inconnue."
+        analysisNotes[#analysisNotes + 1] = "Disponibilité de cette quête inconnue."
     end
     if record.reputationStatusUnknown then
-        lines[#lines + 1] = "Gain de réputation masqué : les sources consultées ne concordent pas."
+        analysisNotes[#analysisNotes + 1] = "Gain de réputation inconnu : les sources consultées ne concordent pas."
     end
     local selectedEntry = self.selectedEntry
     local resourcePlan = selectedEntry and selectedEntry.delivery and selectedEntry.delivery.resourcePlan
@@ -749,14 +749,16 @@ function View:RefreshDetails()
     local translatedTooltip = record.tooltipText and TOOLTIP_TRANSLATIONS[record.tooltipText]
     if translatedTooltip then lines[#lines + 1] = translatedTooltip end
     local hasVerifiedDeliveryFact = false
-    if record.faction then lines[#lines + 1] = "Faction : " .. tostring(record.faction); hasVerifiedDeliveryFact = true end
-    if record.reputation then lines[#lines + 1] = "Réputation individuelle : " .. tostring(record.reputation); hasVerifiedDeliveryFact = true end
+    if record.faction then lines[#lines + 1] = "Destinataire : " .. tostring(record.faction); hasVerifiedDeliveryFact = true end
+    if record.reputation then lines[#lines + 1] = "Réputation : " .. tostring(record.reputation); hasVerifiedDeliveryFact = true end
     local individualRewards = formatRewards(record.individualRewards)
     if individualRewards then lines[#lines + 1] = "Récompense individuelle : " .. individualRewards; hasVerifiedDeliveryFact = true end
     local multiDeliveryRewards = formatRewards(record.multiDeliveryRewards)
     if multiDeliveryRewards then lines[#lines + 1] = "Récompenses de quête multi-livraison : " .. multiDeliveryRewards; hasVerifiedDeliveryFact = true end
-    if record.deliveryNPC then lines[#lines + 1] = "PNJ : " .. tostring(record.deliveryNPC); hasVerifiedDeliveryFact = true end
-    if not hasVerifiedDeliveryFact then lines[#lines + 1] = "Récompenses et lieu de livraison : informations inconnues." end
+    if record.deliveryNPC then lines[#lines + 1] = "À livrer à : " .. tostring(record.deliveryNPC); hasVerifiedDeliveryFact = true end
+    if record.deliveryLocation then lines[#lines + 1] = "Lieu : " .. tostring(record.deliveryLocation); hasVerifiedDeliveryFact = true end
+    if not hasVerifiedDeliveryFact then analysisNotes[#analysisNotes + 1] = "Récompense, gain de réputation et destinataire non confirmés." end
+    self.detailHeader.analysisNotes = table.concat(analysisNotes, "\n")
     self.detailBody:SetText(table.concat(lines, "\n"))
     local bodyHeight = self.detailBody.GetStringHeight and self.detailBody:GetStringHeight() or (#lines * 14)
     self.detailBody:SetHeight(math.max(58, bodyHeight))

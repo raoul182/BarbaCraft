@@ -1,5 +1,17 @@
 # Changelog / Historique
 
+## 0.5.0-alpha13-dev.3
+
+- Ajout d’un catalogue numérique Forever issu de LibProfessionDB 1.10.2 (licence MIT), épinglé au DBC 1.60.1.71346 : 2 242 recettes visibles, 12 métiers, 7 358 liens composant-recette et 537 composants distincts. Les lignes sans produit gardent un produit inconnu; les sorts masqués par le client sont écartés.
+- Fusion des liens globaux de recettes avec le scan local exact au build du client. L’ouverture d’un métier complète ses données et l’état appris; un catalogue d’un build antérieur ne marque jamais l’analyse comme exhaustive.
+- Correction des sélections Alt + clic successives : la fenêtre reste unique, les fenêtres internes et lignes précédentes sont détachées, textes et icône d’en-tête sont réutilisés, et le défilement/état de catégorie revient à zéro pour chaque nouvel objet.
+- Ajout de chargements asynchrones des noms et icônes d’objets, avec garde par génération et objet sélectionné; les réponses tardives ne peuvent plus repeupler une sélection récente.
+- Affichage des noms d’objets localisés et couleurs de qualité lorsqu’ils sont disponibles dans le client; les seuils manquants demeurent inconnus. La liste garde trois lignes visibles par métier avec défilement propre à chaque catégorie et le défilement global.
+- Les infobulles n’affichent des marqueurs quête, commission ou caisse que pour une demande directe. Le tabard des commissions utilise la même fonction que l’onglet Réputation.
+- Préservation de l’observation passive `GLOBAL_MOUSE_UP`; Maj + clic gauche n’ouvre pas la fenêtre. Aucune action native de clic n’est annulée.
+- L’index source annonce 2 189 niveaux de compétence connus sur 2 242; les quatre seuils sont présents dans la source pour 2 242 entrées. Les restrictions, sources d’apprentissage, noms détaillés des quêtes, versions postérieures au DBC 71346 et la couverture globale restent incomplets. L’icône Hôtel des ventes reste désactivée.
+- Aucune couverture de données élargie n’est présentée comme une validation en jeu; voir `docs/ALPHA13_DEV3_DATA.md`.
+
 ## 0.5.0-alpha13-dev.2
 
 - Remplacement de l’événement non pris en charge `PLAYER_SKILL_UPDATE` par `SKILL_LINES_CHANGED`; `NEW_RECIPE_LEARNED` reste l’événement de rafraîchissement à l’apprentissage d’une recette.

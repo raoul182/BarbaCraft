@@ -1,5 +1,5 @@
 local frames = {}
-local supportedEvents = { PLAYER_LOGIN = true, GLOBAL_MOUSE_UP = true }
+local supportedEvents = { PLAYER_LOGIN = true, GLOBAL_MOUSE_UP = true, GET_ITEM_INFO_RECEIVED = true }
 CreateFrame = function()
     local frame = { events = {}, scripts = {} }
     function frame:RegisterEvent(event)
@@ -57,6 +57,7 @@ assert(loadfile("ComponentUtilityPresentation.lua"))("BarbaCraft", namespace)
 local controller = frames[#frames]
 assert(controller.events.PLAYER_LOGIN and controller.events.GLOBAL_MOUSE_UP,
     "the hook controller registers only supported Forever events")
+assert(controller.events.GET_ITEM_INFO_RECEIVED, "asynchronous localized item data uses a supported event")
 controller.scripts.OnEvent(controller, "PLAYER_LOGIN")
 controller.scripts.OnEvent(controller, "PLAYER_LOGIN")
 assert(#postCalls == 1 and postCalls[1].tooltipType == Enum.TooltipDataType.Item,

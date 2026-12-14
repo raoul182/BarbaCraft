@@ -103,8 +103,13 @@ assert(view.rows[1].Icon == nil and view.rows[1].Count == nil, "list rows have n
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailTitle.text == record.name, "the detail pane retains the full object name")
 assert(view.detailBody.text:find("Objet 900", 1, true), "structured individual rewards render without a table concatenation error")
-assert(view.detailBody.text:find("Quête quotidienne", 1, true) and view.detailBody.text:find("disponibilité inconnue", 1, true),
-    "daily availability remains unknown in concise player-facing language")
+GameTooltip.lines = {}
+view.detailHeader.scripts.OnEnter(view.detailHeader)
+local dailyStatusInTooltip = false
+for _, line in ipairs(GameTooltip.lines) do
+    if line:find("Quête quotidienne", 1, true) and line:find("disponibilité inconnue", 1, true) then dailyStatusInTooltip = true end
+end
+assert(dailyStatusInTooltip, "uncertain daily availability remains available in the private detail tooltip")
 local refreshedEntry = {
     record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "immediate", immediateCount = 1, potentialCount = 2 },
@@ -188,7 +193,13 @@ assert(view.componentRows[1].item.missing == nil and missingUnknown,
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
 assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")
-assert(view.detailBody.text:find("Banque non consultée", 1, true), "details do not present unknown bank stock as zero")
+GameTooltip.lines = {}
+view.detailHeader.scripts.OnEnter(view.detailHeader)
+local bankUncertaintyInTooltip = false
+for _, line in ipairs(GameTooltip.lines) do
+    if line:find("contenu de la banque n’est pas connu", 1, true) then bankUncertaintyInTooltip = true end
+end
+assert(bankUncertaintyInTooltip, "technical bank coverage notes remain available in the private detail tooltip")
 
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "unknown", potentialCount = 0 } } }, { [123] = 1 }, {})
@@ -244,7 +255,7 @@ view:SetEntries({ {
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("Caisse remplie", 1, true),
     "sealed crates show their filled state independently of unknown delivery eligibility and without fill components")
-assert(view.detailBody.text:find("Éligibilité à la livraison", 1, true),
+assert(view.detailLabels[2] and view.detailLabels[2].text:find("Livraison :", 1, true),
     "filled state and turn-in eligibility are shown separately")
 assert(view.detailBody.text:find("Marcy Fournier / Dokimi", 1, true),
     "verified turn-in NPCs are shown in the player-facing details")

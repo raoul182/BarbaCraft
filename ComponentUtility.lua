@@ -28,7 +28,7 @@ end
 
 local function normalizeRecipe(recipe, professionID, professionName)
     if type(recipe) ~= "table" or not validPositiveInteger(recipe.recipeID) or
-        not validPositiveInteger(recipe.outputItemID) or type(recipe.reagents) ~= "table" then return nil end
+        (recipe.outputItemID ~= nil and not validPositiveInteger(recipe.outputItemID)) or type(recipe.reagents) ~= "table" then return nil end
     local reagents, seen = {}, {}
     for _, reagent in ipairs(recipe.reagents) do
         if type(reagent) ~= "table" or not validPositiveInteger(reagent.itemID) or
@@ -43,15 +43,20 @@ local function normalizeRecipe(recipe, professionID, professionName)
     if difficulty and not DIFFICULTY_ORDER[difficulty] then difficulty = nil end
     local copy = {
         recipeID = recipe.recipeID,
-        outputItemID = recipe.outputItemID,
+        outputItemID = validPositiveInteger(recipe.outputItemID) and recipe.outputItemID or nil,
+        outputStatus = recipe.outputStatus or (validPositiveInteger(recipe.outputItemID) and "verified" or "unknown"),
         name = type(recipe.name) == "string" and recipe.name or nil,
         professionID = professionID,
         professionName = professionName,
         professionIcon = recipe.professionIcon,
-        learned = recipe.learned == true,
-        canSkillUp = recipe.canSkillUp == true,
+        learned = recipe.learned,
+        canSkillUp = recipe.canSkillUp,
         relativeDifficulty = difficulty,
         skillRequired = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil,
+        skillRequiredSource = recipe.skillRequiredSource,
+        progressionSource = recipe.progressionSource or "Forever client DBC",
+        restrictions = recipe.restrictions,
+        restrictionsStatus = recipe.restrictionsStatus or "unknown",
         orangeAt = validPositiveInteger(recipe.orangeAt) and recipe.orangeAt or nil,
         yellowAt = validPositiveInteger(recipe.yellowAt) and recipe.yellowAt or nil,
         greenAt = validPositiveInteger(recipe.greenAt) and recipe.greenAt or nil,
@@ -95,6 +100,26 @@ function NS.GetComponentUtilitySnapshot()
     return store
 end
 
+function NS.GetComponentUtilityCatalogStatus()
+    local catalog = NS.RecipeCatalog or {}
+    local metrics = catalog.metrics or {}
+    return {
+        sourceBuild = catalog.sourceBuild,
+        sourceVersion = catalog.sourceVersion,
+        professionCount = metrics.professionCount or 0,
+        recipeCount = metrics.recipeCount or 0,
+        reagentLinks = metrics.reagentLinks or 0,
+        distinctReagents = metrics.distinctReagents or 0,
+        requiredSkillKnown = metrics.requiredSkillKnown or 0,
+        difficultyComplete = metrics.difficultyComplete or 0,
+        orangeKnown = metrics.orangeKnown or 0,
+        yellowKnown = metrics.yellowKnown or 0,
+        greenKnown = metrics.greenKnown or 0,
+        grayKnown = metrics.grayKnown or 0,
+        complete = false,
+    }
+end
+
 local function addDemand(demands, itemID, kind)
     itemID = tonumber(itemID)
     if not validPositiveInteger(itemID) then return end
@@ -103,58 +128,108 @@ local function addDemand(demands, itemID, kind)
     demands[itemID] = kinds
 end
 
-local function addNestedRequirement(value, demands, depth)
+local function addNestedRequirement(value, demands, crateRequests, crateItemID, depth)
     if type(value) ~= "table" or depth > 12 then return end
     if validPositiveInteger(value.itemID) then
         addDemand(demands, value.itemID, "crate")
+        local requests = crateRequests[value.itemID] or {}
+        requests[#requests + 1] = { crateItemID = crateItemID, quantity = validPositiveInteger(value.quantity) and value.quantity or nil }
+        crateRequests[value.itemID] = requests
         return
     end
-    for _, child in pairs(value) do addNestedRequirement(child, demands, depth + 1) end
+    for _, child in pairs(value) do addNestedRequirement(child, demands, crateRequests, crateItemID, depth + 1) end
 end
 
 local function buildIndex()
     if INDEX_CACHE then return INDEX_CACHE end
     local snapshot = NS.GetComponentUtilitySnapshot()
-    local index = { byReagent = {}, byOutput = {}, demands = {}, professions = {}, progressionByProfession = {}, catalogComplete = false }
-    local scanned, expected = 0, 0
+    local index = { byReagent = {}, byOutput = {}, demands = {}, questObjectives = {}, commissionRequests = {}, crateRequests = {},
+        professions = {}, progressionByProfession = {}, catalogComplete = false,
+        catalogSourceBuild = (NS.RecipeCatalog and NS.RecipeCatalog.sourceBuild) or nil }
+    local recipesByProfession, professionNames = {}, {}
+    local scannedProfessions, expectedProfessions = 0, 0
+    local staticCatalog = NS.RecipeCatalog
+    for professionID, profession in pairs((staticCatalog and staticCatalog.professions) or {}) do
+        recipesByProfession[professionID] = {}
+        professionNames[professionID] = profession.name
+        for recipeID, recipe in pairs(profession.recipes or {}) do
+            local normalized = normalizeRecipe(recipe, professionID, profession.name)
+            if normalized then recipesByProfession[professionID][recipeID] = normalized end
+        end
+    end
+    -- The in-game profession scan is the exact-build overlay. It updates
+    -- character knowledge and replaces non-nil fields while preserving fields
+    -- absent from that API response as unknown rather than inventing values.
     for professionID, profession in pairs(snapshot.professions or {}) do
         if type(profession) == "table" and profession.complete == true and type(profession.recipes) == "table" then
-            scanned = scanned + 1
-            index.professions[professionID] = profession
-            for _, recipe in ipairs(profession.recipes) do
+            scannedProfessions = scannedProfessions + 1
+            local recipes = recipesByProfession[professionID] or {}
+            recipesByProfession[professionID] = recipes
+            professionNames[professionID] = profession.name or professionNames[professionID]
+            for _, scannedRecipe in ipairs(profession.recipes) do
+                local normalized = normalizeRecipe(scannedRecipe, professionID, profession.name)
+                if normalized then
+                    local existing = recipes[normalized.recipeID]
+                    if existing then
+                        for key, value in pairs(normalized) do existing[key] = value end
+                    else
+                        recipes[normalized.recipeID] = normalized
+                    end
+                end
+            end
+        end
+    end
+    for professionID, recipes in pairs(recipesByProfession) do
+        local profession = { professionID = professionID, name = professionNames[professionID], complete = true, recipes = {} }
+        index.professions[professionID] = profession
+        for _, recipe in pairs(recipes) do
+            if not recipe.professionName then recipe.professionName = profession.name end
+            profession.recipes[#profession.recipes + 1] = recipe
+            if recipe.outputItemID then
                 local outputs = index.byOutput[recipe.outputItemID] or {}
                 outputs[#outputs + 1] = recipe
                 index.byOutput[recipe.outputItemID] = outputs
-                for _, reagent in ipairs(recipe.reagents or {}) do
-                    local uses = index.byReagent[reagent.itemID] or {}
-                    uses[#uses + 1] = { recipe = recipe, quantity = reagent.quantity, group = reagent.group }
-                    index.byReagent[reagent.itemID] = uses
-                end
+            end
+            for _, reagent in ipairs(recipe.reagents or {}) do
+                local uses = index.byReagent[reagent.itemID] or {}
+                uses[#uses + 1] = { recipe = recipe, quantity = reagent.quantity, group = reagent.group }
+                index.byReagent[reagent.itemID] = uses
             end
         end
     end
     if C_TradeSkillUI and type(C_TradeSkillUI.GetAllProfessionTradeSkillLines) == "function" then
         local ok, lines = pcall(C_TradeSkillUI.GetAllProfessionTradeSkillLines)
         if ok and type(lines) == "table" then
-            for _, id in ipairs(lines) do if validPositiveInteger(id) then expected = expected + 1 end end
+            for _, id in ipairs(lines) do if validPositiveInteger(id) then expectedProfessions = expectedProfessions + 1 end end
         end
     end
-    index.catalogComplete = expected > 0 and scanned >= expected
+    local staticBuildMatches = not staticCatalog or staticCatalog.sourceBuild == currentBuild()
+    -- Character-scoped scans only establish completeness if every profession
+    -- line is represented and the static catalogue (when present) matches the
+    -- running client build. A nearby older dump is positive evidence only.
+    index.catalogComplete = staticBuildMatches and expectedProfessions > 0 and scannedProfessions >= expectedProfessions
 
     local data = NS.RecipeDemandData or {}
     for itemID in pairs(data.classicQuestItems or {}) do addDemand(index.demands, itemID, "quest") end
+    for itemID, objectives in pairs(data.questObjectives or {}) do
+        index.questObjectives[itemID] = objectives
+        addDemand(index.demands, itemID, "quest")
+    end
     for _, productID in pairs(data.commissions or {}) do addDemand(index.demands, productID, "commission") end
+    for productID, requests in pairs(data.commissionRequestsByProduct or {}) do
+        index.commissionRequests[productID] = requests
+    end
     for _, record in pairs((NS.MerchantReputationData and NS.MerchantReputationData.recordsByItemID) or {}) do
         if type(record) == "table" and record.verified == true and record.requirementsVerified == true and
             record.category == "crates" and type(record.requirements) == "table" then
-            addNestedRequirement(record.requirements, index.demands, 0)
+            addNestedRequirement(record.requirements, index.demands, index.crateRequests, record.itemID, 0)
         end
     end
 
     for professionID, profession in pairs(index.professions) do
         local neededItems, neededOutputs, queue, queued = {}, {}, {}, {}
         for _, recipe in ipairs(profession.recipes or {}) do
-            if recipe.canSkillUp or (recipe.relativeDifficulty and recipe.relativeDifficulty ~= "gray") or not recipe.learned then
+            if recipe.outputItemID and (recipe.canSkillUp or (recipe.relativeDifficulty and recipe.relativeDifficulty ~= "gray") or not recipe.learned) then
                 if not queued[recipe.outputItemID] then
                     queued[recipe.outputItemID] = true
                     queue[#queue + 1] = recipe.outputItemID
@@ -304,11 +379,15 @@ function NS.GetComponentUtilityInfo(itemID, context)
         professions = professions,
         recipes = uses,
         demands = demand,
+        questObjectives = index.questObjectives[itemID] or {},
+        commissionRequests = index.commissionRequests[itemID] or {},
+        crateRequests = index.crateRequests[itemID] or {},
         learnedUse = learnedUse,
         professionUse = professionUse,
         usefulForProgression = usefulForProgression,
         identifiedDemand = identifiedDemand,
         catalogComplete = index.catalogComplete,
+        catalogSourceBuild = index.catalogSourceBuild,
         stale = NS.GetComponentUtilitySnapshot().stale,
         canRecommendAuction = state == "no_remaining_use_identified",
         reason = state == "useful" and "Une utilisation est identifiée dans les données vérifiées." or
