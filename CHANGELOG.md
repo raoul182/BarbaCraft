@@ -1,5 +1,15 @@
 # Changelog / Historique
 
+## 0.5.0-alpha13-dev.1
+
+- Création d’un index inverse de recettes par composant, alimenté en lots depuis les API du client Forever lorsque le joueur ouvre une profession. Les entrées restent liées au build du client et sont stockées dans `BarbaCraftDB.componentUtility`.
+- Ajout d’icônes d’usage aux infobulles natives GameTooltip et ItemRefTooltip, sans modifier leurs lignes natives. Les usages de recette, quêtes, commissions et caisses identifiés sont affichés sans espace réservé.
+- Ajout d’une fenêtre de détail détachable avec recettes par métier, défilement indépendant limité à trois lignes visibles et état appris/non appris. Le gestionnaire Alt + clic gauche écoute `GLOBAL_MOUSE_UP` sans annuler l’événement natif; la validation des interactions en jeu reste à faire.
+- Ajout d’un analyseur de chaîne indirecte et de trois états d’utilité. Le conseil de revente reste désactivé tant que les couvertures quêtes, commissions, caisses, apparences, recettes indirectes et vendabilité ne sont pas toutes confirmées.
+- Le catalogue de l’alpha12 ne contient pas les seuils de métier ni les associations d’apparence nécessaires pour conclure à l’inutilité. Ces valeurs ne sont pas déduites d’absences dans un snapshot partiel.
+- Ajout des suites de tests de l’analyse et des infobulles; le lanceur accepte un binaire Lua/LuaJIT explicite.
+- Pas encore validé en jeu. La collecte complète, la personnalisation par état de quête/apparence, la vendabilité et les interactions Alt + clic restent à valider avant d’activer l’icône Hôtel des ventes.
+
 ## 0.5.0-alpha12
 
 - Séparation stricte des indicateurs de demandes en trois index : objectifs d’objets de quêtes classiques (point d’exclamation), produits de commissions (tabard) et composants de caisses détournées (icône native de caisse). Les demandes de caisse ne déclenchent plus le tabard; les quêtes de commission n’activent pas le point d’exclamation.

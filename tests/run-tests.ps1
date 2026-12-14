@@ -1,14 +1,22 @@
+param([string]$LuaExecutable)
 $ErrorActionPreference = 'Stop'
-$lua = Get-Command lua -ErrorAction SilentlyContinue
-if (-not $lua) { throw 'Lua 5.1-compatible interpreter not found. Install nothing automatically; run the test files with your existing Lua interpreter.' }
+if ($LuaExecutable) {
+    if (-not (Test-Path -LiteralPath $LuaExecutable -PathType Leaf)) { throw "Lua interpreter not found: $LuaExecutable" }
+    $luaPath = (Resolve-Path -LiteralPath $LuaExecutable).Path
+} else {
+    $lua = Get-Command lua -ErrorAction SilentlyContinue
+    if (-not $lua) { $lua = Get-Command luajit -ErrorAction SilentlyContinue }
+    if (-not $lua) { throw 'Lua 5.1-compatible interpreter not found. Install nothing automatically; pass -LuaExecutable with an existing Lua or LuaJIT binary.' }
+    $luaPath = $lua.Source
+}
 
 $testFiles = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '.') -Filter 'Test*.lua' -File | Sort-Object Name)
-if ($testFiles.Count -ne 14) { throw "Expected 14 test suites, found $($testFiles.Count)." }
+if ($testFiles.Count -ne 17) { throw "Expected 17 test suites, found $($testFiles.Count)." }
 $repo = Split-Path -Parent $PSScriptRoot
 Push-Location $repo
 try {
     foreach ($test in $testFiles) {
-        & $lua.Source $test.FullName
+        & $luaPath $test.FullName
         if ($LASTEXITCODE -ne 0) { throw "Test suite failed: $($test.Name)" }
     }
 } finally {

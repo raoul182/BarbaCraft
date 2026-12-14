@@ -1,0 +1,59 @@
+local frames, timers = {}, {}
+CreateFrame = function()
+    local frame = { events = {}, scripts = {} }
+    function frame:RegisterEvent(event) self.events[event] = true end
+    function frame:SetScript(name, callback) self.scripts[name] = callback end
+    frames[#frames + 1] = frame
+    return frame
+end
+C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+GetBuildInfo = function() return "1.60.1", "71346" end
+Enum = { TradeskillRelativeDifficulty = { Orange = 1, Yellow = 2, Green = 3, Gray = 4 } }
+C_TradeSkillUI = {
+    GetBaseProfessionInfo = function() return { skillLineID = 171, name = "Cuisine", skillLevel = 120 } end,
+    GetTradeSkillTexture = function() return "Interface\\Icons\\Trade_Cooking" end,
+    GetAllRecipeIDs = function() return { 777 } end,
+    GetRecipeInfo = function() return { outputItemID = 500, name = "Plat", learned = false, canSkillUp = true, relativeDifficulty = 1, maxTrivialLevel = 200 } end,
+    GetRecipeSchematic = function() return { outputItemID = 500, reagentSlotSchematics = {
+        { required = true, quantityRequired = 2, reagents = { { itemID = 12203 }, { itemID = 12204 } } },
+    } } end,
+    GetAllProfessionTradeSkillLines = function() return { 171 } end,
+}
+SlashCmdList = {}
+BarbaCraftDB = {}
+local namespace = { RecipeDemandData = { classicQuestItems = {}, commissions = {} }, MerchantReputationData = { recordsByItemID = {} } }
+assert(loadfile("ComponentUtility.lua"))("BarbaCraft", namespace)
+assert(loadfile("ComponentUtilityScanner.lua"))("BarbaCraft", namespace)
+local scanner = frames[#frames]
+scanner.scripts.OnEvent(scanner, "TRADE_SKILL_SHOW")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+local status = namespace.GetComponentUtilityScanStatus()
+assert(status.professions == 1 and status.recipes == 1, "opening a profession indexes its complete recipe list")
+local stored = BarbaCraftDB.componentUtility.professions[171].recipes[1]
+assert(stored.learned == false and stored.relativeDifficulty == "orange", "unlearned recipes and native difficulty are indexed")
+assert(stored.reagents[1].itemID == 12203 and stored.reagents[2].itemID == 12204 and
+    stored.reagents[1].quantity == 2, "all reagent alternatives and exact quantities are indexed")
+
+C_TradeSkillUI.GetRecipeSchematic = function() return { outputItemID = 500, reagentSlotSchematics = {} } end
+scanner.scripts.OnEvent(scanner, "NEW_RECIPE_LEARNED")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+assert(#BarbaCraftDB.componentUtility.professions[171].recipes == 1,
+    "an incomplete refresh never replaces the last complete scan")
+
+C_TradeSkillUI.GetAllRecipeIDs = function() return { 777, 778 } end
+C_TradeSkillUI.GetRecipeInfo = function(recipeID)
+    return { outputItemID = recipeID == 777 and 500 or 501, name = "Plat " .. recipeID,
+        learned = recipeID == 777, canSkillUp = true, relativeDifficulty = 1, maxTrivialLevel = 200 }
+end
+C_TradeSkillUI.GetRecipeSchematic = function(recipeID)
+    if recipeID == 777 then return { outputItemID = 500, reagentSlotSchematics = {
+        { required = true, quantityRequired = 2, reagents = { { itemID = 12203 } } },
+    } } end
+    return { outputItemID = 501, reagentSlotSchematics = {} }
+end
+scanner.scripts.OnEvent(scanner, "NEW_RECIPE_LEARNED")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+local refreshed = BarbaCraftDB.componentUtility.professions[171].recipes
+assert(#refreshed == 2 and #refreshed[2].reagents == 0,
+    "a recipe with no component slots is counted without making the profession scan incomplete")
+print("TestComponentUtilityScanner.lua: all assertions passed")

@@ -30,6 +30,8 @@ Aucune dépendance externe n'est requise. Les données de personnage sont enregi
 - [Historique des versions](CHANGELOG.md)
 - [Validation en jeu de l’alpha12 et limites](docs/ALPHA12_GAME_VALIDATION.md)
 - [Provenance des relations de quête alpha12](docs/ALPHA12_DATA_SOURCES.md)
+- [État actuel du projet](PROJECT_STATE.md)
+- [Architecture et couverture de l’analyse de composants](docs/COMPONENT_UTILITY.md)
 - Les tests Lua se trouvent dans `tests/` et peuvent être lancés avec Lua 5.1 depuis la racine du dépôt.
 
 Cette préversion alpha est fournie sans garantie. Aucun fichier de licence n'est inclus.
@@ -61,6 +63,8 @@ No external dependencies are required. Character data is stored by WoW in local 
 - [Version history](CHANGELOG.md)
 - [Alpha12 in-game validation and known limits](docs/ALPHA12_GAME_VALIDATION.md)
 - [Alpha12 quest-relation provenance](docs/ALPHA12_DATA_SOURCES.md)
+- [Current project state](PROJECT_STATE.md)
+- [Component-utility analysis coverage](docs/COMPONENT_UTILITY.md)
 - Lua tests are in `tests/` and can be run with Lua 5.1 from the repository root.
 
 This alpha prerelease is provided without warranty. No license file is included.

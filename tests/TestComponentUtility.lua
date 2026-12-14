@@ -1,0 +1,68 @@
+GetBuildInfo = function() return "1.60.1", "71346" end
+local namespace = {
+    RecipeDemandData = { classicQuestItems = { [999] = true }, commissions = { [900] = 9000 } },
+    MerchantReputationData = { recordsByItemID = {} },
+}
+C_TradeSkillUI = { GetAllProfessionTradeSkillLines = function() return { 101, 202 } end }
+BarbaCraftDB = {}
+assert(loadfile("ComponentUtility.lua"))("BarbaCraft", namespace)
+
+assert(namespace.StoreComponentUtilityProfession(101, "Cuisine", 150, {
+    { recipeID = 1, outputItemID = 500, name = "Plat de progression", learned = true, canSkillUp = true,
+        relativeDifficulty = "orange", orangeAt = 120, yellowAt = 160, greenAt = 180, grayAt = 200,
+        reagents = { { itemID = 100, quantity = 2 } } },
+}, true), "complete practiced-profession scan is stored")
+assert(namespace.StoreComponentUtilityProfession(202, "Travail du cuir", 300, {
+    { recipeID = 2, outputItemID = 100, name = "Composant intermédiaire", learned = true, canSkillUp = false,
+        relativeDifficulty = "gray", reagents = { { itemID = 12203, quantity = 3 } } },
+    { recipeID = 3, outputItemID = 600, name = "Recette non apprise", learned = false, canSkillUp = false,
+        reagents = { { itemID = 700, quantity = 1 } } },
+}, true), "second complete scan is stored")
+
+local wolfMeat = namespace.GetComponentUtilityInfo(12203, { practicedProfessions = { [101] = true } })
+assert(wolfMeat.state == "useful" and wolfMeat.usefulForProgression,
+    "an intermediate ingredient is useful when it feeds a component needed by an orange recipe")
+assert(wolfMeat.professions[1].name == "Travail du cuir", "non-practiced professions remain informative")
+
+local otherProfession = namespace.GetComponentUtilityInfo(12203)
+assert(otherProfession.state == "indeterminate" and not otherProfession.usefulForProgression,
+    "a recipe in a non-practiced profession does not automatically become the character's progression need")
+assert(not otherProfession.canRecommendAuction, "an incomplete personal analysis never recommends auctioning")
+
+local knownQuest = namespace.GetComponentUtilityInfo(999)
+assert(knownQuest.state == "useful" and knownQuest.demands.quest, "a positive quest relationship is retained")
+local knownCommission = namespace.GetComponentUtilityInfo(9000)
+assert(knownCommission.state == "useful" and knownCommission.demands.commission, "a positive commission product is retained")
+
+local completeNegativeContext = {
+    practicedProfessions = {}, questCoverageComplete = true, commissionCoverageComplete = true,
+    crateCoverageComplete = true, transmogCoverageComplete = true, indirectCoverageComplete = true,
+    auctionSellable = true, questNeed = false, commissionNeed = false, crateNeed = false,
+    uncollectedAppearance = false,
+}
+local noKnownUses = namespace.GetComponentUtilityInfo(8000, completeNegativeContext)
+assert(noKnownUses.state == "no_remaining_use_identified" and noKnownUses.canRecommendAuction,
+    "only a complete negative analysis can enable a sale recommendation")
+local incomplete = namespace.GetComponentUtilityInfo(8001, {
+    practicedProfessions = {}, questCoverageComplete = true, commissionCoverageComplete = true,
+    crateCoverageComplete = true, transmogCoverageComplete = false, indirectCoverageComplete = true,
+    auctionSellable = true, questNeed = false, commissionNeed = false, crateNeed = false,
+    uncollectedAppearance = false,
+})
+assert(incomplete.state == "indeterminate" and not incomplete.canRecommendAuction,
+    "an appearance-coverage gap prevents an auction recommendation")
+
+local orangeRanges = namespace.MergeComponentOrangeRanges({
+    { orangeAt = 100, yellowAt = 120 }, { orangeAt = 110, yellowAt = 130 },
+    { orangeAt = 130, yellowAt = 141 }, { orangeAt = 150, yellowAt = 160 },
+    { orangeAt = 0, yellowAt = 10 },
+})
+assert(#orangeRanges == 2 and orangeRanges[1].first == 100 and orangeRanges[1].last == 140 and
+    orangeRanges[2].first == 150 and orangeRanges[2].last == 159,
+    "overlapping/consecutive orange ranges merge while skill gaps remain distinct")
+
+local rejected = namespace.StoreComponentUtilityProfession(101, "Cuisine", 150, {
+    { recipeID = 9, outputItemID = 9, reagents = { { itemID = 12203, quantity = 0 } } },
+}, true)
+assert(not rejected, "malformed or missing quantities never enter the index")
+print("TestComponentUtility.lua: all assertions passed")
