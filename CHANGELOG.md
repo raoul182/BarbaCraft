@@ -1,5 +1,15 @@
 # Changelog / Historique
 
+## 0.5.0-alpha13-dev.4
+
+- Correction des infobulles sans icônes de métier : les professions non apprises ne fournissent pas toujours de texture via l’API. BarbaCraft conserve d’abord l’icône du client puis emploie les textures natives classiques connues en repli, y compris Dépeçage. Les marqueurs restent sur une seule ligne cumulative, sans doublons ni texte, et le conseil Hôtel des ventes reste désactivé.
+- Correction du chargement des objets : `C_Item.GetItemInfo` est lu selon son retour natif en valeurs multiples, dont l’icône en dixième position. `GetItemNameByID`, la demande différée et `GET_ITEM_INFO_RECEIVED` alimentent l’affichage lorsque les données arrivent. Les réponses périmées ne modifient pas la sélection active et les requêtes partagées ne sont pas supprimées lors d’un changement d’objet.
+- Les lignes de recette affichent les noms/icônes localisés après chargement, avec plages orange, jaune, verte et grise distinctes; les lignes restent triées de façon déterministe et trois sont visibles avant défilement indépendant.
+- Les sections d’analyse et Réputation des marchands reprennent les cadres encastrés, barres de métier, polices, champ de recherche et surbrillance Blizzard. Les formulations joueur sont simplifiées; les identifiants et diagnostics restent dans la documentation.
+- Ajout de traductions françaises confirmées pour les factions, zones et l’Éclaireur Raroul. Le catalogue conserve les 89 utilisations du cuir moyen, notamment la recette de Dépeçage 1262985 (3 composants); acquisition par dépeçage et consommation par recette restent des relations distinctes.
+- Ajout de tests de retour tuple asynchrone, icône de cuir moyen avec API de texture indisponible, présence des cinq métiers, seuils, coexistence d’un autre callback d’infobulle et gabarits natifs. L’index tooltip met en cache les professions et demandes pour éviter de rescanner les recettes à chaque survol.
+- Le dump public Forever disponible reste en 1.60.1.71346 face au client installé 1.60.1.71427; aucune différence postérieure n’est inventée. Les tests automatisés ne remplacent pas le rendu, taint ou raccourcis à vérifier en jeu.
+
 ## 0.5.0-alpha13-dev.3
 
 - Ajout d’un catalogue numérique Forever issu de LibProfessionDB 1.10.2 (licence MIT), épinglé au DBC 1.60.1.71346 : 2 242 recettes visibles, 12 métiers, 7 358 liens composant-recette et 537 composants distincts. Les lignes sans produit gardent un produit inconnu; les sorts masqués par le client sont écartés.

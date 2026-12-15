@@ -5,10 +5,37 @@ local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 local AUCTION_ICON = "Interface\\AuctionFrame\\UI-AuctionFrame-Auctioneer"
 local CRATE_ICON_ITEM = 248682
 local TIP_TYPES = Enum and Enum.TooltipDataType
+local PROFESSION_ICON_FALLBACKS = {
+    [129] = 135966, -- First Aid
+    [164] = 136241, -- Blacksmithing
+    [171] = 136240, -- Alchemy
+    [182] = 136246, -- Herbalism
+    [185] = 136248, -- Mining
+    [197] = 136249, -- Tailoring
+    [202] = 136243, -- Engineering
+    [333] = 136244, -- Enchanting
+    [356] = 136245, -- Fishing
+    [393] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", -- Skinning
+    [165] = 133611, -- Leatherworking
+}
+local PROFESSION_FRENCH_NAMES = {
+    [129] = "Premiers soins",
+    [164] = "Forge",
+    [165] = "Travail du cuir",
+    [171] = "Alchimie",
+    [182] = "Herboristerie",
+    [185] = "Minage",
+    [197] = "Couture",
+    [202] = "Ingénierie",
+    [333] = "Enchantement",
+    [356] = "Pêche",
+    [393] = "Dépeçage",
+}
 local detailFrame, detailContent, detailHeaderIcon
 local detailGeneration, activeItemID = 0, nil
 local detailLabelPool, activeDetailLabels, nextDetailLabel = {}, {}, 0
 local pendingItemData, requestedItemData = {}, {}
+local itemDataCache = {}
 local detailFramePools, detailFrameUsage = {}, {}
 
 local function acquireDetailFrame(role, frameType, parent, template)
@@ -67,33 +94,38 @@ local function professionIconFor(profession)
     local path = texturePath(profession.icon)
     if path then return path end
     if C_TradeSkillUI and type(C_TradeSkillUI.GetTradeSkillTexture) == "function" then
-        local ok, texture = pcall(C_TradeSkillUI.GetTradeSkillTexture, profession.id)
-        if ok then return texturePath(texture) end
+        local path = texturePath(C_TradeSkillUI.GetTradeSkillTexture(profession.id))
+        if path then return path end
     end
-    return nil
+    return texturePath(PROFESSION_ICON_FALLBACKS[profession.id])
 end
 
 local function iconLine(itemID)
-    local info = NS.GetComponentUtilityInfo and NS.GetComponentUtilityInfo(itemID) or nil
+    local info = NS.GetComponentUtilityTooltipInfo and NS.GetComponentUtilityTooltipInfo(itemID)
+    if not info then info = NS.GetComponentUtilityInfo and NS.GetComponentUtilityInfo(itemID) or nil end
     if not info then return nil end
     local icons, seen = {}, {}
-    for _, profession in ipairs(info.professions or {}) do
-        local texture = professionIconFor(profession)
-        if texture and not seen["p:" .. profession.id] then
-            seen["p:" .. profession.id] = true
+    local function append(texture)
+        texture = texturePath(texture)
+        if texture and not seen[texture] then
+            seen[texture] = true
             icons[#icons + 1] = texture
         end
     end
-    if demandHas(info, "quest") then icons[#icons + 1] = QUEST_ICON end
+    for _, profession in ipairs(info.professions or {}) do
+        local texture = professionIconFor(profession)
+        append(texture)
+    end
+    if demandHas(info, "quest") then append(QUEST_ICON) end
     if demandHas(info, "commission") and NS.GetMerchantReputationFactionTabardIcon then
         local tabard = texturePath(NS.GetMerchantReputationFactionTabardIcon())
-        if tabard then icons[#icons + 1] = tabard end
+        append(tabard)
     end
     if demandHas(info, "crate") then
         local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(CRATE_ICON_ITEM)
-        icons[#icons + 1] = texturePath(icon) or "Interface\\Icons\\INV_Misc_Crate_01"
+        append(texturePath(icon) or "Interface\\Icons\\INV_Misc_Crate_01")
     end
-    if info.canRecommendAuction then icons[#icons + 1] = AUCTION_ICON end
+    if info.canRecommendAuction then append(AUCTION_ICON) end
     if #icons == 0 then return nil end
     local markup = {}
     for _, texture in ipairs(icons) do markup[#markup + 1] = iconMarkup(texture) end
@@ -115,15 +147,38 @@ end
 
 local function itemQualityName(itemID, onLoaded)
     local name, link, quality, icon
-    if C_Item and type(C_Item.GetItemInfo) == "function" then
-        local info = C_Item.GetItemInfo(itemID)
-        if type(info) == "table" then
-            name, link, quality, icon = info.itemName or info.name, info.itemLink, info.itemQuality or info.quality, info.icon
-        end
-    elseif type(GetItemInfo) == "function" then
-        name, link, quality, _, _, _, _, _, _, icon = GetItemInfo(itemID)
+    local cached = itemDataCache[itemID]
+    if cached then
+        name, link, quality, icon = cached.name, cached.link, cached.quality, cached.icon
     end
-    if not name and onLoaded and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+    if C_Item and type(C_Item.GetItemInfo) == "function" then
+        if not name or not icon then
+            local values = { C_Item.GetItemInfo(itemID) }
+            if type(values[1]) == "table" then
+                local info = values[1]
+                name = name or info.itemName or info.name
+                link = link or info.itemLink or info.hyperlink
+                quality = quality or info.itemQuality or info.quality
+                icon = icon or info.icon or info.itemTexture
+            else
+                name = name or values[1]
+                link = link or values[2]
+                quality = quality or values[3]
+                icon = icon or values[10]
+            end
+        end
+    end
+    if not name and C_Item and type(C_Item.GetItemNameByID) == "function" then
+        name = C_Item.GetItemNameByID(itemID)
+    end
+    if not name and type(GetItemInfo) == "function" then
+        local values = { GetItemInfo(itemID) }
+        name, link, quality, icon = values[1], values[2], values[3], values[10]
+    end
+    if name or icon then
+        itemDataCache[itemID] = { name = name, link = link, quality = quality, icon = icon }
+    end
+    if (not name or not icon) and onLoaded and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
         local callbacks = pendingItemData[itemID] or {}
         callbacks[#callbacks + 1] = { generation = detailGeneration, selectedItemID = activeItemID, callback = onLoaded }
         pendingItemData[itemID] = callbacks
@@ -140,6 +195,10 @@ local function flushItemData(itemID, success)
     requestedItemData[itemID] = nil
     local callbacks = pendingItemData[itemID]
     pendingItemData[itemID] = nil
+    if success == true then
+        -- Re-read the item API after the client reports the data is available.
+        itemQualityName(itemID)
+    end
     for _, request in ipairs(callbacks or {}) do
         if request.generation == detailGeneration and request.selectedItemID == activeItemID and
             detailFrame and detailFrame:IsShown() then
@@ -166,7 +225,7 @@ local function localizedProfessionName(professionID, fallback)
         local name = C_TradeSkillUI.GetTradeSkillDisplayName(professionID)
         if type(name) == "string" and name ~= "" then return name end
     end
-    return fallback or "Métier"
+    return PROFESSION_FRENCH_NAMES[professionID] or fallback or "Métier"
 end
 
 local function itemTexture(itemID)
@@ -236,7 +295,7 @@ end
 
 local function itemDemandRow(prefix, itemID, quantity, confidence)
     local suffix = quantity and (" × " .. quantity) or " · quantité inconnue"
-    if confidence == "partial" then suffix = suffix .. " · association partielle" end
+    if confidence == "partial" then suffix = suffix .. " · lien à confirmer" end
     local row = { text = prefix .. " — Chargement…" .. suffix }
     local generation, selectedItem = detailGeneration, activeItemID
     row.resolve = function(label)
@@ -253,17 +312,19 @@ local function makeRecipeRows(parent, uses, materialItemID)
     table.sort(uses, function(a, b)
         local aLevel, bLevel = a.recipe.skillRequired or math.huge, b.recipe.skillRequired or math.huge
         if aLevel ~= bLevel then return aLevel < bLevel end
-        return (a.recipe.name or "") < (b.recipe.name or "")
+        local aOutput, bOutput = a.recipe.outputItemID or math.huge, b.recipe.outputItemID or math.huge
+        if aOutput ~= bOutput then return aOutput < bOutput end
+        return (a.recipe.recipeID or math.huge) < (b.recipe.recipeID or math.huge)
     end)
     local view = acquireDetailFrame("recipeScroll", "ScrollFrame", parent, "UIPanelScrollFrameTemplate")
     view:SetPoint("TOPLEFT", parent, "TOPLEFT", 22, -28)
-    view:SetSize(570, 66)
+    view:SetSize(570, 108)
     view:EnableMouseWheel(true)
     local content = acquireDetailFrame("recipeContent", "Frame", view)
-    content:SetSize(540, math.max(66, #uses * 22))
+    content:SetSize(540, math.max(108, #uses * 36))
     view:SetScrollChild(content)
     view:SetVerticalScroll(0)
-    view:SetScript("OnMouseWheel", function(self, delta) scrollSetRange(self, content, -delta * 22) end)
+    view:SetScript("OnMouseWheel", function(self, delta) scrollSetRange(self, content, -delta * 36) end)
     parent.__recipeScroll = view
     local nativeBar = view.ScrollBar
     if nativeBar then nativeBar:SetShown(#uses > 3) end
@@ -278,12 +339,13 @@ local function makeRecipeRows(parent, uses, materialItemID)
     for i, use in ipairs(uses) do
         local recipe = use.recipe
         local line = acquireDetailFrame("recipeRow", "Frame", content)
-        line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * 22)
-        line:SetSize(535, 22)
+        line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * 36)
+        line:SetSize(535, 36)
         local icon = line.__itemIcon
         if not icon then icon = line:CreateTexture(nil, "ARTWORK"); line.__itemIcon = icon end
         icon:Show()
         icon:SetSize(16, 16)
+        icon:ClearAllPoints()
         icon:SetPoint("LEFT", line, "LEFT", 0, -2)
         if recipe.outputItemID then icon:SetTexture(itemTexture(recipe.outputItemID)) else icon:SetTexture(nil) end
         if recipe.outputItemID then
@@ -298,16 +360,20 @@ local function makeRecipeRows(parent, uses, materialItemID)
         local label = line.__label
         if not label then label = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); line.__label = label end
         label:Show()
-        label:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+        label:ClearAllPoints()
+        label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 5, -1)
         label:SetWidth(505)
+        label:SetHeight(19)
         label:SetJustifyH("LEFT")
-        local difficultyText
-        if recipe.orangeAt or recipe.yellowAt or recipe.greenAt or recipe.grayAt then
-            difficultyText = ("|cffff8040O %s|r |cffffff00J %s|r |cff00ff00V %s|r |cff808080G %s|r")
-                :format(recipe.orangeAt or "?", recipe.yellowAt or "?", recipe.greenAt or "?", recipe.grayAt or "?")
-        else
-            difficultyText = "Seuils inconnus"
-        end
+        local ranges = line.__ranges
+        if not ranges then ranges = line:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); line.__ranges = ranges end
+        ranges:Show()
+        ranges:ClearAllPoints()
+        ranges:SetPoint("TOPLEFT", icon, "BOTTOMLEFT", 0, -1)
+        ranges:SetWidth(535)
+        ranges:SetHeight(16)
+        ranges:SetJustifyH("LEFT")
+        local difficultyText = NS.FormatComponentRecipeRanges and NS.FormatComponentRecipeRanges(recipe) or "Progression inconnue"
         local learned = recipe.learned == true and "Apprise" or recipe.learned == false and "Non apprise" or "À vérifier"
         local quantity = tostring(use.quantity or "?")
         local outputUnavailable = false
@@ -322,14 +388,15 @@ local function makeRecipeRows(parent, uses, materialItemID)
                 outputName = C_Spell and type(C_Spell.GetSpellName) == "function" and C_Spell.GetSpellName(recipe.recipeID) or nil
                 outputName = outputName or "Recette sans objet fabriqué identifié"
             end
-            local text = outputName .. " · " .. quantity .. " × " .. materialName .. "  ·  " .. difficultyText .. "  ·  " .. learned
+            local text = outputName .. " · " .. quantity .. " × " .. materialName
             if recipe.outputItemID and quality and quality.r then
                 local rr, gg, bb = math.floor(quality.r * 255), math.floor(quality.g * 255), math.floor(quality.b * 255)
-                label:SetText(("|cff%02x%02x%02x%s|r · %s × %s  ·  %s  ·  %s")
-                    :format(rr, gg, bb, outputName, quantity, materialName, difficultyText, learned))
+                label:SetText(("|cff%02x%02x%02x%s|r · %s × %s")
+                    :format(rr, gg, bb, outputName, quantity, materialName))
             else
                 label:SetText(text)
             end
+            ranges:SetText(difficultyText .. "  ·  " .. learned)
         end
         line.RefreshName = refreshName
         label:SetText((recipe.outputItemID and "Chargement…" or "Recette") .. " · " .. quantity .. " × " .. materialName)
@@ -383,7 +450,6 @@ local function populateDetail(itemID)
     ensureDetailFrame()
     detailGeneration = detailGeneration + 1
     activeItemID = itemID
-    pendingItemData, requestedItemData = {}, {}
     resetDetailContent()
     local info = NS.GetComponentUtilityInfo(itemID)
     detailFrame.itemID = itemID
@@ -419,11 +485,25 @@ local function populateDetail(itemID)
     end
     local groups = {}
     for id, group in pairs(grouped) do group.id = id; groups[#groups + 1] = group end
-    table.sort(groups, function(a, b) return (a.profession.professionName or "") < (b.profession.professionName or "") end)
+    table.sort(groups, function(a, b)
+        return localizedProfessionName(a.id, a.profession.professionName) < localizedProfessionName(b.id, b.profession.professionName)
+    end)
     for _, group in ipairs(groups) do
         local category = acquireDetailFrame("category", "Frame", detailContent)
         category:SetPoint("TOPLEFT", detailContent, "TOPLEFT", 0, -y)
-        category:SetSize(590, 104)
+        category:SetSize(590, 148)
+        local categoryBackdrop = category.__backdrop
+        if not categoryBackdrop then
+            categoryBackdrop = category:CreateTexture(nil, "BACKGROUND")
+            category.__backdrop = categoryBackdrop
+        end
+        categoryBackdrop:Show()
+        categoryBackdrop:ClearAllPoints()
+        categoryBackdrop:SetPoint("TOPLEFT", category, "TOPLEFT", 4, -1)
+        categoryBackdrop:SetPoint("BOTTOMRIGHT", category, "BOTTOMRIGHT", -4, 1)
+        categoryBackdrop:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar")
+        categoryBackdrop:SetTexCoord(0.1, 0.9, 0, 0.6)
+        categoryBackdrop:SetVertexColor(0.85, 0.64, 0.22, 0.3)
         local professionName = localizedProfessionName(group.id, group.profession.professionName)
         local skill = professionLevel(group.id)
         local skillText = skill and (" (%d)"):format(skill) or ""
@@ -431,40 +511,30 @@ local function populateDetail(itemID)
         if not iconObject then iconObject = category:CreateTexture(nil, "ARTWORK"); category.__professionIcon = iconObject end
         iconObject:Show()
         iconObject:SetSize(18, 18)
+        iconObject:ClearAllPoints()
         iconObject:SetPoint("TOPLEFT", category, "TOPLEFT", 8, -4)
         iconObject:SetTexture(professionIconFor({ id = group.id, icon = group.profession.professionIcon }))
-        local orangeRanges = NS.MergeComponentOrangeRanges and NS.MergeComponentOrangeRanges(group.uses and (function()
-            local values = {}
-            for _, use in ipairs(group.uses) do values[#values + 1] = use.recipe end
-            return values
-        end)() or {}) or {}
-        local rangeLabel = ""
-        if #orangeRanges > 0 then
-            local parts = {}
-            for _, range in ipairs(orangeRanges) do parts[#parts + 1] = ("%d–%d"):format(range.first, range.last) end
-            rangeLabel = " (" .. table.concat(parts, ", ") .. ")"
-        end
         local title = category.__title
         if not title then title = category:CreateFontString(nil, "OVERLAY", "GameFontNormal"); category.__title = title end
         title:Show()
         title:ClearAllPoints()
         title:SetPoint("LEFT", iconObject, "RIGHT", 6, 0)
-        title:SetText(professionName .. skillText .. rangeLabel)
+        title:SetText(professionName .. skillText)
         title:SetWidth(480)
         title:SetJustifyH("LEFT")
         local toggle = acquireDetailFrame("categoryToggle", "Button", category, "UIPanelButtonTemplate")
-        toggle:SetSize(60, 20)
+        toggle:SetSize(72, 22)
         toggle:SetPoint("TOPRIGHT", category, "TOPRIGHT", -4, -2)
         toggle:SetText("Replier")
         local collapsed = false
         makeRecipeRows(category, group.uses, itemID)
         toggle:SetScript("OnClick", function(button)
             collapsed = not collapsed
-            category:SetHeight(collapsed and 26 or 104)
+            category:SetHeight(collapsed and 30 or 148)
             category.__recipeScroll:SetShown(not collapsed)
             button:SetText(collapsed and "Déplier" or "Replier")
         end)
-        y = y + 108
+        y = y + 152
     end
     local demandRows = {}
     local demands = info and info.demands or {}

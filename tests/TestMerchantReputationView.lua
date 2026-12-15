@@ -14,11 +14,14 @@ local function newObject()
     function object:EnableMouseWheel() end
     function object:SetAutoFocus() end
     function object:SetTextInsets() end
-    function object:SetFontObject() end
+    function object:SetFontObject(value) self.font = value end
     function object:SetJustifyH() end
     function object:SetJustifyV() end
     function object:SetWordWrap() end
     function object:SetColorTexture() end
+    function object:SetVertexColor(...) self.vertexColor = { ... } end
+    function object:SetBlendMode(value) self.blendMode = value end
+    function object:SetAlpha(value) self.alpha = value end
     function object:SetSize(width, height) self.width, self.height = width, height end
     function object:SetTexture(value) self.texture = value end
     function object:SetTexCoord() end
@@ -37,13 +40,14 @@ local function newObject()
     function object:SetScrollChild(child) self.scrollChild = child end
     function object:UpdateScrollChildRect() end
     function object:CreateTexture() return newObject() end
-    function object:CreateFontString() return newObject() end
+    function object:CreateFontString(_, _, font) local label = newObject(); label.font = font; return label end
     return object
 end
 
-CreateFrame = function(_, _, parent)
+CreateFrame = function(_, _, parent, template)
     local object = newObject()
     object.parent = parent
+    object.template = template
     objects[#objects + 1] = object
     return object
 end
@@ -70,6 +74,9 @@ assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -72,
 local view = namespace.MerchantReputationView
 assert(frame.parent == parent, "the page is an independently owned sibling of the native profession page")
 assert(view.leftTitle.text == "Commissions et caisses", "the module title is not repeated in the list column")
+assert(view.left.template == "InsetFrameTemplate" and view.right.template == "InsetFrameTemplate",
+    "merchant list and detail panes use native Blizzard inset frames")
+assert(view.search.template == "SearchBoxTemplate", "merchant search uses the native search box styling")
 view:SetEntries({}, {}, nil)
 view:Show()
 assert(view.frame.shown, "the BarbaCraft page appears")
@@ -78,6 +85,8 @@ assert(not view.frame.shown, "the BarbaCraft page hides")
 assert(view.headers.orders and view.headers.crates, "both collapsible categories are created")
 assert(view.headers.orders.Text.text:find("Commissions d'artisans", 1, true), "commission category uses the requested player-facing label")
 assert(view.headers.crates.Text.text:find("Caisses détournées", 1, true), "crate category identifies the diverted crates")
+assert(view.headers.orders.Bar.texture == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" and
+    view.headers.orders.Text.font == "Number14FontWhite", "merchant categories use native skill bars and font conventions")
 assert(view.detailBody.text:find("quantités inconnues restent distinctes de zéro", 1, true), "detail placeholder preserves unknown bank state in player-facing language")
 local record = {
     itemID = 123, name = "Commission d'artisan : Commande test", icon = 1,

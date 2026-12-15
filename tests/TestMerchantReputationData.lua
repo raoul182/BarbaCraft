@@ -88,7 +88,7 @@ assert(ogreWrit.requirements[1].alternatives[1][1].itemID == 3391,
     "the Ogre Strength writ requests item 3391, not Greater Agility item 9187")
 local shouldersWrit = namespace.GetMerchantReputationRecord(264096)
 assert(shouldersWrit.verified and shouldersWrit.questID == 94296 and shouldersWrit.requirements[1].alternatives[1][1].itemID == 8210)
-assert(shouldersWrit.reputation == nil and shouldersWrit.deliveryNPC == "Scout Raroul",
+assert(shouldersWrit.reputation == nil and shouldersWrit.deliveryNPC == "Éclaireur Raroul",
     "conflicting quest and post-hotfix rank rewards are not shown as verified")
 local beltWrit = namespace.GetMerchantReputationRecord(264109)
 assert(beltWrit.verified and beltWrit.questID == 94309 and beltWrit.requirements[1].alternatives[1][1].itemID == 4329)

@@ -141,9 +141,8 @@ function NS.RefreshVisibleRows(refreshNative)
     if not scrollBox or type(scrollBox.ForEachFrame) ~= "function" then return end
 
     if not scrollBox.__BarbaCraftScrollHooked and type(scrollBox.HookScript) == "function" then
-        scrollBox.__BarbaCraftScrollHooked = true
         local lastScan = 0
-        local updateHookOK = pcall(scrollBox.HookScript, scrollBox, "OnUpdate", function(box)
+        local callOK, hookInstalled = pcall(scrollBox.HookScript, scrollBox, "OnUpdate", function(box)
             local updateOK = pcall(function()
                 local now = GetTime and GetTime() or 0
                 if now - lastScan < 0.25 then return end
@@ -159,8 +158,9 @@ function NS.RefreshVisibleRows(refreshNative)
             end)
             if not updateOK and NS.ReportIssue then NS.ReportIssue("scrollbox-scan", "Le suivi des lignes visibles a échoué") end
         end)
-        if not updateHookOK then
-            scrollBox.__BarbaCraftScrollHooked = nil
+        if callOK and hookInstalled == true then
+            scrollBox.__BarbaCraftScrollHooked = true
+        else
             if NS.ReportIssue then NS.ReportIssue("scrollbox-hook", "Le suivi du défilement natif n'a pas pu être installé") end
         end
     end

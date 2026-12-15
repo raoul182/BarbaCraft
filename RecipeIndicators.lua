@@ -115,8 +115,9 @@ end
 
 local function ensureHoverHooks(row)
     if row.__BarbaCraftDemandHoverHooked or type(row.HookScript) ~= "function" then return end
-    row.__BarbaCraftDemandHoverHooked = true
-    local enterOK = pcall(row.HookScript, row, "OnEnter", function(frame)
+    local enterOK = row.__BarbaCraftDemandHoverEnterHooked == true
+    if not enterOK then
+        local callOK, installed = pcall(row.HookScript, row, "OnEnter", function(frame)
         activeHoverRow = frame
         if not hoverDriver and type(CreateFrame) == "function" then
             local ok, driver = pcall(CreateFrame, "Frame")
@@ -140,15 +141,23 @@ local function ensureHoverHooks(row)
             end
         end
         if hoverDriver then hoverDriver:Show() end
-    end)
-    local leaveOK = pcall(row.HookScript, row, "OnLeave", function(frame)
+        end)
+        enterOK = callOK and installed == true
+        if enterOK then row.__BarbaCraftDemandHoverEnterHooked = true end
+    end
+    local leaveOK = row.__BarbaCraftDemandHoverLeaveHooked == true
+    if not leaveOK then
+        local callOK, installed = pcall(row.HookScript, row, "OnLeave", function(frame)
         if activeHoverRow == frame then
             activeHoverRow, activeHoverKind = nil, nil
             if hoverDriver then hoverDriver:Hide() end
             if GameTooltip then GameTooltip:Hide() end
         end
-    end)
-    if not enterOK or not leaveOK then row.__BarbaCraftDemandHoverHooked = nil end
+        end)
+        leaveOK = callOK and installed == true
+        if leaveOK then row.__BarbaCraftDemandHoverLeaveHooked = true end
+    end
+    if enterOK and leaveOK then row.__BarbaCraftDemandHoverHooked = true end
 end
 
 local function createIndicator(row, kind)

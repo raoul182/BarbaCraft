@@ -105,7 +105,7 @@ local function makeRow()
     local row = { Label = label, Count = count, width = 240 }
     function row:GetWidth() return self.width end
     row.scripts = {}
-    function row:HookScript(name, callback) self.scripts[name] = callback end
+    function row:HookScript(name, callback) self.scripts[name] = callback; return true end
     function row:CreateTexture() return region() end
     return row
 end

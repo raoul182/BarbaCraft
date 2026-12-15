@@ -60,6 +60,7 @@ namespace.GetComponentUtilityInfo = function()
         demands = { quest_indirect = true, commission_indirect = true, crate_indirect = true },
     }
 end
+namespace.GetComponentUtilityTooltipInfo = function(itemID) return namespace.GetComponentUtilityInfo(itemID) end
 tooltip.scripts.OnHide(tooltip)
 tooltip.lines = {}
 postCall(tooltip, { id = 40 })

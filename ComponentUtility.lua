@@ -3,6 +3,7 @@ local _, NS = ...
 local SCHEMA_VERSION = 1
 local DIFFICULTY_ORDER = { orange = 1, yellow = 2, green = 3, gray = 4 }
 local INDEX_CACHE
+local tooltipInfoCache = {}
 
 local function currentBuild()
     if type(GetBuildInfo) ~= "function" then return nil end
@@ -284,6 +285,7 @@ end
 
 function NS.InvalidateComponentUtilityIndex()
     INDEX_CACHE = nil
+    tooltipInfoCache = {}
 end
 
 function NS.GetPracticedComponentUtilityProfessions()
@@ -323,6 +325,25 @@ function NS.MergeComponentOrangeRanges(recipes)
         end
     end
     return merged
+end
+
+function NS.FormatComponentRecipeRanges(recipe)
+    if type(recipe) ~= "table" then return "Progression inconnue" end
+    local parts = {}
+    local function add(label, color, first, last)
+        if not validPositiveInteger(first) then return end
+        if validPositiveInteger(last) and last < first then return end
+        local range = validPositiveInteger(last) and (tostring(first) .. "–" .. tostring(last)) or (tostring(first) .. "+")
+        parts[#parts + 1] = color .. label .. " " .. range .. "|r"
+    end
+    local orange, yellow = recipe.orangeAt, recipe.yellowAt
+    local green, gray = recipe.greenAt, recipe.grayAt
+    add("Orange", "|cffff8040", orange, validPositiveInteger(yellow) and yellow - 1 or nil)
+    add("Jaune", "|cffffff00", yellow, validPositiveInteger(green) and green - 1 or nil)
+    add("Vert", "|cff00ff00", green, validPositiveInteger(gray) and gray - 1 or nil)
+    add("Gris", "|cff808080", gray, nil)
+    if #parts == 0 then return "Progression inconnue" end
+    return table.concat(parts, "  ")
 end
 
 function NS.GetComponentUtilityInfo(itemID, context)
@@ -390,10 +411,30 @@ function NS.GetComponentUtilityInfo(itemID, context)
         catalogSourceBuild = index.catalogSourceBuild,
         stale = NS.GetComponentUtilitySnapshot().stale,
         canRecommendAuction = state == "no_remaining_use_identified",
-        reason = state == "useful" and "Une utilisation est identifiée dans les données vérifiées." or
-            state == "no_remaining_use_identified" and "Aucune utilité restante n’a été identifiée après une analyse complète." or
-            "Les données disponibles ne suffisent pas à exclure une utilisation.",
+        reason = state == "useful" and "Une recette ou une demande connue utilise cet objet." or
+            state == "no_remaining_use_identified" and "Aucune recette ni demande connue ne requiert cet objet après l’analyse complète." or
+            "Les données disponibles ne permettent pas de conclure.",
     }
+end
+
+function NS.GetComponentUtilityTooltipInfo(itemID)
+    if not validPositiveInteger(itemID) then return nil end
+    local index = buildIndex()
+    local cached = tooltipInfoCache[itemID]
+    if cached and cached.index == index then return cached.info end
+    local professions, seen = {}, {}
+    for _, use in ipairs(index.byReagent[itemID] or {}) do
+        local recipe = use.recipe
+        local id = recipe.professionID
+        if id and not seen[id] then
+            seen[id] = true
+            professions[#professions + 1] = { id = id, name = recipe.professionName, icon = recipe.professionIcon }
+        end
+    end
+    table.sort(professions, function(a, b) return (a.name or "") < (b.name or "") end)
+    local info = { professions = professions, demands = index.demands[itemID] or {} }
+    tooltipInfoCache[itemID] = { index = index, info = info }
+    return info
 end
 
 function NS.GetComponentUtilityScanStatus()

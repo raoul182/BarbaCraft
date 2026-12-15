@@ -12,10 +12,10 @@ local COLOR = {
 }
 
 local STATE_LABEL = {
-    immediate = "Livraison immédiate",
-    preparable = "Possible après préparation",
-    impossible = "Impossible avec les ressources connues",
-    unknown = "Données insuffisantes",
+    immediate = "Prêt à livrer",
+    preparable = "Préparation possible",
+    impossible = "Non réalisable avec les stocks connus",
+    unknown = "À vérifier",
 }
 
 local TOOLTIP_TRANSLATIONS = {
@@ -282,9 +282,11 @@ local function rowButton(view, index)
     row:SetHeight(24)
     row.Highlight = row:CreateTexture(nil, "BACKGROUND")
     row.Highlight:SetAllPoints(row)
-    row.Highlight:SetColorTexture(0.75, 0.58, 0.12, 0.18)
+    row.Highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    row.Highlight:SetBlendMode("ADD")
+    row.Highlight:SetAlpha(0.65)
     row.Highlight:Hide()
-    row.Name = createLabel(row, "GameFontHighlightSmall")
+    row.Name = createLabel(row, "GameFontHighlight")
     row.Name:SetWordWrap(true)
     row.Name:SetPoint("TOPLEFT", row, "TOPLEFT", 7, -3)
     row.Name:SetPoint("RIGHT", row, "RIGHT", -5, 0)
@@ -292,8 +294,8 @@ local function rowButton(view, index)
         local delivery = button.entry and button.entry.delivery
         if not delivery or delivery.materialPotentialCount == nil or not GameTooltip then return end
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Potentiel matériel", 1, 0.82, 0)
-        GameTooltip:AddLine(("Possibilités avec les ressources vérifiées : %d%s"):format(
+        GameTooltip:SetText("Ressources disponibles", 1, 0.82, 0)
+        GameTooltip:AddLine(("Fabrications estimées : %d%s"):format(
             delivery.materialPotentialCount,
             delivery.materialPotentialIsLowerBound and " ou davantage" or ""), 1, 1, 1, true)
         if delivery.deliveryRestrictionsUnknown then
@@ -319,7 +321,7 @@ local function trackBlock(view, block)
 end
 
 local function makePanel(parent, points)
-    local frame = CreateFrame("Frame", nil, parent)
+    local frame = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
     for _, point in ipairs(points) do frame:SetPoint(unpack(point)) end
     frame:EnableMouse(true)
     return frame
@@ -356,12 +358,12 @@ function View.Create(professionsFrame)
     local title = createLabel(left, "GameFontNormalLarge", "Commissions et caisses")
     title:SetPoint("TOPLEFT", left, "TOPLEFT", 5, -4)
 
-    local search = CreateFrame("EditBox", nil, left, "InputBoxTemplate")
+    local search = CreateFrame("EditBox", nil, left, "SearchBoxTemplate")
     search:SetAutoFocus(false)
     search:SetHeight(22)
     search:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
     search:SetPoint("RIGHT", left, "RIGHT", -7, 0)
-    search:SetTextInsets(5, 5, 0, 0)
+    search:SetTextInsets(20, 5, 0, 0)
     search:SetFontObject("GameFontHighlightSmall")
     search:SetScript("OnTextChanged", function() View:RefreshList() end)
 
@@ -401,11 +403,6 @@ function View.Create(professionsFrame)
         if not record or not GameTooltip then return end
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
         GameTooltip:SetText(displayName(record.itemID, record), 1, 0.82, 0)
-        GameTooltip:AddLine(("Identifiant : %d"):format(record.itemID), 1, 1, 1, true)
-        if record.questID then GameTooltip:AddLine(("Quête associée : %d"):format(record.questID), 1, 1, 1, true) end
-        if record.verification then GameTooltip:AddLine(record.verification, 0.8, 0.8, 0.8, true) end
-        if record.source then GameTooltip:AddLine("Source : " .. record.source, 0.8, 0.8, 0.8, true) end
-        if record.requirementSource then GameTooltip:AddLine("Conditions : " .. record.requirementSource, 0.8, 0.8, 0.8, true) end
         if record.tooltipText then GameTooltip:AddLine(record.tooltipText, 1, 1, 1, true) end
         if button.analysisNotes and button.analysisNotes ~= "" then
             GameTooltip:AddLine("Informations à confirmer", 1, 0.82, 0)
@@ -561,8 +558,14 @@ function View:RefreshList()
         header:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 0, y)
         header:SetPoint("RIGHT", self.listContent, "RIGHT", 0, 0)
         if not header.Text then
-            header.Text = createLabel(header, "GameFontNormal")
-            header.Text:SetAllPoints(header)
+            header.Bar = header:CreateTexture(nil, "BACKGROUND")
+            header.Bar:SetAllPoints(header)
+            header.Bar:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar")
+            header.Bar:SetTexCoord(0.08, 0.92, 0, 0.55)
+            header.Bar:SetVertexColor(0.85, 0.62, 0.16, 0.85)
+            header.Text = createLabel(header, "Number14FontWhite")
+            header.Text:SetPoint("LEFT", header, "LEFT", 7, 0)
+            header.Text:SetPoint("RIGHT", header, "RIGHT", -4, 0)
         end
         header.Text:SetText((self.collapsed[category.key] and "+ " or "− ") .. category.label)
         y = y - 24

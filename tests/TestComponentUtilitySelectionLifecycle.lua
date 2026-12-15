@@ -20,6 +20,8 @@ function regionMethods:SetFontObject(v) self.font = v end
 function regionMethods:SetJustifyH(v) end
 function regionMethods:SetJustifyV(v) end
 function regionMethods:SetTexture(v) self.texture = v end
+function regionMethods:SetTexCoord(...) self.texCoord = { ... } end
+function regionMethods:SetVertexColor(...) self.vertexColor = { ... } end
 function regionMethods:Show() self.shown = true end
 function regionMethods:Hide() self.shown = false end
 function regionMethods:SetParent(parent) removeChild(self.parent, self); self.parent = parent; addChild(parent, self) end
@@ -81,7 +83,12 @@ C_TradeSkillUI = {
     GetTradeSkillDisplayName = function(id) return "Métier " .. tostring(id) end,
 }
 C_Item = {
-    GetItemInfo = function(id) return loadedItems[id] end,
+    GetItemInfo = function(id)
+        local item = loadedItems[id]
+        if not item then return nil end
+        return item.itemName, item.itemLink, item.quality, nil, nil, nil, nil, nil, nil, item.icon
+    end,
+    GetItemNameByID = function(id) return loadedItems[id] and loadedItems[id].itemName end,
     RequestLoadItemDataByID = function(id) loadRequests[id] = true end,
 }
 TooltipDataProcessor = { AddTooltipPostCall = function() end }
@@ -141,18 +148,30 @@ for _, label in ipairs(fontStrings) do
 end
 local currentCategory = content:GetChildren()
 assert(currentCategory and currentCategory == firstCategory and currentCategory.__recipeScroll:GetVerticalScroll() == 0)
-assert(currentCategory.__recipeScroll:GetHeight() == 66, "each profession initially shows only three rows")
+assert(currentCategory.__recipeScroll:GetHeight() == 108, "each profession initially shows only three rows")
 local reusedToggle = currentCategory.children[1]
 assert(reusedToggle and reusedToggle.text == "Replier", "a reused category starts expanded for the new selection")
 
 loadedItems[100] = { itemName = "Ancien objet", icon = "old-icon" }
 controller.scripts.OnEvent(controller, "GET_ITEM_INFO_RECEIVED", 100, true)
 for _, label in ipairs(fontStrings) do assert(label.text ~= "Ancien objet", "a stale item-data response cannot change the current selection") end
-loadedItems[200] = { itemName = "Objet actuel", icon = "current-icon", quality = 3 }
+loadedItems[200] = { itemName = "Objet actuel", itemLink = "|Hitem:200|h[Objet actuel]|h", icon = "current-icon", quality = 3 }
 controller.scripts.OnEvent(controller, "GET_ITEM_INFO_RECEIVED", 200, true)
 local foundCurrentName = false
 for _, label in ipairs(fontStrings) do if label.text == "Objet actuel" then foundCurrentName = true end end
 assert(foundCurrentName, "the selected object's asynchronous localized name is applied")
+local foundCurrentIcon = false
+for _, texture in ipairs(textures) do if texture.texture == "current-icon" then foundCurrentIcon = true end end
+assert(foundCurrentIcon, "the tenth GetItemInfo return supplies the asynchronously loaded component icon")
+
+loadedItems[1200] = { itemName = "Recette localisée", icon = "recipe-icon", quality = 2 }
+controller.scripts.OnEvent(controller, "GET_ITEM_INFO_RECEIVED", 1200, true)
+local foundRecipeName, foundRecipeIcon = false, false
+for _, label in ipairs(fontStrings) do
+    if label.text and label.text:find("Recette localisée", 1, true) then foundRecipeName = true end
+end
+for _, texture in ipairs(textures) do if texture.texture == "recipe-icon" then foundRecipeIcon = true end end
+assert(foundRecipeName and foundRecipeIcon, "async recipe names and output icons update from the native tuple API")
 
 for itemID = 301, 360 do
     namespace.ShowComponentUtilityDetail(itemID)

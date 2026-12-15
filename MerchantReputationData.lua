@@ -130,7 +130,7 @@ local individuallyVerified = {
         completionStatusUnknown = true,
         deliveryMode = "crafted_order",
         deliveryRestrictionsVerified = false,
-        faction = "Both factions",
+        faction = "Les deux factions",
         verification = "Writ, quest ID, requested crafted product, minimum level and one-time writ policy identified; exact-build component recipe quantities, reward and delivery NPC/location are not included",
     },
     [264025] = {
@@ -147,8 +147,8 @@ local individuallyVerified = {
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
         deliveryNPC = "Ziz Fizziks",
-        deliveryLocation = "Stonetalon Mountains (59, 62.6)",
-        faction = "Azeroth Commerce Authority / Durotar Supply and Logistics (both factions)",
+        deliveryLocation = "Serres-Rocheuses (59, 62,6)",
+        faction = "Administration commerciale d’Azeroth / Transports logistiques Durotar (les deux factions)",
         -- Exact item/quest sources disagree after the December 8 hotfix.
         -- Hide the individual reputation until this quest is rechecked in build 71346.
         reputation = nil,
@@ -168,7 +168,7 @@ local individuallyVerified = {
         deliveryRestrictionsVerified = false,
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
-        deliveryNPC = "Scout Raroul",
+        deliveryNPC = "Éclaireur Raroul",
         deliveryLocation = "Féralas, 72.4, 52.4",
         faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
         reputation = nil,
