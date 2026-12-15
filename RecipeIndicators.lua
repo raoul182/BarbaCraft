@@ -1,54 +1,80 @@
 local _, NS = ...
 
-local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
-local CRATE_ICON_ITEM_ID = 248682
-local CRATE_ICON_FALLBACK = "Interface\\Icons\\INV_Misc_Crate_01"
-local ICON_SIZE, ICON_GAP = 14 * 1.15, 6 * 1.15
+local ICON_SIZE, ICON_GAP = NS.MerchantMarkerSize, NS.MerchantMarkerGap
 local demandByOutput = {}
 local recipeOutputCache = {}
 local activeHoverRow, activeHoverKind, hoverDriver
-local crateIconRequested = false
+local rawMaterialCache = {}
 
-local function addRequirementItems(value, items, depth)
-    if type(value) ~= "table" or depth > 12 then return end
-    if type(value.itemID) == "number" and value.itemID > 0 then
-        items[value.itemID] = true
-        return
+local RAW_MATERIAL_SUBCLASSES = { [6] = true, [7] = true, [8] = true, [9] = true }
+-- These base leathers remain materials even when a conversion produces them.
+local BASE_LEATHER = { [2318] = true, [2319] = true, [4234] = true, [4304] = true, [8170] = true }
+-- These cured hides are explicitly treated as common leather materials in
+-- the quest/reagent catalog even though they are themselves crafted outputs.
+local TRANSFORMED_LEATHER = { [4231] = true, [4233] = true, [4236] = true, [8167] = true, [15407] = true }
+local craftedOutputCache
+
+local function knownCraftedOutput(itemID)
+    if not craftedOutputCache then
+        craftedOutputCache = {}
+        local function addRecipes(professions)
+            for _, profession in pairs(professions or {}) do
+                for _, recipe in pairs(profession.recipes or {}) do
+                    if type(recipe.outputItemID) == "number" and recipe.outputItemID > 0 then
+                        craftedOutputCache[recipe.outputItemID] = true
+                    end
+                end
+            end
+        end
+        local catalog = NS.RecipeCatalog
+        addRecipes(catalog and catalog.professions)
+        local snapshot = NS.GetComponentUtilitySnapshot and NS.GetComponentUtilitySnapshot()
+        addRecipes(snapshot and snapshot.professions)
     end
-    for _, child in pairs(value) do addRequirementItems(child, items, depth + 1) end
+    return craftedOutputCache[itemID] == true
 end
 
-local function indexVerifiedDemands()
-    local function add(itemID, kind)
-        if type(itemID) ~= "number" or itemID <= 0 then return end
+local function isCommonRawMaterial(itemID)
+    if type(itemID) ~= "number" or itemID <= 0 then return false end
+    if BASE_LEATHER[itemID] then return true end
+    if not C_Item then return false end
+    local cached = rawMaterialCache[itemID]
+    if cached ~= nil then return cached end
+    local classID, subclassID
+    if type(C_Item.GetItemInfoInstant) == "function" then
+        local values = { C_Item.GetItemInfoInstant(itemID) }
+        if type(values[1]) == "table" then
+            classID = values[1].classID or values[1].itemClassID
+            subclassID = values[1].subClassID or values[1].subclassID or values[1].itemSubClassID
+        else
+            classID, subclassID = values[6], values[7]
+        end
+    end
+    if classID ~= 7 or not RAW_MATERIAL_SUBCLASSES[subclassID] then return false end
+    if knownCraftedOutput(itemID) and not TRANSFORMED_LEATHER[itemID] then
+        rawMaterialCache[itemID] = false
+        return false
+    end
+    if type(C_Item.GetItemInfo) ~= "function" then return false end
+    local values = { C_Item.GetItemInfo(itemID) }
+    local isCraftingReagent
+    if type(values[1]) == "table" then
+        isCraftingReagent = values[1].isCraftingReagent
+    else
+        isCraftingReagent = values[17]
+    end
+    if type(isCraftingReagent) ~= "boolean" then return false end
+    rawMaterialCache[itemID] = isCraftingReagent
+    return isCraftingReagent
+end
+
+for kind, byItem in pairs(NS.GetVerifiedDirectRecipeDemands()) do
+    for itemID in pairs(byItem) do
         local entry = demandByOutput[itemID] or {}
         entry[kind] = true
         demandByOutput[itemID] = entry
     end
-
-    local catalog = NS.RecipeDemandData
-    for itemID, value in pairs(catalog and catalog.classicQuestItems or {}) do
-        if value == true then add(tonumber(itemID), "quest") end
-    end
-    for _, itemID in pairs(catalog and catalog.commissions or {}) do
-        add(itemID, "commission")
-    end
-
-    -- Crate fill requirements are their own demand category. They never enter
-    -- the commission index and therefore can never produce a commercial tabard.
-    local merchantData = NS.MerchantReputationData
-    for _, record in pairs(merchantData and merchantData.recordsByItemID or {}) do
-        if type(record) == "table" and record.category == "crates" and record.verified == true and
-            record.requirementsVerified == true and type(record.requirements) == "table" then
-            local resources = {}
-            addRequirementItems(record.requirements, resources, 0)
-            for itemID in pairs(resources) do add(itemID, "crate") end
-        end
-    end
 end
-
-indexVerifiedDemands()
-
 local function outputItemID(recipeID)
     if type(recipeID) ~= "number" or recipeID <= 0 then return nil end
     local cached = recipeOutputCache[recipeID]
@@ -72,6 +98,8 @@ end
 
 function NS.InvalidateRecipeDemandRecipeCache()
     recipeOutputCache = {}
+    craftedOutputCache = nil
+    rawMaterialCache = {}
 end
 
 function NS.GetRecipeDemandIndicators(recipeID)
@@ -115,8 +143,9 @@ end
 
 local function ensureHoverHooks(row)
     if row.__BarbaCraftDemandHoverHooked or type(row.HookScript) ~= "function" then return end
-    row.__BarbaCraftDemandHoverHooked = true
-    local enterOK = pcall(row.HookScript, row, "OnEnter", function(frame)
+    local enterOK = row.__BarbaCraftDemandHoverEnterHooked == true
+    if not enterOK then
+        local callOK, installed = pcall(row.HookScript, row, "OnEnter", function(frame)
         activeHoverRow = frame
         if not hoverDriver and type(CreateFrame) == "function" then
             local ok, driver = pcall(CreateFrame, "Frame")
@@ -140,15 +169,23 @@ local function ensureHoverHooks(row)
             end
         end
         if hoverDriver then hoverDriver:Show() end
-    end)
-    local leaveOK = pcall(row.HookScript, row, "OnLeave", function(frame)
+        end)
+        enterOK = callOK and installed == true
+        if enterOK then row.__BarbaCraftDemandHoverEnterHooked = true end
+    end
+    local leaveOK = row.__BarbaCraftDemandHoverLeaveHooked == true
+    if not leaveOK then
+        local callOK, installed = pcall(row.HookScript, row, "OnLeave", function(frame)
         if activeHoverRow == frame then
             activeHoverRow, activeHoverKind = nil, nil
             if hoverDriver then hoverDriver:Hide() end
             if GameTooltip then GameTooltip:Hide() end
         end
-    end)
-    if not enterOK or not leaveOK then row.__BarbaCraftDemandHoverHooked = nil end
+        end)
+        leaveOK = callOK and installed == true
+        if leaveOK then row.__BarbaCraftDemandHoverLeaveHooked = true end
+    end
+    if enterOK and leaveOK then row.__BarbaCraftDemandHoverHooked = true end
 end
 
 local function createIndicator(row, kind)
@@ -168,6 +205,11 @@ end
 function NS.RefreshRecipeDemandIndicators(row, recipeID)
     if not row or not row.Label then return end
     local demand = NS.GetRecipeDemandIndicators and NS.GetRecipeDemandIndicators(recipeID) or nil
+    -- Keep ingredient products in the tooltip index, but don't add recipe-list
+    -- demand markers to raw leather, herbs, ore/stone, fish, or meat outputs.
+    if demand and isCommonRawMaterial(demand.outputItemID) then
+        demand.quest, demand.commission = false, false
+    end
     local kinds = {}
     if demand and demand.quest then kinds[#kinds + 1] = "quest" end
     if demand and demand.commission then kinds[#kinds + 1] = "commission" end
@@ -180,23 +222,7 @@ function NS.RefreshRecipeDemandIndicators(row, recipeID)
         local indicator = row.__BarbaCraftDemandTextures and row.__BarbaCraftDemandTextures[kind]
         if show and not indicator then indicator = createIndicator(row, kind) end
         if indicator and show then
-            local path
-            if kind == "quest" then
-                path = QUEST_ICON
-            elseif kind == "commission" and NS.GetMerchantReputationFactionTabardIcon then
-                path = NS.GetMerchantReputationFactionTabardIcon()
-            elseif kind == "crate" then
-                path = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(CRATE_ICON_ITEM_ID)
-                if not path and C_Item and type(C_Item.GetItemIconByID) == "function" then
-                    path = C_Item.GetItemIconByID(CRATE_ICON_ITEM_ID)
-                end
-                if not path and not crateIconRequested and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
-                    crateIconRequested = true
-                    C_Item.RequestLoadItemDataByID(CRATE_ICON_ITEM_ID)
-                end
-                path = path or CRATE_ICON_FALLBACK
-            end
-            if path then indicator:SetTexture(path) end
+            NS.SetMerchantMarkerTexture(indicator, kind)
             indicator:Show()
         elseif indicator then
             indicator:Hide()
