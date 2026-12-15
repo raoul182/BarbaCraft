@@ -134,9 +134,10 @@ function NS.RefreshRecipeRow(row, itemCounts)
 end
 
 function NS.RefreshVisibleRows(refreshNative)
-    if not NS.HooksInstalled then NS.TryInstallHooks() end
     local frame = ProfessionsFrame
-    local recipeList = frame and frame.CraftingPage and frame.CraftingPage.RecipeList
+    if not frame or not frame:IsVisible() then return end
+    if not NS.HooksInstalled then NS.TryInstallHooks() end
+    local recipeList = frame.CraftingPage and frame.CraftingPage.RecipeList
     local scrollBox = recipeList and recipeList.ScrollBox
     if not scrollBox or type(scrollBox.ForEachFrame) ~= "function" then return end
 
