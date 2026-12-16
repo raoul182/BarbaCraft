@@ -5,18 +5,19 @@ local tabButton
 local hookedFrames = setmetatable({}, { __mode = "k" })
 local lifecycleCallbacksInstalled = false
 local MERCHANT_FAVOR_CURRENCY_ID = 3402
+local MERCHANT_FAVOR_ICON_FILE_ID = 135725
 local DEFAULT_MERCHANT_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 
-local function merchantIcon()
+local function merchantIcon(fallback)
     local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and
         C_CurrencyInfo.GetCurrencyInfo(MERCHANT_FAVOR_CURRENCY_ID)
     local fileID = info and info.iconFileID
-    return type(fileID) == "number" and fileID > 0 and fileID or DEFAULT_MERCHANT_ICON
+    return type(fileID) == "number" and fileID > 0 and fileID or fallback or DEFAULT_MERCHANT_ICON
 end
 
 local function applyMerchantIdentity()
     if not tabButton then return end
-    local icon = merchantIcon()
+    local icon = merchantIcon(MERCHANT_FAVOR_ICON_FILE_ID)
     tabButton.iconTexture = icon
     if tabButton.Icon then tabButton.Icon:SetTexture(icon) end
 end
@@ -206,6 +207,8 @@ local function initialize()
 
     if not tabButton then
         tabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplateWrapper")
+        -- Forever applies the wrapper's interior size and crop in SetChecked.
+        tabButton:SetChecked(false)
         tabButton.tooltipText = "Réputation des marchands"
         tabButton.OnClick = function(button)
             if button.IsEnabled and not button:IsEnabled() then return end
