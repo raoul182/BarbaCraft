@@ -11,7 +11,7 @@ if ($LuaExecutable) {
 }
 
 $testFiles = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '.') -Filter 'Test*.lua' -File | Sort-Object Name)
-if ($testFiles.Count -ne 23) { throw "Expected 23 test suites (21 existing plus the dev.4 Medium Leather/progression and tooltip compatibility suites), found $($testFiles.Count)." }
+if ($testFiles.Count -ne 24) { throw "Expected 24 Lua test suites for the alpha13 compatibility set, found $($testFiles.Count)." }
 $repo = Split-Path -Parent $PSScriptRoot
 Push-Location $repo
 try {

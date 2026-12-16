@@ -134,4 +134,36 @@ assert(observeNS.ObserveMerchantRecipe(42), "learned recipe data exposed by the 
 assert(not observeNS.ObserveMerchantRecipe(43), "unlearned/unavailable recipe records are ignored")
 C_TradeSkillUI = savedAPI
 
+local preparations = namespace.GetMerchantPreparationCount
+assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", namespace)
+local apprentice = namespace.GetMerchantReputationRecord(248684)
+assert(preparations(apprentice, 2, { [2589] = 40 }, { [2318] = 20 }) == 2,
+    "two crates may use different complete bundles across the bags and verified bank")
+assert(preparations(apprentice, 1, { [2589] = 400, [2318] = 200 }, {}) == 1, "verified ownership caps preparations")
+assert(preparations(apprentice, 3, { [2589] = 60, [2318] = 10 }, nil) == 1, "bags alone can prove a positive minimum")
+assert(preparations(apprentice, 1, nil, { [2318] = 20 }) == 1, "verified bank stock can prove a minimum by itself")
+assert(preparations(apprentice, 3, { [2589] = 20, [2318] = 10 }, {}) == 0, "partial bundles cannot be combined")
+assert(preparations(apprentice, 3, { [2589] = 20, [2318] = 10 }, nil) == nil,
+    "an unchecked bank may contain the missing materials")
+
+local overlapping = { category = "crates", verified = true, requirementsVerified = true, requirements = {
+    { alternatives = {
+        { { itemID = 10, quantity = 1 }, { itemID = 11, quantity = 1 } },
+        { { itemID = 10, quantity = 1 }, { itemID = 12, quantity = 1 } },
+    } },
+    { alternatives = { { { itemID = 11, quantity = 1 } } } },
+} }
+assert(preparations(overlapping, 2, { [10] = 2, [11] = 2, [12] = 2 }, {}) == 2,
+    "allocation backtracks to save the shared ingredient for the second group")
+assert(preparations(overlapping, 2, { [10] = 2, [11] = 1, [12] = 1 }, {}) == 1,
+    "the same ingredient is never spent twice")
+
+local order = { category = "orders", verified = true, requirementsVerified = true, deliveryCap = 1,
+    requirements = record.requirements }
+assert(preparations(order, 2, { [201] = 1, [100] = 6 }, nil) == 2,
+    "use one finished object and craft only the shortfall regardless of a separate delivery cap")
+recipe(6, 501, 1, 500, 1)
+order.requirements = { { alternatives = { { { itemID = 501, quantity = 1 } } } } }
+assert(preparations(order, 1, {}, {}) == nil, "unbought vendor items do not count as stock")
+assert(preparations(order, 1, { [500] = 1 }, {}) == 1, "learned recipes with purchased ingredients already in stock count")
 print("TestMerchantReputationCrafting.lua: all assertions passed")

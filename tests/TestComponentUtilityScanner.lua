@@ -67,4 +67,13 @@ while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
 local refreshed = BarbaCraftDB.componentUtility.professions[171].recipes
 assert(#refreshed == 2 and #refreshed[2].reagents == 0,
     "a recipe with no component slots is counted without making the profession scan incomplete")
+C_TradeSkillUI.GetBaseProfessionInfo = function()
+    return { profession = 2, professionID = 165, professionName = "Travail du cuir", skillLevel = 120 }
+end
+C_TradeSkillUI.GetAllRecipeIDs = function() return { 777 } end
+C_TradeSkillUI.GetAllProfessionTradeSkillLines = function() return { 165 } end
+scanner.scripts.OnEvent(scanner, "TRADE_SKILL_SHOW")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+assert(BarbaCraftDB.componentUtility.professions[165] and not BarbaCraftDB.componentUtility.professions[2],
+    "Forever Enum.Profession is resolved through its stable professionID instead of becoming a fake skill-line bucket")
 print("TestComponentUtilityScanner.lua: all assertions passed")

@@ -129,22 +129,10 @@ local function addDemand(demands, itemID, kind)
     demands[itemID] = kinds
 end
 
-local function addNestedRequirement(value, demands, crateRequests, crateItemID, depth)
-    if type(value) ~= "table" or depth > 12 then return end
-    if validPositiveInteger(value.itemID) then
-        addDemand(demands, value.itemID, "crate")
-        local requests = crateRequests[value.itemID] or {}
-        requests[#requests + 1] = { crateItemID = crateItemID, quantity = validPositiveInteger(value.quantity) and value.quantity or nil }
-        crateRequests[value.itemID] = requests
-        return
-    end
-    for _, child in pairs(value) do addNestedRequirement(child, demands, crateRequests, crateItemID, depth + 1) end
-end
-
 local function buildIndex()
     if INDEX_CACHE then return INDEX_CACHE end
     local snapshot = NS.GetComponentUtilitySnapshot()
-    local index = { byReagent = {}, byOutput = {}, demands = {}, questObjectives = {}, commissionRequests = {}, crateRequests = {},
+    local index = { byReagent = {}, byOutput = {}, demands = {}, questObjectives = {}, commissionRequests = {}, crateRequests = {}, indirectUses = {},
         professions = {}, progressionByProfession = {}, catalogComplete = false,
         catalogSourceBuild = (NS.RecipeCatalog and NS.RecipeCatalog.sourceBuild) or nil }
     local recipesByProfession, professionNames = {}, {}
@@ -210,20 +198,12 @@ local function buildIndex()
     -- running client build. A nearby older dump is positive evidence only.
     index.catalogComplete = staticBuildMatches and expectedProfessions > 0 and scannedProfessions >= expectedProfessions
 
-    local data = NS.RecipeDemandData or {}
-    for itemID in pairs(data.classicQuestItems or {}) do addDemand(index.demands, itemID, "quest") end
-    for itemID, objectives in pairs(data.questObjectives or {}) do
-        index.questObjectives[itemID] = objectives
-        addDemand(index.demands, itemID, "quest")
-    end
-    for _, productID in pairs(data.commissions or {}) do addDemand(index.demands, productID, "commission") end
-    for productID, requests in pairs(data.commissionRequestsByProduct or {}) do
-        index.commissionRequests[productID] = requests
-    end
-    for _, record in pairs((NS.MerchantReputationData and NS.MerchantReputationData.recordsByItemID) or {}) do
-        if type(record) == "table" and record.verified == true and record.requirementsVerified == true and
-            record.category == "crates" and type(record.requirements) == "table" then
-            addNestedRequirement(record.requirements, index.demands, index.crateRequests, record.itemID, 0)
+    for kind, byItem in pairs(NS.GetVerifiedDirectRecipeDemands and NS.GetVerifiedDirectRecipeDemands() or {}) do
+        local destination = kind == "quest" and index.questObjectives or
+            kind == "commission" and index.commissionRequests or index.crateRequests
+        for itemID, relationships in pairs(byItem) do
+            destination[itemID] = relationships
+            addDemand(index.demands, itemID, kind)
         end
     end
 
@@ -260,21 +240,27 @@ local function buildIndex()
     -- If a crafted item is a verified quest, commission, or crate objective,
     -- its craftable components are also known uses. Missing graph edges never
     -- count as evidence that an item has no other use.
-    local demandQueue, demandOutputs, demandCursor = {}, {}, 1
-    for itemID in pairs(index.demands) do demandQueue[#demandQueue + 1] = itemID end
-    while demandCursor <= #demandQueue do
-        local outputID = demandQueue[demandCursor]
-        demandCursor = demandCursor + 1
-        if not demandOutputs[outputID] then
-            demandOutputs[outputID] = true
-            for _, recipe in ipairs(index.byOutput[outputID] or {}) do
-                local kinds = index.demands[outputID] or {}
-                for _, reagent in ipairs(recipe.reagents or {}) do
-                    for kind in pairs(kinds) do
-                        local baseKind = kind:gsub("_indirect$", "")
-                        addDemand(index.demands, reagent.itemID, baseKind .. "_indirect")
+    local directByKind = { quest = index.questObjectives, commission = index.commissionRequests, crate = index.crateRequests }
+    for kind, byItem in pairs(directByKind) do
+        for targetID in pairs(byItem) do
+            local queue, visited, cursor = { targetID }, { [targetID] = true }, 1
+            while cursor <= #queue do
+                local outputID = queue[cursor]
+                cursor = cursor + 1
+                for _, recipe in ipairs(index.byOutput[outputID] or {}) do
+                    if recipe.outputStatus == "verified" then
+                        for _, reagent in ipairs(recipe.reagents or {}) do
+                            local id = reagent.itemID
+                            if not visited[id] then
+                                visited[id] = true
+                                addDemand(index.demands, id, kind .. "_indirect")
+                                local uses = index.indirectUses[id] or {}
+                                index.indirectUses[id] = uses
+                                uses[#uses + 1] = { kind = kind, productItemID = targetID }
+                                if index.byOutput[id] then queue[#queue + 1] = id end
+                            end
+                        end
                     end
-                    if index.byOutput[reagent.itemID] then demandQueue[#demandQueue + 1] = reagent.itemID end
                 end
             end
         end
@@ -292,7 +278,7 @@ function NS.GetPracticedComponentUtilityProfessions()
     if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then return nil end
     local indexes = { GetProfessions() }
     local practiced = {}
-    for _, index in ipairs(indexes) do
+    for _, index in pairs(indexes) do
         if type(index) == "number" then
             local values = { GetProfessionInfo(index) }
             local skillLine = values[7]
@@ -327,23 +313,76 @@ function NS.MergeComponentOrangeRanges(recipes)
     return merged
 end
 
+local recipeSkillBands = {
+    { start = "orangeAt", finish = "yellowAt", color = "|cffff8040", text = "Vous fera progresser à coup sûr de %d à %d", detail = "Gain garanti" },
+    { start = "yellowAt", finish = "greenAt", color = "|cffffff00", text = "Vous fera probablement progresser de %d à %d", detail = "Gain probable" },
+    { start = "greenAt", finish = "grayAt", color = "|cff00ff00", text = "Peut vous faire progresser de %d à %d", detail = "Gain possible" },
+    { start = "grayAt", color = "|cff808080", text = "Ne vous fera plus progresser", detail = "Aucun gain" },
+}
+
+local function skillRangeText(first, last)
+    if not last then return tostring(first) .. "+" end
+    return tostring(first) .. "–" .. tostring(last)
+end
+
+local function skillBandBounds(recipe, band)
+    local first = recipe[band.start]
+    local nextRank = band.finish and recipe[band.finish]
+    if not validPositiveInteger(first) then return nil end
+    if validPositiveInteger(nextRank) then return first, nextRank - 1 end
+    return first
+end
+
 function NS.FormatComponentRecipeRanges(recipe)
     if type(recipe) ~= "table" then return "Progression inconnue" end
     local parts = {}
-    local function add(label, color, first, last)
-        if not validPositiveInteger(first) then return end
-        if validPositiveInteger(last) and last < first then return end
-        local range = validPositiveInteger(last) and (tostring(first) .. "–" .. tostring(last)) or (tostring(first) .. "+")
-        parts[#parts + 1] = color .. label .. " " .. range .. "|r"
+    for _, band in ipairs(recipeSkillBands) do
+        local first, last = skillBandBounds(recipe, band)
+        if first and (not last or last >= first) then
+            parts[#parts + 1] = band.color .. skillRangeText(first, last) .. "|r"
+        end
     end
-    local orange, yellow = recipe.orangeAt, recipe.yellowAt
-    local green, gray = recipe.greenAt, recipe.grayAt
-    add("Orange", "|cffff8040", orange, validPositiveInteger(yellow) and yellow - 1 or nil)
-    add("Jaune", "|cffffff00", yellow, validPositiveInteger(green) and green - 1 or nil)
-    add("Vert", "|cff00ff00", green, validPositiveInteger(gray) and gray - 1 or nil)
-    add("Gris", "|cff808080", gray, nil)
     if #parts == 0 then return "Progression inconnue" end
     return table.concat(parts, "  ")
+end
+
+function NS.GetComponentRecipeSkillDetails(recipe)
+    local lines = {}
+    for _, band in ipairs(recipeSkillBands) do
+        local first, last = skillBandBounds(recipe, band)
+        if first and (last and last >= first or not band.finish) then
+            lines[#lines + 1] = band.color .. skillRangeText(first, last) .. " — " .. band.detail .. "|r"
+        end
+    end
+    return lines
+end
+
+function NS.FormatComponentRecipeProgression(recipe, skill, professionName)
+    local minimum = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil
+    local gray = validPositiveInteger(recipe.grayAt) and recipe.grayAt or nil
+    if not validPositiveInteger(skill) then
+        local first = recipe.orangeAt
+        if gray and validPositiveInteger(first) then
+            first = math.max(first, minimum or first)
+            if first < gray then return skillRangeText(first, gray - 1) end
+        end
+        return ""
+    end
+    if minimum and skill < minimum then
+        return ("|cffff2020Requiert %d en %s|r"):format(minimum, professionName or recipe.professionName or "métier")
+    end
+    if gray and skill >= gray then
+        return recipeSkillBands[4].color .. recipeSkillBands[4].text .. "|r"
+    end
+    for index = 3, 1, -1 do
+        local band = recipeSkillBands[index]
+        local first, last = skillBandBounds(recipe, band)
+        if first and last and skill >= first and skill <= last then
+            -- The final craft in this band can raise the skill to the next threshold.
+            return band.color .. band.text:format(skill, last + 1) .. "|r"
+        end
+    end
+    return ""
 end
 
 function NS.GetComponentUtilityInfo(itemID, context)
@@ -403,6 +442,7 @@ function NS.GetComponentUtilityInfo(itemID, context)
         questObjectives = index.questObjectives[itemID] or {},
         commissionRequests = index.commissionRequests[itemID] or {},
         crateRequests = index.crateRequests[itemID] or {},
+        indirectUses = index.indirectUses[itemID] or {},
         learnedUse = learnedUse,
         professionUse = professionUse,
         usefulForProgression = usefulForProgression,
@@ -432,7 +472,8 @@ function NS.GetComponentUtilityTooltipInfo(itemID)
         end
     end
     table.sort(professions, function(a, b) return (a.name or "") < (b.name or "") end)
-    local info = { professions = professions, demands = index.demands[itemID] or {} }
+    local info = { professions = professions, demands = index.demands[itemID] or {},
+        questObjectives = index.questObjectives[itemID] or {} }
     tooltipInfoCache[itemID] = { index = index, info = info }
     return info
 end

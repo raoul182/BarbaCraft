@@ -2,12 +2,23 @@ local namespace = {}
 local recipeInfoCalls = 0
 local unavailableOutput = false
 
-C_Item = { GetItemIconByID = function(itemID) return "tabard-" .. itemID end }
+C_Item = {
+    GetItemIconByID = function(itemID) return "tabard-" .. itemID end,
+    GetItemInfoInstant = function(itemID)
+        local subclasses = { [4233] = 6, [7778] = 7, [7779] = 9, [7780] = 8 }
+        if subclasses[itemID] then return itemID, "Trade Goods", "Raw material", "", 1, 7, subclasses[itemID] end
+    end,
+    GetItemInfo = function(itemID)
+        local subclasses = { [4233] = 6, [7778] = 7, [7779] = 9, [7780] = 8 }
+        if subclasses[itemID] then return "Raw material", "", 1, 1, 1, "Trade Goods", "Raw material", 20, "", 1, 1, 7, subclasses[itemID], 0, 0, nil, true end
+    end,
+}
 C_TradeSkillUI = {
     GetRecipeInfo = function(recipeID)
         recipeInfoCalls = recipeInfoCalls + 1
         if unavailableOutput and recipeID == 4 then return {} end
-        local outputs = { [1] = 9990, [2] = 18662, [3] = 3719, [5] = 2447, [6] = 9000 }
+        local outputs = { [1] = 9990, [2] = 18662, [3] = 3719, [5] = 2447, [6] = 9000, [7] = 4233,
+            [8] = 7778, [9] = 7779, [10] = 7780, [11] = 2318, [12] = 2319, [13] = 4234 }
         return { outputItemID = outputs[recipeID] }
     end,
     GetRecipeSchematic = function() return {} end,
@@ -16,29 +27,43 @@ C_TradeSkillUI = {
 C_QuestLog = { IsOnQuest = function() return false end, IsQuestFlaggedCompleted = function() return true end }
 UnitLevel = function() return 1 end
 UnitFactionGroup = function() return "Horde" end
-local cursorX, cursorY = 30, 10
-GetCursorPosition = function() return cursorX, cursorY end
-GameTooltip = {
-    SetOwner = function() end,
-    SetText = function(self, text) self.title = text end,
-    Show = function(self) self.visible = true end,
-    Hide = function(self) self.visible = false end,
-}
+GameTooltip = setmetatable({}, { __index = function() error("recipe markers must use their own tooltip") end })
 
 assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", namespace)
-assert(loadfile("RecipeDemandData.lua"))("BarbaCraft", namespace)
-namespace.GetMerchantReputationFactionTabardIcon = function() return "faction-tabard" end
-namespace.RecipeDemandData.classicQuestItems[9990] = true
-namespace.RecipeDemandData.commissions[999] = 9990
+assert(loadfile("VerifiedRecipeDemands.lua"))("BarbaCraft", namespace)
+assert(loadfile("DirectRecipeDemands.lua"))("BarbaCraft", namespace)
+local data = namespace.VerifiedRecipeDemands
+local function includeQuest(itemID)
+    data.questsByItem[itemID] = { { questID = 25, amount = 1, proof = "build_71427" } }
+end
+local function includeCommission(itemID)
+    data.commissionsByProduct[itemID] = { { commissionItemID = 264011, questID = 94004, quantity = 1, confidence = "direct" } }
+end
+for _, itemID in ipairs({ 9990, 7777, 4233, 7778, 7779, 7780 }) do includeQuest(itemID) end
+includeCommission(9990)
+data.commissionsByProduct[9990][2] = { commissionItemID = 264012, questID = 94005, quantity = 1, confidence = "direct" }
+data.commissionsByProduct[9990][3] = { commissionItemID = 264013, questID = 94006, quantity = 1, confidence = "partial" }
+for _, itemID in ipairs({ 2318, 2319, 4234 }) do
+    includeQuest(itemID)
+    includeCommission(itemID)
+end
 namespace.MerchantReputationData.recordsByItemID[999998] = {
-    verified = true, category = "crates", requirementsVerified = true,
-    requirements = { { itemID = 9990, quantity = 1 } },
+    itemID = 999998, verified = true, category = "crates", requirementsVerified = true,
+    requirements = { { alternatives = { { { itemID = 9990, quantity = 1 }, { itemID = 2319, quantity = 1 } } } } },
 }
+namespace.RecipeCatalog = { professions = { [197] = { recipes = {
+    [9876] = { outputItemID = 7778 },
+    [9877] = { outputItemID = 2318 },
+    [9878] = { outputItemID = 2319 },
+    [9879] = { outputItemID = 4234 },
+} } } }
 
 local function region()
     local value = { visible = false }
     function value:SetAllPoints() end
     function value:SetTexture(texture) self.texture = texture end
+    function value:SetAtlas(atlas) self.atlas = atlas end
+    function value:SetTexCoord() end
     function value:SetSize(width, height) self.width, self.height = width, height end
     function value:SetPoint(...) self.point = { ... } end
     function value:ClearAllPoints() self.point = nil end
@@ -57,17 +82,55 @@ local function region()
     return value
 end
 
-local drivers = {}
-CreateFrame = function(_, _, parent)
-    local frame = { parent = parent, scripts = {} }
+local drivers, tooltip = {}
+CreateFrame = function(kind, _, parent)
+    local frame = region()
+    frame.parent, frame.scripts = parent, {}
     function frame:SetScript(name, callback) self.scripts[name] = callback end
-    function frame:Show() self.visible = true end
-    function frame:Hide() self.visible = false end
-    function frame:IsShown() return self.visible end
-    drivers[#drivers + 1] = frame
+    function frame:Hide()
+        if self.visible and self.scripts.OnHide then self.scripts.OnHide(self) end
+        self.visible = false
+    end
+    function frame:IsVisible() return self.visible end
+    function frame:CreateTexture() self.art = region(); return self.art end
+    function frame:RegisterForClicks(value) self.clickType = value end
+    function frame:SetMouseClickEnabled(value) self.clicks = value end
+    function frame:SetMouseMotionEnabled(value) self.motion = value end
+    function frame:RegisterEvent() end
+    if kind == "Frame" then drivers[#drivers + 1] = frame end
+    if kind == "GameTooltip" then
+        tooltip = frame
+        function frame:SetOwner(owner) self.owner, self.lines = owner, {} end
+        function frame:ClearLines() self.lines = {} end
+        function frame:NumLines() return #self.lines end
+        function frame:AddLine(text, r, g, b) self.lines[#self.lines + 1] = { text, r, g, b } end
+        function frame:SetText(text, r, g, b) self:ClearLines(); self:AddLine(text, r, g, b) end
+    end
     return frame
 end
 
+assert(loadfile("MerchantMarkers.lua"))("BarbaCraft", namespace)
+assert(loadfile("CraftingStations.lua"))("BarbaCraft", namespace)
+GetBuildInfo = function() return "1.60.1", "71427" end
+GetLocale = function() return "frFR" end
+Enum = { RecipeRequirementType = { SpellFocus = 0, Totem = 1 } }
+C_TradeSkillUI.GetRecipeRequirements = function(id)
+    if id ~= 1 then return {} end
+    return {
+        { name = "Râtelier de tannage", type = 0, met = false },
+        { name = "Four en fer", type = 0, met = true },
+        { name = "Forge magistrale", type = 1, met = true },
+        { name = "Râtelier de tannage", type = 0, met = true },
+        { name = "Métier à tisser", type = 0, met = true },
+    }
+end
+local knownStations = namespace.GetRecipeCampStationRequirements(10619)
+assert(#knownStations == 1 and knownStations[1].focusID == 2249 and knownStations[1].itemID == 279941)
+GetBuildInfo = function() return "1.60.1", "71428" end
+namespace.InvalidateRecipeCampStationRequirements()
+assert(#namespace.GetRecipeCampStationRequirements(10619) == 0, "fixed-build relations do not leak across builds")
+GetBuildInfo = function() return "1.60.1", "71427" end
+namespace.InvalidateRecipeCampStationRequirements()
 assert(loadfile("RecipeIndicators.lua"))("BarbaCraft", namespace)
 
 local hillmansCape = namespace.GetRecipeDemandIndicators(3)
@@ -85,7 +148,7 @@ assert(crateResource and crateResource.crate and not crateResource.commission,
 local verifiedCommission = namespace.GetRecipeDemandIndicators(2)
 assert(verifiedCommission and verifiedCommission.commission and not verifiedCommission.quest and
     not verifiedCommission.crate,
-    "a craftsmans-writ product gets the tabard without treating the writ itself as a classic quest")
+    "a craftsman's writ remains a direct commission without becoming an ordinary quest")
 unavailableOutput = true
 assert(namespace.GetRecipeDemandIndicators(4) == nil, "missing asynchronous recipe data produces no speculative marker")
 unavailableOutput = false
@@ -104,49 +167,119 @@ local function makeRow()
     function count:GetRight() return self.right end
     local row = { Label = label, Count = count, width = 240 }
     function row:GetWidth() return self.width end
-    row.scripts = {}
-    function row:HookScript(name, callback) self.scripts[name] = callback; return true end
-    function row:CreateTexture() return region() end
     return row
 end
 
 local row = makeRow()
 namespace.RefreshRecipeDemandIndicators(row, 1)
 namespace.LayoutRecipeDemandIndicators(row)
-assert(math.abs(row.__BarbaCraftIndicatorReserve - 69) < 0.01, "three icons and their right-side gaps reserve exact label width")
-assert(row.__BarbaCraftDemandTextures.quest:IsShown() and row.__BarbaCraftDemandTextures.commission:IsShown() and
-    row.__BarbaCraftDemandTextures.crate:IsShown(), "all three independent indicators can be visible")
-assert(row.__BarbaCraftDemandTextures.quest.texture == "Interface\\GossipFrame\\AvailableQuestIcon",
+local markers = row.__BarbaCraftDemandMarkers
+assert(row.__BarbaCraftIndicatorReserve == 105, "two stations and three uses reserve their icon widths and spacing")
+assert(markers.quest:IsShown() and markers.commission:IsShown() and markers.crate:IsShown())
+assert(markers.quest.art.texture == "Interface\\GossipFrame\\AvailableQuestIcon",
     "quest uses the native available quest icon")
-assert(math.abs(row.__BarbaCraftDemandTextures.quest.width - 16.1) < 0.01 and
-    math.abs(row.__BarbaCraftDemandTextures.commission.width - 16.1) < 0.01 and
-    math.abs(row.__BarbaCraftDemandTextures.crate.width - 16.1) < 0.01,
-    "demand icons match the existing 115-percent indicator scale")
-assert(row.__BarbaCraftDemandTextures.commission.texture == "faction-tabard",
-    "commission requests use the faction commercial tabard icon")
-assert(row.__BarbaCraftDemandTextures.crate.texture == "tabard-248682",
-    "crate requests use the native icon of a Forever diverted crate")
-assert(row.__BarbaCraftDemandTextures.quest.point[2] == row.Count and
-    row.__BarbaCraftDemandTextures.quest.point[3] == "RIGHT" and
-    row.__BarbaCraftDemandTextures.commission.point[2] == row.__BarbaCraftDemandTextures.quest and
-    row.__BarbaCraftDemandTextures.crate.point[2] == row.__BarbaCraftDemandTextures.commission,
-    "icons follow the count in quest, commission, crate order without moving the native label")
+assert(markers.commission.art.texture == 134327 and markers.crate.art.texture == 236994,
+    "commission and crate markers refer to the original client art")
+assert(markers.quest.width == 16 and markers.commission.width == 16 and markers.crate.width == 16)
+assert(markers.crate.point[2] == row and markers.crate.point[3] == "RIGHT" and
+    markers.commission.point[2] == markers.crate and markers.quest.point[2] == markers.commission,
+    "the usage markers align to the row edge in quest, commission, crate order")
+local stations = row.__BarbaCraftStationMarkers
+assert(#stations == 2 and stations[1].art.texture == 4559256 and stations[2].art.texture == 629055 and
+    stations[1].point[2] == row.Count and stations[2].point[2] == stations[1],
+    "only verified stations follow the count, including an unmet station")
+stations[1].scripts.OnEnter(stations[1])
+assert(tooltip.lines[1][1] == "Requiert : Râtelier de tannage" and not stations[1].clicks)
+stations[1].scripts.OnLeave(stations[1])
 assert(row.Label.text == "Recipe name", "indicator layout never mutates the native recipe label")
-row.scripts.OnEnter(row)
-assert(drivers[#drivers].visible, "hover driver starts only while a recipe row is hovered")
-cursorX = row.__BarbaCraftDemandTextures.quest:GetLeft() + 2
-drivers[#drivers].scripts.OnUpdate()
-assert(GameTooltip.title == "Objet recherché pour accomplir une quête.", "quest icon hover uses its individual tooltip")
-cursorX = row.__BarbaCraftDemandTextures.commission:GetLeft() + 2
-drivers[#drivers].scripts.OnUpdate()
-assert(GameTooltip.title == "Objet recherché pour une commission d'artisan.", "commission icon hover uses its individual tooltip")
-cursorX = row.__BarbaCraftDemandTextures.crate:GetLeft() + 2
-drivers[#drivers].scripts.OnUpdate()
-assert(GameTooltip.title == "Ressource recherchée pour remplir une caisse détournée.", "crate icon hover uses its individual tooltip")
-cursorX = 200
-drivers[#drivers].scripts.OnUpdate()
-assert(not GameTooltip.visible, "moving off an icon hides the BarbaCraft tooltip")
-row.scripts.OnLeave(row)
+local rawMaterialRow = makeRow()
+for recipeID = 11, 13 do
+    local conversionRow = makeRow()
+    namespace.RefreshRecipeDemandIndicators(conversionRow, recipeID)
+    local demand = namespace.GetRecipeDemandIndicators(recipeID)
+    local hasCrate = recipeID == 11 or recipeID == 12
+    assert(demand.quest and demand.commission and demand.crate == hasCrate and
+        conversionRow.__BarbaCraftIndicatorReserve == (hasCrate and 21 or 0),
+        "base leather recipes keep their indexed relations and show only crate markers")
+end
+namespace.RefreshRecipeDemandIndicators(rawMaterialRow, 7)
+namespace.LayoutRecipeDemandIndicators(rawMaterialRow)
+assert(namespace.GetRecipeDemandIndicators(7).quest and rawMaterialRow.__BarbaCraftIndicatorReserve == 0,
+    "transformed leather stays in the demand index while its profession-list marker is suppressed")
+local craftedReagentRow = makeRow()
+namespace.RefreshRecipeDemandIndicators(craftedReagentRow, 8)
+namespace.LayoutRecipeDemandIndicators(craftedReagentRow)
+assert(namespace.GetRecipeDemandIndicators(8).quest and craftedReagentRow.__BarbaCraftIndicatorReserve > 0,
+    "a manufactured trade-good output remains marked even when the client also flags it as a crafting reagent")
+for _, recipeID in ipairs({ 9, 10 }) do
+    local rawRow = makeRow()
+    namespace.RefreshRecipeDemandIndicators(rawRow, recipeID)
+    namespace.LayoutRecipeDemandIndicators(rawRow)
+    assert(rawRow.__BarbaCraftIndicatorReserve == 0,
+        "ore/stone, herbs, and raw cooking reagents have no profession-list demand marker")
+end
+namespace.ShowComponentQuestMarkerTooltip = function(frame, owner, itemID)
+    assert(frame == tooltip and owner == markers.quest and owner.__BarbaCraftDemandItemID == itemID)
+    frame:SetOwner(owner)
+    frame:AddLine(tostring(itemID))
+    frame:Show()
+end
+markers.quest.scripts.OnEnter(markers.quest)
+assert(tooltip.lines[1][1] == "9990" and not markers.quest.clicks)
+namespace.RefreshRecipeDemandIndicators(row, 3)
+assert(tooltip.lines[1][1] == "3719", "recycling a hovered row shows the new recipe objective")
+namespace.RefreshRecipeDemandIndicators(row, 4)
+assert(not tooltip.visible, "removing the marker on row reuse dismisses its tooltip")
+namespace.RefreshRecipeDemandIndicators(row, 1)
+
+local names = { [264011] = "Commission : bandage", [264012] = "Commission : cape", [264013] = "Non vérifiée" }
+local requests, possession = {}, { [264011] = "owned", [264012] = "absent" }
+C_Item.GetItemNameByID = function(id) return names[id] end
+C_Item.RequestLoadItemDataByID = function(id) requests[id] = true end
+namespace.GetCommissionPossessionState = function(id) return possession[id] or "unknown" end
+local opened
+namespace.NavigateToMerchantReputationItem = function(id) opened = id end
+markers.commission.scripts.OnEnter(markers.commission)
+assert(#tooltip.lines == 2 and tooltip.lines[1][1] == names[264011] and tooltip.lines[1][2] == 1)
+assert(tooltip.lines[2][1] == names[264012] and tooltip.lines[2][2] == 1 and markers.commission.clicks,
+    "owned and absent commissions use the same text color")
+markers.commission.scripts.OnClick(markers.commission)
+assert(opened == 264011)
+possession[264012] = "owned"
+namespace.RefreshRecipeDemandIndicators(row, 1)
+local choices = {}
+MenuUtil = { CreateContextMenu = function(owner, build)
+    assert(owner == markers.commission)
+    build(owner, { CreateButton = function(_, name, callback) choices[name] = callback end })
+end }
+markers.commission.scripts.OnClick(markers.commission)
+assert(choices[names[264011]] and choices[names[264012]])
+choices[names[264012]]()
+assert(opened == 264012, "the menu opens the selected owned commission")
+namespace.RefreshRecipeDemandIndicators(row, 3)
+choices[names[264011]]()
+assert(opened == 264012, "a menu callback cannot use a recycled marker")
+namespace.RefreshRecipeDemandIndicators(row, 1)
+markers.commission.scripts.OnEnter(markers.commission)
+possession[264011], possession[264012] = "unknown", "unknown"
+namespace.RefreshRecipeDemandIndicators(row, 1)
+assert(#tooltip.lines == 2 and tooltip.lines[1][1] == names[264011] and tooltip.lines[2][1] == names[264012] and
+    tooltip.lines[1][2] == 1 and tooltip.lines[2][2] == 1 and not markers.commission.clicks,
+    "unknown ownership does not change the names or colors and cannot open a commission")
+
+markers.crate.scripts.OnEnter(markers.crate)
+assert(#tooltip.lines == 0 and not tooltip.visible, "an unloaded crate name produces no placeholder")
+local crateID
+for id in pairs(requests) do
+    if id ~= 264011 and id ~= 264012 then crateID = id; break end
+end
+assert(crateID)
+names[crateID] = "Caisse détournée — test"
+drivers[1].scripts.OnEvent(drivers[1], "GET_ITEM_INFO_RECEIVED", crateID, true)
+assert(#tooltip.lines == 1 and tooltip.lines[1][1] == names[crateID] and tooltip.lines[1][2] == 1 and tooltip.visible,
+    "the crate tooltip displays only the localized name once it is available")
+markers.crate:Hide()
+assert(not tooltip.visible, "hiding a scrolled marker closes the owned tooltip")
 
 local questDemandAfterCharacterChanges = namespace.GetRecipeDemandIndicators(3)
 assert(questDemandAfterCharacterChanges and questDemandAfterCharacterChanges.quest,
@@ -154,14 +287,12 @@ assert(questDemandAfterCharacterChanges and questDemandAfterCharacterChanges.que
 row.Count.visible = false
 namespace.RefreshRecipeDemandIndicators(row, 3)
 namespace.LayoutRecipeDemandIndicators(row)
-assert(math.abs(row.__BarbaCraftIndicatorReserve - 23) < 0.01 and
-    row.__BarbaCraftDemandTextures.quest.point[2] == row.Label and
-    row.__BarbaCraftDemandTextures.quest.point[3] == "RIGHT",
-    "when the count is hidden, the quest icon follows the recipe name directly")
+assert(row.__BarbaCraftIndicatorReserve == 21 and
+    markers.quest.point[2] == row and markers.quest.point[3] == "RIGHT" and not stations[1]:IsShown(),
+    "a lone quest stays flush to the far edge and recycled station markers disappear")
 namespace.RefreshRecipeDemandIndicators(row, 4)
 namespace.LayoutRecipeDemandIndicators(row)
-assert(row.__BarbaCraftIndicatorReserve == 0 and not row.__BarbaCraftDemandTextures.quest:IsShown() and
-    not row.__BarbaCraftDemandTextures.commission:IsShown() and not row.__BarbaCraftDemandTextures.crate:IsShown(),
+assert(row.__BarbaCraftIndicatorReserve == 0 and not markers.quest:IsShown(),
     "row reuse hides all absent markers and reserves no empty space")
 
 print("TestRecipeIndicators.lua: all assertions passed")

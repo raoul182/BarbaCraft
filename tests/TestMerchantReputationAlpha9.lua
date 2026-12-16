@@ -32,6 +32,10 @@ CreateFrame = function()
     return frame
 end
 assert(loadfile("MerchantReputation.lua"))("BarbaCraft", namespace)
+local apprenticeEntries = namespace.BuildMerchantReputationOwnedEntries(
+    { [248684] = 2, [2589] = 40 }, { [2318] = 20 })
+assert(#apprenticeEntries == 1 and apprenticeEntries[1].preparationCount == 2 and
+    apprenticeEntries[1].delivery.potentialCount == nil, "the live-owned entry separates confirmed filling from possible delivery")
 
 local function ownedEntry(itemID, bagCount, bankCounts)
     local bags = bagCount ~= nil and { [itemID] = bagCount } or {}

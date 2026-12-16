@@ -1,10 +1,14 @@
 GetBuildInfo = function() return "1.60.1", "71346" end
 local namespace = {
-    RecipeDemandData = { classicQuestItems = { [999] = true }, commissions = { [900] = 9000 } },
+    VerifiedRecipeDemands = {
+        questsByItem = { [999] = { { questID = 25, amount = 1, proof = "build_71427" } } },
+        commissionsByProduct = { [9000] = { { commissionItemID = 264011, questID = 94004, quantity = 1, confidence = "direct" } } },
+    },
     MerchantReputationData = { recordsByItemID = {} },
 }
 C_TradeSkillUI = { GetAllProfessionTradeSkillLines = function() return { 101, 202 } end }
 BarbaCraftDB = {}
+assert(loadfile("DirectRecipeDemands.lua"))("BarbaCraft", namespace)
 assert(loadfile("ComponentUtility.lua"))("BarbaCraft", namespace)
 
 assert(namespace.StoreComponentUtilityProfession(101, "Cuisine", 150, {

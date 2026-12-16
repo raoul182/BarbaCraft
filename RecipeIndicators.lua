@@ -1,54 +1,81 @@
 local _, NS = ...
 
-local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
-local CRATE_ICON_ITEM_ID = 248682
-local CRATE_ICON_FALLBACK = "Interface\\Icons\\INV_Misc_Crate_01"
-local ICON_SIZE, ICON_GAP = 14 * 1.15, 6 * 1.15
+local ICON_SIZE, ICON_GAP = NS.MerchantMarkerSize, NS.MerchantMarkerGap
 local demandByOutput = {}
 local recipeOutputCache = {}
-local activeHoverRow, activeHoverKind, hoverDriver
-local crateIconRequested = false
+local activeMarker, markerTooltip
+local rawMaterialCache = {}
 
-local function addRequirementItems(value, items, depth)
-    if type(value) ~= "table" or depth > 12 then return end
-    if type(value.itemID) == "number" and value.itemID > 0 then
-        items[value.itemID] = true
-        return
+local RAW_MATERIAL_SUBCLASSES = { [6] = true, [7] = true, [8] = true, [9] = true }
+-- These base leathers remain materials even when a conversion produces them.
+local BASE_LEATHER = { [2318] = true, [2319] = true, [4234] = true, [4304] = true, [8170] = true }
+-- These cured hides are explicitly treated as common leather materials in
+-- the quest/reagent catalog even though they are themselves crafted outputs.
+local TRANSFORMED_LEATHER = { [4231] = true, [4233] = true, [4236] = true, [8167] = true, [15407] = true }
+local craftedOutputCache
+
+local function knownCraftedOutput(itemID)
+    if not craftedOutputCache then
+        craftedOutputCache = {}
+        local function addRecipes(professions)
+            for _, profession in pairs(professions or {}) do
+                for _, recipe in pairs(profession.recipes or {}) do
+                    if type(recipe.outputItemID) == "number" and recipe.outputItemID > 0 then
+                        craftedOutputCache[recipe.outputItemID] = true
+                    end
+                end
+            end
+        end
+        local catalog = NS.RecipeCatalog
+        addRecipes(catalog and catalog.professions)
+        local snapshot = NS.GetComponentUtilitySnapshot and NS.GetComponentUtilitySnapshot()
+        addRecipes(snapshot and snapshot.professions)
     end
-    for _, child in pairs(value) do addRequirementItems(child, items, depth + 1) end
+    return craftedOutputCache[itemID] == true
 end
 
-local function indexVerifiedDemands()
-    local function add(itemID, kind)
-        if type(itemID) ~= "number" or itemID <= 0 then return end
+local function isCommonRawMaterial(itemID)
+    if type(itemID) ~= "number" or itemID <= 0 then return false end
+    if BASE_LEATHER[itemID] then return true end
+    if not C_Item then return false end
+    local cached = rawMaterialCache[itemID]
+    if cached ~= nil then return cached end
+    local classID, subclassID
+    if type(C_Item.GetItemInfoInstant) == "function" then
+        local values = { C_Item.GetItemInfoInstant(itemID) }
+        if type(values[1]) == "table" then
+            classID = values[1].classID or values[1].itemClassID
+            subclassID = values[1].subClassID or values[1].subclassID or values[1].itemSubClassID
+        else
+            classID, subclassID = values[6], values[7]
+        end
+    end
+    if classID ~= 7 or not RAW_MATERIAL_SUBCLASSES[subclassID] then return false end
+    if knownCraftedOutput(itemID) and not TRANSFORMED_LEATHER[itemID] then
+        rawMaterialCache[itemID] = false
+        return false
+    end
+    if type(C_Item.GetItemInfo) ~= "function" then return false end
+    local values = { C_Item.GetItemInfo(itemID) }
+    local isCraftingReagent
+    if type(values[1]) == "table" then
+        isCraftingReagent = values[1].isCraftingReagent
+    else
+        isCraftingReagent = values[17]
+    end
+    if type(isCraftingReagent) ~= "boolean" then return false end
+    rawMaterialCache[itemID] = isCraftingReagent
+    return isCraftingReagent
+end
+
+local directDemands = NS.GetVerifiedDirectRecipeDemands()
+for kind, byItem in pairs(directDemands) do
+    for itemID in pairs(byItem) do
         local entry = demandByOutput[itemID] or {}
         entry[kind] = true
         demandByOutput[itemID] = entry
     end
-
-    local catalog = NS.RecipeDemandData
-    for itemID, value in pairs(catalog and catalog.classicQuestItems or {}) do
-        if value == true then add(tonumber(itemID), "quest") end
-    end
-    for _, itemID in pairs(catalog and catalog.commissions or {}) do
-        add(itemID, "commission")
-    end
-
-    -- Crate fill requirements are their own demand category. They never enter
-    -- the commission index and therefore can never produce a commercial tabard.
-    local merchantData = NS.MerchantReputationData
-    for _, record in pairs(merchantData and merchantData.recordsByItemID or {}) do
-        if type(record) == "table" and record.category == "crates" and record.verified == true and
-            record.requirementsVerified == true and type(record.requirements) == "table" then
-            local resources = {}
-            addRequirementItems(record.requirements, resources, 0)
-            for itemID in pairs(resources) do add(itemID, "crate") end
-        end
-    end
 end
-
-indexVerifiedDemands()
-
 local function outputItemID(recipeID)
     if type(recipeID) ~= "number" or recipeID <= 0 then return nil end
     local cached = recipeOutputCache[recipeID]
@@ -72,6 +99,9 @@ end
 
 function NS.InvalidateRecipeDemandRecipeCache()
     recipeOutputCache = {}
+    craftedOutputCache = nil
+    rawMaterialCache = {}
+    if NS.InvalidateRecipeCampStationRequirements then NS.InvalidateRecipeCampStationRequirements() end
 end
 
 function NS.GetRecipeDemandIndicators(recipeID)
@@ -87,151 +117,217 @@ function NS.GetRecipeDemandIndicators(recipeID)
     }
 end
 
-local function tooltipText(kind)
-    if kind == "quest" then return "Objet recherché pour accomplir une quête." end
-    if kind == "commission" then return "Objet recherché pour une commission d'artisan." end
-    return "Ressource recherchée pour remplir une caisse détournée."
+local markerKinds = { "quest", "commission", "crate" }
+-- Original object textures from the Forever client. Their baked backgrounds
+-- stay visible until a faithful transparent version is available.
+local recipeIcons = { commission = 134327, crate = 236994 }
+local itemNameRequests = {}
+
+local function requestedItems(marker)
+    local kind = marker.kind
+    local field = kind == "commission" and "commissionItemID" or "crateItemID"
+    local rows = directDemands[kind][marker.__BarbaCraftDemandItemID]
+    local items, seen = {}, {}
+    for _, row in ipairs(rows or {}) do
+        local id = row[field]
+        if not seen[id] then
+            items[#items + 1] = id
+            seen[id] = true
+        end
+    end
+    table.sort(items)
+    return items
 end
 
-local function tooltipKindAtCursor(row)
-    if type(GetCursorPosition) ~= "function" then return nil end
-    local scale = type(row.GetEffectiveScale) == "function" and row:GetEffectiveScale() or 1
-    if type(scale) ~= "number" or scale <= 0 then scale = 1 end
-    local cursorX, cursorY = GetCursorPosition()
-    if type(cursorX) ~= "number" or type(cursorY) ~= "number" then return nil end
-    cursorX, cursorY = cursorX / scale, cursorY / scale
-    for _, kind in ipairs({ "quest", "commission", "crate" }) do
-        local texture = row.__BarbaCraftDemandTextures and row.__BarbaCraftDemandTextures[kind]
-        if texture and texture.IsShown and texture:IsShown() and texture.GetLeft and texture.GetRight and
-            texture.GetTop and texture.GetBottom then
-            local left, right, top, bottom = texture:GetLeft(), texture:GetRight(), texture:GetTop(), texture:GetBottom()
-            if left and right and top and bottom and cursorX >= left and cursorX <= right and cursorY <= top and cursorY >= bottom then
-                return kind
-            end
-        end
+local function localizedItemName(itemID)
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+    if type(name) == "string" and name ~= "" then return name end
+    if itemNameRequests[itemID] == false then return nil end
+    if not itemNameRequests[itemID] and C_Item and C_Item.RequestLoadItemDataByID then
+        itemNameRequests[itemID] = true
+        C_Item.RequestLoadItemDataByID(itemID)
     end
     return nil
 end
 
-local function ensureHoverHooks(row)
-    if row.__BarbaCraftDemandHoverHooked or type(row.HookScript) ~= "function" then return end
-    local enterOK = row.__BarbaCraftDemandHoverEnterHooked == true
-    if not enterOK then
-        local callOK, installed = pcall(row.HookScript, row, "OnEnter", function(frame)
-        activeHoverRow = frame
-        if not hoverDriver and type(CreateFrame) == "function" then
-            local ok, driver = pcall(CreateFrame, "Frame")
-            if ok and driver then
-                hoverDriver = driver
-                driver:SetScript("OnUpdate", function()
-                    local current = activeHoverRow
-                    if not current then driver:Hide(); return end
-                    local kind = tooltipKindAtCursor(current)
-                    if kind ~= activeHoverKind then
-                        activeHoverKind = kind
-                        if kind and GameTooltip then
-                            GameTooltip:SetOwner(current, "ANCHOR_RIGHT")
-                            GameTooltip:SetText(tooltipText(kind), 1, 0.82, 0)
-                            GameTooltip:Show()
-                        elseif GameTooltip then
-                            GameTooltip:Hide()
-                        end
+local function renderMarkerTooltip(marker)
+    if not markerTooltip then
+        markerTooltip = CreateFrame("GameTooltip", "BarbaCraftRecipeDemandTooltip", UIParent, "GameTooltipTemplate")
+    end
+    if marker.kind == "quest" then
+        NS.ShowComponentQuestMarkerTooltip(markerTooltip, marker, marker.__BarbaCraftDemandItemID)
+        return
+    end
+    if marker.kind == "station" then
+        markerTooltip:SetOwner(marker, "ANCHOR_RIGHT")
+        markerTooltip:SetText(("Requiert : %s"):format(marker.station.name), 1, 0.82, 0, 1, true)
+        markerTooltip:Show()
+        return
+    end
+
+    markerTooltip:SetOwner(marker, "ANCHOR_RIGHT")
+    markerTooltip:ClearLines()
+    local owned = false
+    for _, itemID in ipairs(requestedItems(marker)) do
+        local name = localizedItemName(itemID)
+        owned = owned or (marker.kind == "commission" and NS.GetCommissionPossessionState(itemID) == "owned")
+        if name then markerTooltip:AddLine(name, 1, 1, 1, true) end
+    end
+    marker:SetMouseClickEnabled(owned)
+    if markerTooltip:NumLines() > 0 then markerTooltip:Show() else markerTooltip:Hide() end
+end
+
+local function hideMarkerTooltip(marker)
+    if activeMarker ~= marker then return end
+    activeMarker = nil
+    markerTooltip:Hide()
+    marker:SetMouseClickEnabled(false)
+end
+
+local function navigateCommission(marker)
+    if activeMarker ~= marker or not NS.NavigateToMerchantReputationItem then return end
+    local owned = {}
+    local itemID = marker.__BarbaCraftDemandItemID
+    for _, id in ipairs(requestedItems(marker)) do
+        if NS.GetCommissionPossessionState(id) == "owned" then owned[#owned + 1] = id end
+    end
+    if #owned == 1 then
+        NS.NavigateToMerchantReputationItem(owned[1])
+    elseif #owned > 1 then
+        MenuUtil.CreateContextMenu(marker, function(_, menu)
+            for _, id in ipairs(owned) do
+                local commissionID = id
+                local name = localizedItemName(commissionID) or ("Commission nº %d"):format(commissionID)
+                menu:CreateButton(name, function()
+                    if marker.__BarbaCraftDemandItemID == itemID and marker:IsVisible() and
+                        NS.GetCommissionPossessionState(commissionID) == "owned" then
+                        NS.NavigateToMerchantReputationItem(commissionID)
                     end
                 end)
             end
-        end
-        if hoverDriver then hoverDriver:Show() end
         end)
-        enterOK = callOK and installed == true
-        if enterOK then row.__BarbaCraftDemandHoverEnterHooked = true end
     end
-    local leaveOK = row.__BarbaCraftDemandHoverLeaveHooked == true
-    if not leaveOK then
-        local callOK, installed = pcall(row.HookScript, row, "OnLeave", function(frame)
-        if activeHoverRow == frame then
-            activeHoverRow, activeHoverKind = nil, nil
-            if hoverDriver then hoverDriver:Hide() end
-            if GameTooltip then GameTooltip:Hide() end
-        end
-        end)
-        leaveOK = callOK and installed == true
-        if leaveOK then row.__BarbaCraftDemandHoverLeaveHooked = true end
-    end
-    if enterOK and leaveOK then row.__BarbaCraftDemandHoverHooked = true end
 end
 
+local nameDriver = CreateFrame("Frame")
+nameDriver:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+nameDriver:RegisterEvent("PLAYER_LEVEL_UP")
+nameDriver:SetScript("OnEvent", function(_, event, itemID)
+    local marker = activeMarker
+    if event == "GET_ITEM_INFO_RECEIVED" then
+        if itemNameRequests[itemID] ~= true then return end
+        -- Re-read the localized name, even if a previous request failed.
+        itemNameRequests[itemID] = false
+        if not marker or marker.kind == "quest" or marker.kind == "station" then return end
+        for _, id in ipairs(requestedItems(marker)) do
+            if itemID == id then renderMarkerTooltip(marker); break end
+        end
+    elseif marker and marker.kind == "quest" then
+        renderMarkerTooltip(marker)
+    end
+end)
+
 local function createIndicator(row, kind)
-    local textures = row.__BarbaCraftDemandTextures or {}
-    row.__BarbaCraftDemandTextures = textures
-    local texture = textures[kind]
-    if texture then return texture end
-    if type(row.CreateTexture) ~= "function" then return nil end
-    local ok, region = pcall(row.CreateTexture, row, nil, "OVERLAY")
-    if not ok or not region then return nil end
-    region:SetSize(ICON_SIZE, ICON_SIZE)
-    textures[kind] = region
-    ensureHoverHooks(row)
-    return region
+    local marker = CreateFrame("Button", nil, row)
+    marker.kind = kind
+    marker:SetSize(ICON_SIZE, ICON_SIZE)
+    local texture = marker:CreateTexture(nil, "ARTWORK")
+    marker.artwork = texture
+    texture:SetAllPoints()
+    if kind == "quest" then
+        NS.SetMerchantMarkerTexture(texture, kind)
+    elseif recipeIcons[kind] then
+        texture:SetTexture(recipeIcons[kind])
+    end
+    marker:SetScript("OnEnter", function(self)
+        if activeMarker and activeMarker ~= self then hideMarkerTooltip(activeMarker) end
+        activeMarker = self
+        renderMarkerTooltip(self)
+    end)
+    marker:SetScript("OnLeave", hideMarkerTooltip)
+    marker:SetScript("OnHide", hideMarkerTooltip)
+    if kind == "commission" then
+        marker:RegisterForClicks("LeftButtonUp")
+        marker:SetScript("OnClick", navigateCommission)
+    end
+    marker:SetMouseMotionEnabled(true)
+    marker:SetMouseClickEnabled(false)
+    return marker
 end
 
 function NS.RefreshRecipeDemandIndicators(row, recipeID)
     if not row or not row.Label then return end
     local demand = NS.GetRecipeDemandIndicators and NS.GetRecipeDemandIndicators(recipeID) or nil
-    local kinds = {}
-    if demand and demand.quest then kinds[#kinds + 1] = "quest" end
-    if demand and demand.commission then kinds[#kinds + 1] = "commission" end
-    if demand and demand.crate then kinds[#kinds + 1] = "crate" end
-    local reserve = #kinds > 0 and (#kinds * ICON_SIZE + #kinds * ICON_GAP) or 0
-    row.__BarbaCraftIndicatorReserve = reserve
-    row.__BarbaCraftActiveDemandKinds = kinds
-    for _, kind in ipairs({ "quest", "commission", "crate" }) do
-        local show = demand and demand[kind] == true
-        local indicator = row.__BarbaCraftDemandTextures and row.__BarbaCraftDemandTextures[kind]
-        if show and not indicator then indicator = createIndicator(row, kind) end
-        if indicator and show then
-            local path
-            if kind == "quest" then
-                path = QUEST_ICON
-            elseif kind == "commission" and NS.GetMerchantReputationFactionTabardIcon then
-                path = NS.GetMerchantReputationFactionTabardIcon()
-            elseif kind == "crate" then
-                path = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(CRATE_ICON_ITEM_ID)
-                if not path and C_Item and type(C_Item.GetItemIconByID) == "function" then
-                    path = C_Item.GetItemIconByID(CRATE_ICON_ITEM_ID)
-                end
-                if not path and not crateIconRequested and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
-                    crateIconRequested = true
-                    C_Item.RequestLoadItemDataByID(CRATE_ICON_ITEM_ID)
-                end
-                path = path or CRATE_ICON_FALLBACK
+    -- Keep ingredient products in the tooltip index, but don't add recipe-list
+    -- demand markers to raw leather, herbs, ore/stone, fish, or meat outputs.
+    if demand and isCommonRawMaterial(demand.outputItemID) then
+        demand.quest, demand.commission = false, false
+    end
+    local markers = row.__BarbaCraftDemandMarkers or {}
+    row.__BarbaCraftDemandMarkers = markers
+    local count = 0
+    for _, kind in ipairs(markerKinds) do
+        local marker = markers[kind]
+        if demand and demand[kind] then
+            if not marker then
+                marker = createIndicator(row, kind)
+                markers[kind] = marker
             end
-            if path then indicator:SetTexture(path) end
-            indicator:Show()
-        elseif indicator then
-            indicator:Hide()
+            marker.__BarbaCraftDemandItemID = demand.outputItemID
+            marker:Show()
+            if activeMarker == marker then renderMarkerTooltip(marker) end
+            count = count + 1
+        elseif marker then
+            marker.__BarbaCraftDemandItemID = nil
+            marker:Hide()
         end
     end
+    local stations = NS.GetRecipeCampStationRequirements and NS.GetRecipeCampStationRequirements(recipeID) or {}
+    local stationMarkers = row.__BarbaCraftStationMarkers or {}
+    row.__BarbaCraftStationMarkers = stationMarkers
+    for i, station in ipairs(stations) do
+        local marker = stationMarkers[i]
+        if not marker then
+            marker = createIndicator(row, "station")
+            stationMarkers[i] = marker
+        end
+        marker.station = station
+        marker.artwork:SetTexture(station.icon)
+        marker:Show()
+        if activeMarker == marker then renderMarkerTooltip(marker) end
+    end
+    for i = #stations + 1, #stationMarkers do
+        stationMarkers[i]:Hide()
+        stationMarkers[i].station = nil
+    end
+    row.__BarbaCraftIndicatorReserve = (count + #stations) * (ICON_SIZE + ICON_GAP)
 end
 
 function NS.LayoutRecipeDemandIndicators(row)
     if not row or not row.Label or not row.GetWidth then return end
-    local kinds = row.__BarbaCraftActiveDemandKinds or {}
-    local icons = row.__BarbaCraftDemandTextures or {}
     local anchor = row.Label
     if row.Count and row.Count.IsShown and row.Count:IsShown() then anchor = row.Count end
-    local xOffset = ICON_GAP
-    for _, kind in ipairs({ "quest", "commission", "crate" }) do
-        local icon = icons[kind]
-        local active = false
-        for _, activeKind in ipairs(kinds) do if activeKind == kind then active = true; break end end
-        if active and icon then
-            icon:ClearAllPoints()
-            icon:SetPoint("LEFT", anchor, "RIGHT", xOffset, 0)
-            icon:Show()
-            anchor = icon
-            xOffset = ICON_GAP
-        elseif icon then
-            icon:Hide()
+    for _, marker in ipairs(row.__BarbaCraftStationMarkers or {}) do
+        if marker:IsShown() then
+            marker:ClearAllPoints()
+            marker:SetPoint("LEFT", anchor, "RIGHT", ICON_GAP, 0)
+            anchor = marker
+        end
+    end
+
+    local markers = row.__BarbaCraftDemandMarkers
+    if not markers then return end
+    anchor = row
+    local point = "RIGHT"
+    if row.LockedIcon and row.LockedIcon:IsShown() then
+        anchor, point = row.LockedIcon, "LEFT"
+    end
+    for i = #markerKinds, 1, -1 do
+        local marker = markers[markerKinds[i]]
+        if marker and marker:IsShown() then
+            marker:ClearAllPoints()
+            marker:SetPoint("RIGHT", anchor, point, -ICON_GAP, 0)
+            anchor, point = marker, "LEFT"
         end
     end
 end

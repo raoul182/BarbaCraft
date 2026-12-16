@@ -24,10 +24,29 @@ assert(recipeCount == 89, "all 89 catalog recipes consuming Medium Leather remai
 assert(skinningRecipe, "Skinning recipe 1262985 consumes three Medium Leather; gathering is not confused with recipe use")
 
 assert(namespace.FormatComponentRecipeRanges({ orangeAt = 1, yellowAt = 5, greenAt = 8, grayAt = 10 }) ==
-    "|cffff8040Orange 1–4|r  |cffffff00Jaune 5–7|r  |cff00ff00Vert 8–9|r  |cff808080Gris 10+|r",
-    "skill thresholds render as separate color-coded ranges")
+    "|cffff80401–4|r  |cffffff005–7|r  |cff00ff008–9|r  |cff80808010+|r",
+    "skill thresholds render as numeric, separate color-coded ranges without translated band labels")
 assert(namespace.FormatComponentRecipeRanges({ orangeAt = 140, yellowAt = 140, greenAt = 140, grayAt = 140 }) ==
-    "|cff808080Gris 140+|r", "empty color ranges from equal thresholds are omitted")
+    "|cff808080140+|r", "empty color ranges from equal thresholds are omitted")
+
+local recipe = { skillRequired = 180, orangeAt = 180, yellowAt = 195, greenAt = 215, grayAt = 240 }
+local function progression(skill) return namespace.FormatComponentRecipeProgression(recipe, skill, "Travail du cuir") end
+assert(progression(179) == "|cffff2020Requiert 180 en Travail du cuir|r")
+assert(progression(180) == "|cffff8040Vous fera progresser à coup sûr de 180 à 195|r")
+assert(progression(194) == "|cffff8040Vous fera progresser à coup sûr de 194 à 195|r")
+assert(progression(195) == "|cffffff00Vous fera probablement progresser de 195 à 215|r")
+assert(progression(214) == "|cffffff00Vous fera probablement progresser de 214 à 215|r")
+assert(progression(215) == "|cff00ff00Peut vous faire progresser de 215 à 240|r")
+assert(progression(239) == "|cff00ff00Peut vous faire progresser de 239 à 240|r")
+assert(progression(240) == "|cff808080Ne vous fera plus progresser|r")
+assert(progression(nil) == "180–239")
+local skillDetails = namespace.GetComponentRecipeSkillDetails(recipe)
+assert(#skillDetails == 4 and skillDetails[1] == "|cffff8040180–194 — Gain garanti|r" and
+    skillDetails[4] == "|cff808080240+ — Aucun gain|r")
+local partial = { orangeAt = 180, yellowAt = 195 }
+assert(namespace.FormatComponentRecipeProgression(partial, nil, "Travail du cuir") == "" and
+    namespace.FormatComponentRecipeProgression(partial, 195, "Travail du cuir") == "",
+    "an unknown endpoint and color are omitted rather than inferred")
 
 local disjoint = namespace.MergeComponentOrangeRanges({
     { orangeAt = 10, yellowAt = 12 }, { orangeAt = 20, yellowAt = 22 },

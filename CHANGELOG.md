@@ -1,5 +1,80 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.13
+
+- Dans Alt + clic, les métiers pratiqués affichent une phrase de progression adaptée au rang actuel et au prochain seuil. Les quatre plages restent visibles au survol.
+- La colonne de droite utilise la barre native des métiers. Les catégories longues se parcourent à la molette ou avec deux flèches visibles au survol. Les barres des colonnes se masquent lorsque leur contenu tient à l’écran.
+
+# 0.5.0-alpha13-dev.12
+
+- Les infobulles classiques affichent les textures natives des commissions d’artisans et des caisses détournées avec leur cadre et leur fond d’origine.
+- La fenêtre Alt + clic présente la progression possible au niveau courant du métier. Le survol donne le détail des plages de difficulté.
+- Les infobulles de commissions et de caisses de la liste des recettes affichent uniquement les noms localisés. La possession reste utilisée pour la navigation.
+- La mention du raccourci s’affiche en italique dans les infobulles compatibles.
+
+# 0.5.0-alpha13-dev.11
+
+- Fenêtre Alt + clic en deux colonnes. La synthèse distingue les stocks confirmés et la banque non vérifiée. Les recettes et les autres usages sont répartis en catégories repliables.
+- Mention du raccourci dans les infobulles des objets pour lesquels BarbaCraft connaît une utilisation.
+- Postes de campement vérifiés affichés après le compteur de recette. Les marqueurs d’utilisation et leurs infobulles sont alignés à droite.
+- Correctif de taint de la dev.10-taint.1 conservé. Cette version est préparée pour validation hors connexion.
+
+# 0.5.0-alpha13-dev.10
+
+- Audit de l’index des objectifs de quête sur Forever 1.60.1.71427 et recoupement des anciennes relations avec les observations Forever de Questie. Les associations sans preuve suffisante sortent de l’affichage.
+- Les trois vues partagent la même admission des demandes directes. Les liens indirects désignent le produit fabriqué dans Alt + clic, sans marqueur direct.
+- Les infobulles d’objet affichent une ligne par quête directe avec le niveau, le nom localisé et la couleur native de difficulté. Un résultat de chargement peut déclencher une reconstruction native de l’infobulle active.
+
+# 0.5.0-alpha13-dev.9
+
+- Marqueurs de quête, de commission et de caisse harmonisés. La Faveur marchande garde son rôle d’icône d’onglet et de portrait.
+- La liste de réputation affiche uniquement les préparations dont le stock vérifié permet d’établir un minimum positif. La livraison reste évaluée séparément.
+- La caisse 248684 exige 40 étoffes de lin ou 20 cuirs légers et le niveau 10.
+
+# 0.5.0-alpha13-dev.8
+
+- Corrige le survol des recettes dans Alt + clic. Le booléen de retour à la ligne suit désormais l’opacité numérique dans `GameTooltip:SetText`.
+- Réutilise le cadre à portrait, les ressources d’en-tête et de repli des listes, les textures de sélection des recettes et le cadre de la jauge de métier.
+- Sépare les sections de commission et regroupe le stock, la quantité requise et le nom du composant sur la même ligne. Un stock incomplet ne suffit pas à établir zéro préparation.
+- L’onglet et le portrait de la réputation utilisent la texture native de la Faveur marchande, monnaie 3402. La présentation des marqueurs de commission et de caisse reste distincte.
+
+# 0.5.0-alpha13-dev.7
+
+- Réputation des marchands : jauge au niveau du métier natif, rang et points dans la barre, recherche au-dessus de la liste, catégories marron et or, détail et composants dans le même défilement.
+- La commission 264127 affiche l’objet demandé, sa recette confirmée dans le catalogue et le lieu de livraison. Les récompenses, le gain de réputation et l’admissibilité restent à confirmer.
+- Alt + clic : bandeau fixe, fond opaque, icônes agrandies, fenêtres de trois recettes et sections qui se repositionnent au repli.
+- Les cuirs ordinaires issus d’une conversion gardent leur classification. Les marqueurs de quête et de commission sont masqués dans les listes de métiers et le marqueur de caisse reste disponible.
+- L’icône des demandes de commission utilise le livre natif. Deux propositions d’emblèmes transparents sont fournies séparément pour validation.
+
+# 0.5.0-alpha13-dev.6
+
+## Refonte et stabilisation
+
+- La page Réputation des marchands reprend le fond natif `Profession-Background-Overview`, les cadres encastrés, la recherche Blizzard et des en-têtes de catégories sobres. La progression du personnage affiche le rang et les points dans le rang à partir des seuils natifs `C_Reputation.GetFactionDataByID` (Alliance 2586, Horde 2587); en l'absence de données, elle reste explicitement indisponible.
+- Dans la fenêtre Alt+clic, les plages de progression sont uniquement numériques et colorées, l'état d'apprentissage est condensé et les métiers pratiqués passent avant les métiers du catalogue. Les panneaux de catégorie n'utilisent plus de bandeau doré.
+- Aucun emblème de faction personnalisé n'est intégré. Les tabards carrés restent la ressource de repli déjà existante; le rendu final d'un emblème détouré attend une ressource native confirmée ou une validation artistique distincte.
+- L'hôtel des ventes reste désactivé. Les fonctionnalités restent à valider visuellement et dans le client WoW Forever; aucun fichier actif du jeu n'a été modifié.
+- Compatibilité : les 23 suites Lua existantes passent sous LuaJIT; les assertions de plages numériques et de progression native ont été renforcées dans les suites correspondantes.
+
+# 0.5.0-alpha13-dev.5
+
+## Corrections
+
+- Les icônes de composants sont ajoutées à chaque reconstruction native d'une infobulle. WoW Forever relance les callbacks après avoir effacé les lignes lors de `TOOLTIP_DATA_UPDATE`; le marqueur d'affichage ne bloque donc plus leur restauration.
+- Le scanner privilégie `ProfessionInfo.professionID`, l'identifiant stable de ligne de métier. Il ne traite plus `ProfessionInfo.profession` (enum) comme un identifiant de recette; son API de conversion sert de repli.
+- Les marqueurs des listes de recettes sont supprimés pour les cuirs, plantes, minerais/pierres et ressources de cuisine classées comme composants d'artisanat. Les associations restent dans l'index et dans les infobulles.
+- Le filtre des matières premières exclut désormais explicitement les produits fabriqués connus; le seul cas transformé encore filtré est la liste vérifiée des cuirs traités.
+- La fenêtre Alt+clic ajoute des survols secondaires aux icônes de métiers, aux quêtes et aux caisses. Les quêtes adoptent le format `[niveau] nom` et la couleur native de difficulté; les clics sur commissions possédées naviguent directement vers leur entrée.
+- La référence graphique a été inspectée en lecture seule : ForeverDungeonJournal ajoute une ligne `AddLine` de 14 px avec livre détouré, icône de quête, nom or et zone gris-beige. BarbaCraft n'en copie ni code ni données et reprend les conventions natives pour ses infobulles secondaires.
+- Aucun emblème marchand transparent natif n'a été identifié dans les ressources locales/API consultées. Les tabards 262765/262764 restent des icônes carrées et ne constituent pas une solution conforme; aucune texture personnalisée n'est intégrée en attente de validation de la proposition graphique documentée.
+- La fenêtre Alt+clic supprime le libellé technique, remplace les boutons de catégories par des signes compacts et ajuste leur hauteur au nombre de recettes visibles. Les informations d'apprentissage inconnues sont nommées explicitement.
+- L'hôtel des ventes reste désactivé tant que la couverture reste incomplète.
+
+## Vérification
+
+- Couverture de compatibilité étendue aux reconstructions asynchrones, aux erreurs observées sous Forever, et au rattachement enum/ligne des métiers.
+- Les 23 suites Lua existantes passent. Cette validation automatique ne remplace pas un contrôle visuel dans le client.
+
 ## 0.5.0-alpha13-dev.4
 
 - Correction des infobulles sans icônes de métier : les professions non apprises ne fournissent pas toujours de texture via l’API. BarbaCraft conserve d’abord l’icône du client puis emploie les textures natives classiques connues en repli, y compris Dépeçage. Les marqueurs restent sur une seule ligne cumulative, sans doublons ni texte, et le conseil Hôtel des ventes reste désactivé.

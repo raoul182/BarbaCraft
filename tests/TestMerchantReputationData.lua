@@ -11,7 +11,7 @@ assert(data.catalogVerified == false and data.hasUnverifiedCandidates == true)
 assert(#namespace.GetMerchantReputationRecords() == 196,
     "candidate index includes 30 typed crates, 15 sealed crate variants, 150 writs and one generic crate")
 local verified, candidates = namespace.GetMerchantReputationVerificationCounts()
-assert(verified == 22 and candidates == 174,
+assert(verified == 24 and candidates == 172,
     "individual validation counts are kept separate from range-only candidates")
 local heavyLeatherBallWrit = namespace.GetMerchantReputationRecord(264038)
 assert(heavyLeatherBallWrit and heavyLeatherBallWrit.verified and heavyLeatherBallWrit.questID == 94238 and
@@ -21,11 +21,16 @@ assert(heavyLeatherBallWrit and heavyLeatherBallWrit.verified and heavyLeatherBa
 for itemID = 248682, 248699 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates" and record.variant == "unfilled_waylaid")
-    local individuallyChecked = itemID == 248682 or itemID == 248683 or itemID == 248686 or
+    local individuallyChecked = itemID == 248682 or itemID == 248683 or itemID == 248684 or itemID == 248686 or
         itemID == 248687 or itemID == 248688 or itemID == 248689 or itemID == 248690 or
         itemID == 248691 or itemID == 248692 or itemID == 248694
     if not individuallyChecked then assert(record.candidate == true and record.verified == false) end
 end
+local apprentice = namespace.GetMerchantReputationRecord(248684)
+local bundles = apprentice.requirements[1].alternatives
+assert(apprentice.requiredLevel == 10 and apprentice.requirementsVerified and not apprentice.deliveryRestrictionsVerified)
+assert(#bundles == 2 and bundles[1][1].itemID == 2589 and bundles[1][1].quantity == 40 and
+    bundles[2][1].itemID == 2318 and bundles[2][1].quantity == 20)
 for itemID = 248702, 248713 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates" and record.variant == "unfilled_waylaid")
@@ -78,6 +83,11 @@ for itemID = 264011, 264160 do
         assert(record.verified and record.questID == 94309 and record.requirementsVerified)
     elseif itemID == 264038 then
         assert(record.verified and record.questID == 94238 and record.requirementsVerified)
+    elseif itemID == 264127 then
+        local product = record.requirements[1].alternatives[1][1]
+        assert(record.verified and record.questID == 94327 and product.itemID == 7929 and product.quantity == 1)
+        assert(record.requestedRecipe.recipeID == 9957 and record.deliveryNPC == "Ugkragg" and
+            record.reputation == nil and record.deliveryRestrictionsVerified == false)
     else
         assert(record.requirements == nil and record.questID == nil and record.deliveryCap == nil,
             "unverified writ details remain unknown")

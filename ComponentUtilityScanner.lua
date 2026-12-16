@@ -29,7 +29,16 @@ local function currentProfession()
     if not C_TradeSkillUI or type(C_TradeSkillUI.GetBaseProfessionInfo) ~= "function" then return nil end
     local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
     if not ok or type(info) ~= "table" then return nil end
-    local professionID = info.skillLineID or info.profession
+    -- In Forever, ProfessionInfo.profession is Enum.Profession (e.g. 2 for
+    -- Leatherworking), while professionID is the stable TradeSkillLineID
+    -- (165). Treating the enum as a skill-line ID creates an artificial
+    -- profession bucket and overwrites correctly catalogued recipe ownership.
+    local professionID = info.professionID or info.skillLineID
+    if not professionID and type(info.profession) == "number" and
+        type(C_TradeSkillUI.GetProfessionSkillLineID) == "function" then
+        local lineOK, skillLineID = pcall(C_TradeSkillUI.GetProfessionSkillLineID, info.profession)
+        if lineOK then professionID = skillLineID end
+    end
     if type(professionID) ~= "number" or professionID <= 0 then return nil end
     local name = info.professionName or info.name
     if (type(name) ~= "string" or name == "") and type(C_TradeSkillUI.GetTradeSkillDisplayName) == "function" then

@@ -43,4 +43,19 @@ for _, request in ipairs(data.commissionRequestsByProduct[5958] or {}) do
 end
 assert(directRequestFound and partialQuantityUnknown, "verified quantities and unknown partial quantities remain distinct")
 
+assert(loadfile("VerifiedRecipeDemands.lua"))("BarbaCraft", namespace)
+local verified = namespace.VerifiedRecipeDemands
+assert(verified.build == "1.60.1.71427" and #verified.questsByItem[4363] == 2)
+local copper = verified.questsByItem[4363][2]
+assert(copper.questID == 92911 and copper.amount == 4 and copper.level == 15 and
+    verified.frenchTitles[92911] == "La récolte des moissonneurs")
+assert(verified.questsByItem[3719][1].questID == 565, "the older verified cape survives corroboration")
+assert(verified.commissionsByProduct[5958][1].quantity == 1, "the exact-build objective replaces a historical partial inference")
+verified.questsByItem[1] = { { questID = 1, amount = 1, proof = "unverified" } }
+verified.commissionsByProduct[2] = { { commissionItemID = 264039, questID = 94239, quantity = 1, confidence = "partial" } }
+assert(loadfile("DirectRecipeDemands.lua"))("BarbaCraft", namespace)
+local direct = namespace.GetVerifiedDirectRecipeDemands()
+assert(not direct.quest[1] and not direct.commission[2] and not direct.quest[264127],
+    "quarantine, partial merchant relations and writ starters cannot produce direct markers")
+assert(not direct.commission[4363] and direct.quest[4363] and direct.commission[5507])
 print("TestRecipeDemandData.lua: all assertions passed")
