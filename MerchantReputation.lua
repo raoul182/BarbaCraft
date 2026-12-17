@@ -4,64 +4,27 @@ local driver = CreateFrame("Frame")
 local tabButton
 local hookedFrames = setmetatable({}, { __mode = "k" })
 local lifecycleCallbacksInstalled = false
-local requestedTabardIcons = {}
+local MERCHANT_FAVOR_CURRENCY_ID = 3402
+local MERCHANT_FAVOR_ICON_FILE_ID = 135725
 local DEFAULT_MERCHANT_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
-local ALLIANCE_TABARD_ICON_FALLBACK = "Interface\\Icons\\INV_Tabard_MerchantAlliancec60"
 
-local function getFactionTabardInfo()
-    local faction = UnitFactionGroup and UnitFactionGroup("player")
-    local itemID
-    if faction == "Alliance" then itemID = 262765
-    elseif faction == "Horde" then itemID = 262764 end
-
-    if not itemID then return nil, DEFAULT_MERCHANT_ICON end
-
-    local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(itemID)
-    if not icon and C_Item and type(C_Item.GetItemIconByID) == "function" then
-        icon = C_Item.GetItemIconByID(itemID)
-    end
-    if not icon and GetItemInfo then
-        local _, _, _, _, _, _, _, _, _, itemTexture = GetItemInfo(itemID)
-        icon = itemTexture
-    end
-    if not icon and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" and not requestedTabardIcons[itemID] then
-        requestedTabardIcons[itemID] = true
-        C_Item.RequestLoadItemDataByID(itemID)
-    end
-    if not icon and faction == "Alliance" then icon = ALLIANCE_TABARD_ICON_FALLBACK end
-    return itemID, icon or DEFAULT_MERCHANT_ICON
+local function merchantIcon(fallback)
+    local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and
+        C_CurrencyInfo.GetCurrencyInfo(MERCHANT_FAVOR_CURRENCY_ID)
+    local fileID = info and info.iconFileID
+    return type(fileID) == "number" and fileID > 0 and fileID or fallback or DEFAULT_MERCHANT_ICON
 end
 
-function NS.GetMerchantReputationFactionTabardIcon()
-    local _, icon = getFactionTabardInfo()
-    return icon
-end
-
-local function applyFactionIdentity(frame)
-    if not tabButton then return DEFAULT_MERCHANT_ICON end
-    local itemID, icon = getFactionTabardInfo()
+local function applyMerchantIdentity()
+    if not tabButton then return end
+    local icon = merchantIcon(MERCHANT_FAVOR_ICON_FILE_ID)
     tabButton.iconTexture = icon
-    if tabButton.Icon then
-        tabButton.Icon:SetTexture(icon)
-        -- Use the full inner tab area while leaving the native frame edge and
-        -- selection/highlight layers visible. The outside button dimensions
-        -- and its Blizzard template remain unchanged.
-        if tabButton.Icon.ClearAllPoints and tabButton.Icon.SetPoint then
-            tabButton.Icon:ClearAllPoints()
-            tabButton.Icon:SetPoint("TOPLEFT", tabButton, "TOPLEFT", 4, -4)
-            tabButton.Icon:SetPoint("BOTTOMRIGHT", tabButton, "BOTTOMRIGHT", -4, 4)
-        end
-    end
-    if frame and NS.MerchantReputationView and NS.MerchantReputationView:IsShown() and frame.SetPortraitToAsset then
-        frame:SetPortraitToAsset(icon)
-    end
-    return icon, itemID
+    if tabButton.Icon then tabButton.Icon:SetTexture(icon) end
 end
-
 local function syncMerchantHeader(frame)
     local view = NS.MerchantReputationView
     if not frame or not view or not view:IsShown() then return false end
-    local _, icon = getFactionTabardInfo()
+    local icon = merchantIcon()
     if frame.SetTitle then frame:SetTitle("Réputation des marchands") end
     if frame.SetPortraitToAsset then frame:SetPortraitToAsset(icon) end
     return true
@@ -109,6 +72,8 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                 bankUnknown = bank == nil,
                 bagCount = bagCount,
                 bankCount = bankCount,
+                preparationCount = NS.GetMerchantPreparationCount and
+                    NS.GetMerchantPreparationCount(record, known, bags, bank),
                 delivery = NS.EvaluateMerchantDelivery(record, {
                     ownedCount = known,
                     deliveryCap = record.deliveryCap,
@@ -138,6 +103,13 @@ end
 local function refresh()
     local view = NS.MerchantReputationView
     if not view or not view.frame then return end
+    if view.SetReputationProgress then
+        local faction = UnitFactionGroup and UnitFactionGroup("player")
+        local factionID = faction == "Alliance" and 2586 or faction == "Horde" and 2587 or nil
+        local data = factionID and C_Reputation and type(C_Reputation.GetFactionDataByID) == "function" and
+            C_Reputation.GetFactionDataByID(factionID) or nil
+        view:SetReputationProgress(data)
+    end
     local bags, bank = getCounts()
     view:SetEntries(NS.BuildMerchantReputationOwnedEntries(bags, bank), bags, bank)
     -- Inventory callbacks can coincide with a native professions refresh.
@@ -234,7 +206,9 @@ local function initialize()
     if not panel then return false end
 
     if not tabButton then
-        tabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplate")
+        tabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplateWrapper")
+        -- Forever applies the wrapper's interior size and crop in SetChecked.
+        tabButton:SetChecked(false)
         tabButton.tooltipText = "Réputation des marchands"
         tabButton.OnClick = function(button)
             if button.IsEnabled and not button:IsEnabled() then return end
@@ -246,7 +220,7 @@ local function initialize()
             for _, professionTab in ipairs(frame.rightProfessionTabs or {}) do
                 if professionTab.SetChecked then professionTab:SetChecked(false) end
             end
-            applyFactionIdentity(frame)
+            applyMerchantIdentity()
             view:Show()
             syncMerchantHeader(frame)
             refresh()
@@ -254,11 +228,35 @@ local function initialize()
         view:SetTabButton(tabButton)
     end
 
-    applyFactionIdentity(frame)
+    applyMerchantIdentity()
     updateTabAnchor(frame)
     installNativeSelectionListeners(frame)
     refresh()
     return true
+end
+
+function NS.NavigateToMerchantReputationItem(itemID)
+    if type(itemID) ~= "number" or itemID <= 0 then return false end
+    local frame = ProfessionsFrame
+    if not frame and C_AddOns and type(C_AddOns.LoadAddOn) == "function" then
+        C_AddOns.LoadAddOn("Blizzard_Professions")
+        frame = ProfessionsFrame
+    elseif not frame and type(LoadAddOn) == "function" then
+        LoadAddOn("Blizzard_Professions")
+        frame = ProfessionsFrame
+    end
+    if not frame then return false end
+    if not frame.IsShown or not frame:IsShown() then
+        if type(ShowUIPanel) == "function" then ShowUIPanel(frame)
+        elseif type(frame.Show) == "function" then frame:Show() end
+    end
+    if not initialize() then return false end
+    refresh()
+    local view = NS.MerchantReputationView
+    if view and not view:IsShown() and tabButton and type(tabButton.OnClick) == "function" then
+        tabButton.OnClick(tabButton)
+    end
+    return view and view.NavigateToItem and view:NavigateToItem(itemID) or false
 end
 
 local function installProfessionLifecycleCallbacks()
@@ -286,6 +284,7 @@ driver:RegisterEvent("TRADE_SKILL_SHOW")
 driver:RegisterEvent("TRADE_SKILL_CLOSE")
 driver:RegisterEvent("PLAYER_LOGIN")
 driver:RegisterEvent("UNIT_FACTION")
+driver:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 driver:RegisterEvent("ADDON_LOADED")
 driver:SetScript("OnEvent", function(_, event, loadedAddon)
     if event == "TRADE_SKILL_CLOSE" then
@@ -307,11 +306,9 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
     end
 
     local frame = ProfessionsFrame
-    if event == "PLAYER_LOGIN" or (event == "UNIT_FACTION" and loadedAddon == "player") then
-        applyFactionIdentity(frame)
-    elseif event == "ITEM_DATA_LOAD_RESULT" then
-        local tabardItemID = getFactionTabardInfo()
-        if loadedAddon == tabardItemID then applyFactionIdentity(frame) end
+    if event == "PLAYER_LOGIN" or (event == "CURRENCY_DISPLAY_UPDATE" and
+        (loadedAddon == nil or loadedAddon == MERCHANT_FAVOR_CURRENCY_ID)) then
+        applyMerchantIdentity()
     end
     if frame then updateTabAnchor(frame) end
     if frame and (event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or

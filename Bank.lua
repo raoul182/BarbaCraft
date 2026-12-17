@@ -133,6 +133,7 @@ function NS.ScanCharacterBank()
     NS.BankDB.verifiedAt = time and time() or 0
     NS.BankDB.schema = 1
     if NS.RequestRowRefresh then NS.RequestRowRefresh(false) end
+    if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end
     if NS.RefreshComponentDetails then
         local frame = ProfessionsFrame
         local form = frame and frame.CraftingPage and frame.CraftingPage.SchematicForm
@@ -160,6 +161,7 @@ local function invalidateAndQueue(delay)
     if NS.BankDB then NS.BankDB.known = false end
     if bankOpen then queueScan(delay) end
     if NS.RequestRowRefresh then NS.RequestRowRefresh(false) end
+    if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end
 end
 
 bankFrame:RegisterEvent("PLAYER_LOGIN")

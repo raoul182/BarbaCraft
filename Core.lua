@@ -1,7 +1,7 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.5.0-alpha12"
+NS.Version = "0.5.0-alpha13-dev.12"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
@@ -117,10 +117,10 @@ function NS.HookRecipeRowInstance(row)
     end
     installedRows[row] = true
     if type(row.HookScript) == "function" then
-        local showOK = pcall(row.HookScript, row, "OnShow", function(instance)
+        local showCallOK, showInstalled = pcall(row.HookScript, row, "OnShow", function(instance)
             NS.SafeRefreshRecipeRow(instance, nil, false)
         end)
-        if not showOK then NS.ReportIssue("row-show-hook", "Le suivi d'affichage d'une ligne a échoué") end
+        if not showCallOK or showInstalled ~= true then NS.ReportIssue("row-show-hook", "Le suivi d'affichage d'une ligne a échoué") end
     end
     return true
 end
@@ -150,9 +150,6 @@ driver:RegisterEvent("QUEST_TURNED_IN")
 driver:RegisterEvent("PLAYER_LEVEL_UP")
 driver:SetScript("OnEvent", function(_, event, loadedAddon)
     if event == "ADDON_LOADED" then
-        if NS.TryInstallProfessionTrackerHook then
-            NS.TryInstallProfessionTrackerHook()
-        end
         if loadedAddon == "Blizzard_ProfessionsTemplates" or isProfessionTemplateLoaded() then
             NS.TryInstallHooks()
         end
@@ -161,9 +158,6 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
 
     if event == "PLAYER_LOGIN" then
         NS.TryInstallHooks()
-        if NS.TryInstallProfessionTrackerHook then
-            NS.TryInstallProfessionTrackerHook()
-        end
         if not NS.LoginNoticeShown then
             print("|cffd9a441BarbaCraft v" .. NS.Version .. "|r chargé - sources sac et banque activées.")
             NS.LoginNoticeShown = true
@@ -195,9 +189,6 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         if NS.InvalidateRecipeDemandRecipeCache then NS.InvalidateRecipeDemandRecipeCache() end
         NS.TryInstallHooks()
-        if NS.TryInstallProfessionTrackerHook then
-            NS.TryInstallProfessionTrackerHook()
-        end
         scheduleRefresh(false)
     elseif event == "TRADE_SKILL_CLOSE" then
         scheduleRefresh(false)
