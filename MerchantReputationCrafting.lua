@@ -85,7 +85,7 @@ local function solveGroups(groups, index, state, recipes, allowCraft, allowVendo
                 for _, solved in ipairs(rest) do results[#results + 1] = solved end
             end
         end
-        if #results > 0 then break end
+        if #results > 0 and not budget.allRoutes then break end
     end
     return results, uncertain
 end
@@ -129,7 +129,7 @@ solveItem = function(itemID, quantity, state, recipes, allowCraft, allowVendor, 
                     outputState.crafts[itemID] = (outputState.crafts[itemID] or 0) + crafts
                     results[#results + 1] = outputState
                 end
-                if #results > 0 then break end
+                if #results > 0 and not budget.allRoutes then break end
             else
                 uncertain = true
             end
@@ -141,10 +141,21 @@ solveItem = function(itemID, quantity, state, recipes, allowCraft, allowVendor, 
     return {}, true
 end
 
-local function solve(record, deliveries, counts, recipes, allowCraft, allowVendor)
+local function solve(record, deliveries, counts, recipes, allowCraft, allowVendor, mixed)
     if not validGroups(record.requirements) then return nil, true end
     local requirements = multiplyGroups(record.requirements, deliveries)
-    local budget = { left = MAX_BRANCHES }
+    if mixed then
+        requirements = {}
+        for _, group in ipairs(record.requirements) do
+            if #group.alternatives == 1 then
+                requirements[#requirements + 1] = multiplyGroups({ group }, deliveries)[1]
+            else
+                if deliveries > MAX_DEPTH then return nil, true end
+                for _ = 1, deliveries do requirements[#requirements + 1] = group end
+            end
+        end
+    end
+    local budget = { left = MAX_BRANCHES, allRoutes = mixed }
     local initial = { counts = {}, bought = {}, crafts = {} }
     for itemID, count in pairs(counts or {}) do
         if not validInteger(itemID, 1) or not validInteger(count, 0) then return nil, true end
@@ -155,15 +166,92 @@ local function solve(record, deliveries, counts, recipes, allowCraft, allowVendo
     return results[1], uncertain or budget.left <= 0
 end
 
-local function maxFeasible(record, upper, counts, recipes, allowCraft, allowVendor)
+local function maxFeasible(record, upper, counts, recipes, allowCraft, allowVendor, mixed)
     local low, high, lastPlan = 0, upper, nil
     while low < high do
         local middle = math.floor((low + high + 1) / 2)
-        local plan = solve(record, middle, counts, recipes, allowCraft, allowVendor)
+        local plan = solve(record, middle, counts, recipes, allowCraft, allowVendor, mixed)
         if plan then low, lastPlan = middle, plan else high = middle - 1 end
     end
-    if low > 0 then lastPlan = solve(record, low, counts, recipes, allowCraft, allowVendor) end
+    if low > 0 then lastPlan = solve(record, low, counts, recipes, allowCraft, allowVendor, mixed) end
     return low, lastPlan
+end
+
+-- Each copy reserves one bundle per group. Distribute copies over complete
+-- alternatives and share the same stock across all groups.
+local function maximumFromStock(groups, upper, stock)
+    if #groups == 1 then
+        local usedItems, total, disjoint = {}, 0, true
+        for _, bundle in ipairs(groups[1].alternatives) do
+            local item = bundle[1]
+            if #bundle ~= 1 or usedItems[item.itemID] then disjoint = false; break end
+            usedItems[item.itemID] = true
+            total = total + math.floor((stock[item.itemID] or 0) / item.quantity)
+        end
+        if disjoint then return math.min(upper, total) end
+    end
+    local normalized = {}
+    for groupIndex, group in ipairs(groups) do
+        local alternatives = {}
+        normalized[groupIndex] = alternatives
+        for index, bundle in ipairs(group.alternatives) do
+            local needs = {}
+            for _, item in ipairs(bundle) do
+                needs[item.itemID] = (needs[item.itemID] or 0) + item.quantity
+            end
+            alternatives[index] = needs
+        end
+    end
+    local function canAllocate(total)
+        local function visit(groupIndex, index, remaining)
+            if groupIndex > #normalized then return true end
+            if remaining == 0 then return visit(groupIndex + 1, 1, total) end
+            local alternatives = normalized[groupIndex]
+            local bundle = alternatives[index]
+            if not bundle then return false end
+            local maximum = remaining
+            for id, quantity in pairs(bundle) do
+                maximum = math.min(maximum, math.floor((stock[id] or 0) / quantity))
+            end
+            local minimum = index == #alternatives and remaining or 0
+            for copies = maximum, minimum, -1 do
+                for id, quantity in pairs(bundle) do stock[id] = (stock[id] or 0) - copies * quantity end
+                local found = visit(groupIndex, index + 1, remaining - copies)
+                for id, quantity in pairs(bundle) do stock[id] = stock[id] + copies * quantity end
+                if found then return true end
+            end
+            return false
+        end
+        return visit(1, 1, total)
+    end
+    local low, high = 0, upper
+    while low < high do
+        local middle = math.floor((low + high + 1) / 2)
+        if canAllocate(middle) then low = middle else high = middle - 1 end
+    end
+    return low
+end
+
+function NS.GetMerchantPreparationCount(record, ownedCount, bags, bank)
+    if type(record) ~= "table" or record.verified ~= true or record.requirementsVerified ~= true or
+        not validInteger(ownedCount, 1) or not validGroups(record.requirements) then return nil end
+    local stock = {}
+    for _, source in pairs({ bags, bank }) do
+        for id, quantity in pairs(source) do
+            if not validInteger(id, 1) or not validInteger(quantity, 0) then return nil end
+            stock[id] = (stock[id] or 0) + quantity
+        end
+    end
+    local direct = maximumFromStock(record.requirements, ownedCount, stock)
+    if record.category ~= "orders" or direct == ownedCount then
+        if direct == 0 and (bags == nil or bank == nil) then return nil end
+        return direct
+    end
+    -- Only a plan using verified stocks and observed learned recipes can
+    -- raise the displayed minimum. Vendor purchases are not in stock.
+    local crafted = maxFeasible(record, ownedCount, stock, recipesByOutput, true, false, true)
+    local proven = math.max(direct, crafted)
+    return proven > 0 and proven or nil
 end
 
 function NS.RegisterMerchantKnownRecipe(recipe)
