@@ -27,7 +27,21 @@ local function validPositiveInteger(value)
     return type(value) == "number" and value > 0 and value == math.floor(value)
 end
 
-local function normalizeRecipe(recipe, professionID, professionName)
+local function canonicalProfessionID(professionID)
+    professionID = tonumber(professionID)
+    if not validPositiveInteger(professionID) then return nil end
+    local catalog = NS.RecipeCatalog and NS.RecipeCatalog.professions
+    if type(catalog) == "table" and catalog[professionID] then return professionID end
+    if C_TradeSkillUI and type(C_TradeSkillUI.GetProfessionSkillLineID) == "function" then
+        local ok, skillLineID = pcall(C_TradeSkillUI.GetProfessionSkillLineID, professionID)
+        if ok and validPositiveInteger(skillLineID) then return skillLineID end
+    end
+    return professionID
+end
+
+NS.CanonicalComponentProfessionID = canonicalProfessionID
+
+local function normalizeRecipe(recipe, professionID, professionName, sourceBuild)
     if type(recipe) ~= "table" or not validPositiveInteger(recipe.recipeID) or
         (recipe.outputItemID ~= nil and not validPositiveInteger(recipe.outputItemID)) or type(recipe.reagents) ~= "table" then return nil end
     local reagents, seen = {}, {}
@@ -56,6 +70,7 @@ local function normalizeRecipe(recipe, professionID, professionName)
         skillRequired = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil,
         skillRequiredSource = recipe.skillRequiredSource,
         progressionSource = recipe.progressionSource or "Forever client DBC",
+        progressionSourceBuild = sourceBuild or recipe.progressionSourceBuild or currentBuild(),
         restrictions = recipe.restrictions,
         restrictionsStatus = recipe.restrictionsStatus or "unknown",
         orangeAt = validPositiveInteger(recipe.orangeAt) and recipe.orangeAt or nil,
@@ -69,6 +84,7 @@ local function normalizeRecipe(recipe, professionID, professionName)
 end
 
 function NS.StoreComponentUtilityProfession(professionID, professionName, skill, recipes, complete)
+    professionID = canonicalProfessionID(professionID)
     if not validPositiveInteger(professionID) or type(recipes) ~= "table" then return false end
     local store = ensureStore()
     store.build = currentBuild()
@@ -136,38 +152,66 @@ local function buildIndex()
         professions = {}, progressionByProfession = {}, catalogComplete = false,
         catalogSourceBuild = (NS.RecipeCatalog and NS.RecipeCatalog.sourceBuild) or nil }
     local recipesByProfession, professionNames = {}, {}
-    local scannedProfessions, expectedProfessions = 0, 0
+    local scannedProfessionIDs, expectedProfessionIDs = {}, {}
     local staticCatalog = NS.RecipeCatalog
     for professionID, profession in pairs((staticCatalog and staticCatalog.professions) or {}) do
         recipesByProfession[professionID] = {}
         professionNames[professionID] = profession.name
         for recipeID, recipe in pairs(profession.recipes or {}) do
-            local normalized = normalizeRecipe(recipe, professionID, profession.name)
+            local normalized = normalizeRecipe(recipe, professionID, profession.name, staticCatalog.sourceBuild)
             if normalized then recipesByProfession[professionID][recipeID] = normalized end
         end
     end
     -- The in-game profession scan is the exact-build overlay. It updates
     -- character knowledge and replaces non-nil fields while preserving fields
     -- absent from that API response as unknown rather than inventing values.
-    for professionID, profession in pairs(snapshot.professions or {}) do
+    local stableSnapshots, aliasSnapshots = {}, {}
+    for rawProfessionID, profession in pairs(snapshot.professions or {}) do
         if type(profession) == "table" and profession.complete == true and type(profession.recipes) == "table" then
-            scannedProfessions = scannedProfessions + 1
+            local rawID = tonumber(rawProfessionID)
+            local stableID = canonicalProfessionID(rawID)
+            if stableID then
+                local destination = rawID == stableID and stableSnapshots or aliasSnapshots
+                destination[stableID] = destination[stableID] or {}
+                destination[stableID][#destination[stableID] + 1] = { rawID = rawID, profile = profession }
+            end
+        end
+    end
+    local function overlaySnapshots(groups, aliases)
+        for professionID, profiles in pairs(groups) do
             local recipes = recipesByProfession[professionID] or {}
             recipesByProfession[professionID] = recipes
-            professionNames[professionID] = profession.name or professionNames[professionID]
-            for _, scannedRecipe in ipairs(profession.recipes) do
-                local normalized = normalizeRecipe(scannedRecipe, professionID, profession.name)
-                if normalized then
-                    local existing = recipes[normalized.recipeID]
-                    if existing then
-                        for key, value in pairs(normalized) do existing[key] = value end
-                    else
-                        recipes[normalized.recipeID] = normalized
+            for _, snapshotEntry in ipairs(profiles) do
+                local profile = snapshotEntry.profile
+                if not aliases or not stableSnapshots[professionID] then
+                    scannedProfessionIDs[professionID] = true
+                    professionNames[professionID] = profile.name or professionNames[professionID]
+                    for _, scannedRecipe in ipairs(profile.recipes) do
+                        local normalized = normalizeRecipe(scannedRecipe, professionID, profile.name)
+                        if normalized then
+                            local existing = recipes[normalized.recipeID]
+                            if existing then
+                                for key, value in pairs(normalized) do existing[key] = value end
+                                -- A complete scan from this client is the authority for
+                                -- character knowledge and progression thresholds. In
+                                -- particular, nil API fields must clear older static
+                                -- values instead of silently retaining stale thresholds.
+                                for _, key in ipairs({ "learned", "canSkillUp", "relativeDifficulty",
+                                    "skillRequired", "orangeAt", "yellowAt", "greenAt", "grayAt" }) do
+                                    existing[key] = normalized[key]
+                                end
+                            else
+                                recipes[normalized.recipeID] = normalized
+                            end
+                        end
                     end
                 end
             end
         end
     end
+    -- Stable skill-line records always win over legacy enum-keyed snapshots.
+    overlaySnapshots(stableSnapshots, false)
+    overlaySnapshots(aliasSnapshots, true)
     for professionID, recipes in pairs(recipesByProfession) do
         local profession = { professionID = professionID, name = professionNames[professionID], complete = true, recipes = {} }
         index.professions[professionID] = profession
@@ -189,9 +233,15 @@ local function buildIndex()
     if C_TradeSkillUI and type(C_TradeSkillUI.GetAllProfessionTradeSkillLines) == "function" then
         local ok, lines = pcall(C_TradeSkillUI.GetAllProfessionTradeSkillLines)
         if ok and type(lines) == "table" then
-            for _, id in ipairs(lines) do if validPositiveInteger(id) then expectedProfessions = expectedProfessions + 1 end end
+            for _, id in ipairs(lines) do
+                local stableID = canonicalProfessionID(id)
+                if stableID then expectedProfessionIDs[stableID] = true end
+            end
         end
     end
+    local scannedProfessions, expectedProfessions = 0, 0
+    for _ in pairs(scannedProfessionIDs) do scannedProfessions = scannedProfessions + 1 end
+    for _ in pairs(expectedProfessionIDs) do expectedProfessions = expectedProfessions + 1 end
     local staticBuildMatches = not staticCatalog or staticCatalog.sourceBuild == currentBuild()
     -- Character-scoped scans only establish completeness if every profession
     -- line is represented and the static catalogue (when present) matches the
@@ -281,7 +331,7 @@ function NS.GetPracticedComponentUtilityProfessions()
     for _, index in pairs(indexes) do
         if type(index) == "number" then
             local values = { GetProfessionInfo(index) }
-            local skillLine = values[7]
+            local skillLine = canonicalProfessionID(values[7])
             if validPositiveInteger(skillLine) then practiced[skillLine] = true end
         end
     end
@@ -348,6 +398,8 @@ end
 
 function NS.GetComponentRecipeSkillDetails(recipe)
     local lines = {}
+    local build = currentBuild()
+    if recipe and recipe.progressionSourceBuild and build and recipe.progressionSourceBuild ~= build then return lines end
     for _, band in ipairs(recipeSkillBands) do
         local first, last = skillBandBounds(recipe, band)
         if first and (last and last >= first or not band.finish) then
@@ -357,7 +409,7 @@ function NS.GetComponentRecipeSkillDetails(recipe)
     return lines
 end
 
-function NS.FormatComponentRecipeProgression(recipe, skill, professionName)
+function NS.FormatComponentRecipeProgression(recipe, skill, professionName, skillCap)
     local minimum = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil
     local gray = validPositiveInteger(recipe.grayAt) and recipe.grayAt or nil
     if not validPositiveInteger(skill) then
@@ -367,6 +419,9 @@ function NS.FormatComponentRecipeProgression(recipe, skill, professionName)
             if first < gray then return skillRangeText(first, gray - 1) end
         end
         return ""
+    end
+    if validPositiveInteger(skillCap) and skill >= skillCap then
+        return recipeSkillBands[4].color .. recipeSkillBands[4].text .. "|r"
     end
     if minimum and skill < minimum then
         return ("|cffff2020Requiert %d en %s|r"):format(minimum, professionName or recipe.professionName or "métier")
@@ -383,6 +438,98 @@ function NS.FormatComponentRecipeProgression(recipe, skill, professionName)
         end
     end
     return ""
+end
+
+local POTENTIAL_PRIORITY = { orange = 1, yellow = 2, green = 3, gray = 4, inaccessible = 5, unknown = 6, unlearned = 7 }
+
+function NS.ClassifyComponentRecipePotential(recipe, skill, skillCap)
+    if type(recipe) ~= "table" then return "unknown" end
+    if recipe.learned == false then return "unlearned" end
+    if validPositiveInteger(skill) and validPositiveInteger(skillCap) and skill >= skillCap then return "gray" end
+    if recipe.learned ~= true then return "unknown" end
+    if not validPositiveInteger(skill) then return "unknown" end
+    local required = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil
+    if required and skill < required then return "inaccessible" end
+    local orange, yellow = recipe.orangeAt, recipe.yellowAt
+    local green, gray = recipe.greenAt, recipe.grayAt
+    if not (validPositiveInteger(orange) and validPositiveInteger(yellow) and
+        validPositiveInteger(green) and validPositiveInteger(gray) and
+        orange <= yellow and yellow <= green and green <= gray) then
+        return "unknown"
+    end
+    if skill >= gray then return "gray" end
+    if skill >= green then return "green" end
+    if skill >= yellow then return "yellow" end
+    if skill >= orange then return "orange" end
+    return required and skill < required and "inaccessible" or "unknown"
+end
+
+function NS.SortComponentRecipeUses(uses, skill, skillCap)
+    local sorted = {}
+    for _, use in ipairs(uses or {}) do sorted[#sorted + 1] = use end
+    table.sort(sorted, function(a, b)
+        local aRecipe, bRecipe = a.recipe or {}, b.recipe or {}
+        local aPotential = NS.ClassifyComponentRecipePotential(aRecipe, skill, skillCap)
+        local bPotential = NS.ClassifyComponentRecipePotential(bRecipe, skill, skillCap)
+        local aPriority, bPriority = POTENTIAL_PRIORITY[aPotential] or 99, POTENTIAL_PRIORITY[bPotential] or 99
+        if aPriority ~= bPriority then return aPriority < bPriority end
+        local aAccessible = aRecipe.learned == true and (not aRecipe.skillRequired or not skill or aRecipe.skillRequired <= skill)
+        local bAccessible = bRecipe.learned == true and (not bRecipe.skillRequired or not skill or bRecipe.skillRequired <= skill)
+        if aAccessible ~= bAccessible then return aAccessible end
+        local aQuantity, bQuantity = a.quantity or math.huge, b.quantity or math.huge
+        if aQuantity ~= bQuantity then return aQuantity < bQuantity end
+        return (aRecipe.recipeID or math.huge) < (bRecipe.recipeID or math.huge)
+    end)
+    return sorted
+end
+
+local PROFESSION_PROGRESS_PHRASE = {
+    [129] = "en premiers soins", [164] = "en forge", [165] = "dans votre apprentissage du travail du cuir",
+    [171] = "en alchimie", [182] = "en herboristerie", [185] = "en minage", [197] = "en couture",
+    [202] = "en ingénierie", [333] = "en enchantement", [356] = "en pêche", [393] = "en dépeçage",
+}
+
+function NS.GetComponentProfessionProgressSummary(uses, professionID, professionName, skill, skillCap)
+    local phrase = PROFESSION_PROGRESS_PHRASE[professionID] or ("dans le métier " .. (professionName or "concerné"))
+    local known, tiers, inaccessibleRequirements, unknownCouldChangeBest = 0, {}, {}, false
+    for _, use in ipairs(uses or {}) do
+        local recipe = use.recipe or {}
+        local potential = NS.ClassifyComponentRecipePotential(recipe, skill, skillCap)
+        if potential == "orange" or potential == "yellow" or potential == "green" or potential == "gray" then
+            known = known + 1
+            tiers[potential] = (tiers[potential] or 0) + 1
+        elseif potential == "inaccessible" and validPositiveInteger(recipe.skillRequired) then
+            inaccessibleRequirements[#inaccessibleRequirements + 1] = recipe.skillRequired
+        elseif potential == "unknown" then
+            unknownCouldChangeBest = true
+        end
+    end
+    if validPositiveInteger(skill) and validPositiveInteger(skillCap) and skill >= skillCap then
+        return { tier = "gray", text = "Ce composant ne vous fera plus progresser " .. phrase .. ".", verified = true }
+    end
+    for _, tier in ipairs({ "orange", "yellow", "green", "gray" }) do
+        if tiers[tier] then
+            if unknownCouldChangeBest and tier ~= "orange" then
+                return { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées.", verified = false }
+            end
+            local sentence = tier == "orange" and "vous fera progresser à coup sûr" or
+                tier == "yellow" and "vous fera probablement progresser" or
+                tier == "green" and "peut encore vous faire progresser" or "ne vous fera plus progresser"
+            if tier == "gray" then
+                return { tier = tier, text = "Ce composant ne vous fera plus progresser " .. phrase .. ".", verified = true }
+            end
+            return { tier = tier, text = "Ce composant " .. sentence .. " " .. phrase .. ".", verified = true }
+        end
+    end
+    if #inaccessibleRequirements > 0 then
+        table.sort(inaccessibleRequirements)
+        return { tier = "inaccessible", required = inaccessibleRequirements[1],
+            text = ("Requiert %d en %s."):format(inaccessibleRequirements[1], professionName or "métier"), verified = true }
+    end
+    if known == 0 and not unknownCouldChangeBest then
+        return { tier = "unknown", text = "Aucune recette apprise et accessible n’a été confirmée pour ce métier.", verified = false }
+    end
+    return { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées.", verified = false }
 end
 
 function NS.GetComponentUtilityInfo(itemID, context)
@@ -480,12 +627,20 @@ end
 
 function NS.GetComponentUtilityScanStatus()
     local snapshot = NS.GetComponentUtilitySnapshot()
-    local count, recipes = 0, 0
-    for _, profession in pairs(snapshot.professions or {}) do
+    local seen, seenRecipes, recipes = {}, {}, 0
+    for rawID, profession in pairs(snapshot.professions or {}) do
         if profession.complete then
-            count = count + 1
-            recipes = recipes + #(profession.recipes or {})
+            local stableID = canonicalProfessionID(rawID)
+            if stableID and not seen[stableID] then seen[stableID] = true end
+            for _, recipe in ipairs(profession.recipes or {}) do
+                if stableID and validPositiveInteger(recipe.recipeID) then
+                    local key = tostring(stableID) .. ":" .. tostring(recipe.recipeID)
+                    if not seenRecipes[key] then seenRecipes[key] = true; recipes = recipes + 1 end
+                end
+            end
         end
     end
+    local count = 0
+    for _ in pairs(seen) do count = count + 1 end
     return { professions = count, recipes = recipes, build = snapshot.build, stale = snapshot.stale }
 end

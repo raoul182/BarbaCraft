@@ -124,6 +124,7 @@ local function stepScan(generation)
         NS.StoreComponentUtilityProfession(active.professionID, active.name, active.skill, active.recipes, true)
     end
     if NS.InvalidateComponentUtilityIndex then NS.InvalidateComponentUtilityIndex() end
+    if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end
     if good then
         local status = NS.GetComponentUtilityScanStatus()
         print(("BarbaCraft : %s — %d recettes indexées pour ce build (%d professions, %d recettes en tout).")

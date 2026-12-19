@@ -65,6 +65,33 @@ assert(#orangeRanges == 2 and orangeRanges[1].first == 100 and orangeRanges[1].l
     orangeRanges[2].first == 150 and orangeRanges[2].last == 159,
     "overlapping/consecutive orange ranges merge while skill gaps remain distinct")
 
+local recipe = { learned = true, skillRequired = 10, orangeAt = 10, yellowAt = 20, greenAt = 30, grayAt = 40 }
+assert(namespace.ClassifyComponentRecipePotential(recipe, 15, 75) == "orange")
+assert(namespace.ClassifyComponentRecipePotential(recipe, 20, 75) == "yellow")
+assert(namespace.ClassifyComponentRecipePotential(recipe, 30, 75) == "green")
+assert(namespace.ClassifyComponentRecipePotential(recipe, 40, 75) == "gray")
+assert(namespace.ClassifyComponentRecipePotential(recipe, 15, 15) == "gray",
+    "the actual character skill cap overrides a recipe's still-colored threshold")
+assert(namespace.ClassifyComponentRecipePotential({ learned = false, orangeAt = 10 }, 15, 75) == "unlearned")
+assert(namespace.ClassifyComponentRecipePotential({ learned = true, skillRequired = 25,
+    orangeAt = 25, yellowAt = 30, greenAt = 35, grayAt = 40 }, 20, 75) == "inaccessible")
+assert(namespace.ClassifyComponentRecipePotential({ learned = true, orangeAt = 10 }, 15, 75) == "unknown",
+    "missing difficulty thresholds remain unknown instead of being called orange")
+local progression = namespace.GetComponentProfessionProgressSummary({ { recipe = recipe } }, 165,
+    "Travail du cuir", 15, 75)
+assert(progression.tier == "orange" and progression.text:find("à coup sûr", 1, true))
+local uncertain = namespace.GetComponentProfessionProgressSummary({ { recipe = recipe },
+    { recipe = { learned = nil, orangeAt = 1, yellowAt = 2, greenAt = 3, grayAt = 4 } } },
+    165, "Travail du cuir", 20, 75)
+assert(uncertain.tier == "unknown", "unknown learned state prevents an unjustified best-potential claim")
+local sorted = namespace.SortComponentRecipeUses({
+    { recipe = { recipeID = 3, learned = true, orangeAt = 10, yellowAt = 20, greenAt = 30, grayAt = 40 }, quantity = 9 },
+    { recipe = { recipeID = 2, learned = true, orangeAt = 10, yellowAt = 20, greenAt = 30, grayAt = 40 }, quantity = 2 },
+    { recipe = { recipeID = 1, learned = false, orangeAt = 10, yellowAt = 20, greenAt = 30, grayAt = 40 }, quantity = 1 },
+}, 15, 75)
+assert(sorted[1].recipe.recipeID == 2 and sorted[2].recipe.recipeID == 3 and sorted[3].recipe.recipeID == 1,
+    "recipes sort by potential, then learned/accessibility and component quantity")
+
 local rejected = namespace.StoreComponentUtilityProfession(101, "Cuisine", 150, {
     { recipeID = 9, outputItemID = 9, reagents = { { itemID = 12203, quantity = 0 } } },
 }, true)

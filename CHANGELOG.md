@@ -1,9 +1,34 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.15
+
+- La fenêtre Alt + clic ouvre les métiers pratiqués en synthèse de progression. Les détails de recettes restent repliés par défaut et classés par potentiel confirmé; apprentissage, accessibilité, seuils et plafond sont pris en compte.
+- Les affirmations orange/jaune/verte/grise ne s'appuient que sur les recettes apprises et accessibles. Les états inconnus restent explicites; les métiers non pratiqués affichent uniquement leur usage du composant faute de données de rang vérifiées.
+- Les seuils de l'API du build courant remplacent explicitement les seuils statiques absents; les plages d'un build différent ne sont pas présentées comme actuelles. La synthèse se rafraîchit après compétence, recette apprise et fin du scan.
+- Le calcul de stock n'est comparé à `GetCraftableCount` que pour les schémas simples et fixes comparables. Les cas à alternatives ou quantités variables conservent le compteur natif. Un écart simple futur inclut maintenant l'ID et les deux compteurs.
+- Dans la page Réputation, disponibilité et quantité requise sont indiquées avant le nom du composant, sans chiffres superposés à son icône. Les messages d'incertitude nomment la donnée manquante.
+- Point de restauration de la dev.14 active : `dist/BarbaCraft_dev14_restore_before_dev15_20261218_124632_365.zip`. Les 24 suites Lua passent. La validation visuelle et le contrôle de taint dans le client sont en attente.
+- Archive préparée localement : `dist/BarbaCraft_0.5.0-alpha13-dev.15.zip` avec son manifeste SHA-256. Aucun déploiement ni publication.
+
+# 0.5.0-alpha13-dev.14
+
+- La page Réputation des marchands reprend les gabarits natifs des catégories de métiers et des lignes de recettes. La logique métier des recettes natives n'est pas appelée pour les commissions et les caisses.
+- Les panneaux suivent le NineSlice natif, le fond de liste des métiers et l'ornement common-insideframe du panneau de schéma. L'arrière-plan thématique ajouté par BarbaCraft est retiré.
+- Le champ de recherche sans filtre utilise toute la largeur disponible, avec les marges et la hauteur natives. Le titre du détail reprend les ancrages et la police du texte de sortie natif; sa largeur s'adapte aux noms longs.
+- Les composants utilisent les emplacements natifs de 180 × 50, avec la quantité requise devant le nom et les indicateurs de sacs, banque et fournisseur conservés. Les alternatives restent séparées par « ou » sans se chevaucher.
+- Le résumé, la livraison et les récompenses sont séparés. Les doublons d'informations de livraison et de niveau requis sont supprimés; les caisses scellées affichent « Déjà remplie » et leur admissibilité de livraison reste indépendante.
+- Les lignes d'objets longues s'agrandissent au lieu d'être forcées dans une hauteur fixe. Le travail Alt + clic de la dev.13 est conservé et reste hors du périmètre de cette étape.
+- Tests hors ligne : 24/24 suites Lua passées. La validation visuelle dans WoW Forever et le contrôle du journal de taint restent à effectuer avant toute installation.
+
 # 0.5.0-alpha13-dev.13
+
+- Les lignes d’objets de l’onglet marchand ouvrent les infobulles natives par ID. Les détails BarbaCraft sont ajoutés via TooltipDataProcessor après le rendu natif; Auctionator et les autres enrichisseurs gardent leur flux habituel, sans dépendance obligatoire.
+- Les IDs de métiers sont canonisés vers les skill-line IDs Forever avant stockage et fusion. Un relevé stable actualisé prime sur les anciens alias; les recettes distinctes sont conservées par couple `(skillLineID, recipeID)`.
+- Audit automatisé du catalogue : 2 242 recettes, 7 358 liens de composants, 537 composants uniques; aucune identité de recette ni relation composant-recette répétée dans le catalogue statique.
 
 - Dans Alt + clic, les métiers pratiqués affichent une phrase de progression adaptée au rang actuel et au prochain seuil. Les quatre plages restent visibles au survol.
 - La colonne de droite utilise la barre native des métiers. Les catégories longues se parcourent à la molette ou avec deux flèches visibles au survol. Les barres des colonnes se masquent lorsque leur contenu tient à l’écran.
+- L’onglet Réputation des marchands reprend les zones natives de la page Cuisine pour la liste, la recherche, le défilement et le détail, tout en gardant les calculs et les données de livraison. Les tests de la vue utilisent désormais les gabarits natifs correspondants.
 
 # 0.5.0-alpha13-dev.12
 

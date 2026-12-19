@@ -1,5 +1,6 @@
 local namespace = {}
 local objects = {}
+NORMAL_FONT_COLOR = { r = 1, g = 1, b = 1 }
 
 local function newObject()
     local object = { scripts = {}, points = {}, shown = false, text = "", width = 0, height = 0 }
@@ -12,6 +13,8 @@ local function newObject()
     function object:SetParent(value) self.parent = value end
     function object:EnableMouse() end
     function object:EnableMouseWheel() end
+    function object:RegisterForClicks() end
+    function object:SetChecked(value) self.checked = value == true end
     function object:SetAutoFocus() end
     function object:SetTextInsets() end
     function object:SetFontObject(value) self.font = value end
@@ -34,8 +37,10 @@ local function newObject()
     function object:SetText(value) self.text = value end
     function object:GetText() return self.text end
     function object:SetScript(name, callback) self.scripts[name] = callback end
+    function object:HookScript(name, callback) self.scripts[name] = callback end
     function object:Show() self.shown = true end
     function object:Hide() self.shown = false end
+    function object:SetShown(value) self.shown = value == true end
     function object:IsShown() return self.shown end
     function object:GetFrameLevel() return 100 end
     function object:GetHeight() return self.height end
@@ -54,21 +59,70 @@ CreateFrame = function(_, _, parent, template)
     local object = newObject()
     object.parent = parent
     object.template = template
-    if template == "ListHeaderVisualTemplate" then
+    if template == "ProfessionsOutputButtonTemplate" then
+        object.Icon = object:CreateTexture()
+        object.CountShadow = newObject()
+    end
+    if template == "ProfessionsRecipeListRecipeTemplate" then
+        object.Label = object:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        object.Count = object:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+        object.SkillUps = newObject()
+        object.Label:SetPoint("LEFT", object.SkillUps, "RIGHT", 4, 0)
+        object.Count:SetPoint("LEFT", object.Label, "RIGHT", 0, 0)
+        object.LockedIcon = newObject()
+        object.SelectedOverlay = newObject()
+    end
+    if template == "ProfessionsReagentSlotBaseTemplate" then
+        object.Button = newObject()
+        object.Button.Icon = object:CreateTexture()
+        object.Button.Count = object:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+        object.Button.IconBorder = newObject()
+        object.Button.CropFrame = newObject()
+        object.Name = object:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    end
+    if template == "ListHeaderVisualTemplate" or template == "ProfessionsRecipeListCategoryTemplate" then
         object.ButtonText = object:CreateFontString(nil, "ARTWORK", "Game15Font_Shadow")
         object.CollapseButton = { UpdateCollapsedState = function(self, collapsed) self.collapsed = collapsed end }
+        object.RankBar = newObject()
+        function object:GetCollapseButton() return self.CollapseButton end
+        function object:SetTitleColor(enabled, color) self.titleColor = color end
     end
     objects[#objects + 1] = object
     return object
 end
+ScrollUtil = { InitScrollFrameWithScrollBar = function(scroll, bar)
+    scroll.bar = bar
+end }
 wipe = function(value) for key in pairs(value) do value[key] = nil end end
+local itemTooltipPostCall
+local itemTooltipPostCallRegistrations = 0
+Enum = { TooltipDataType = { Item = 0 } }
+TooltipDataProcessor = { AddTooltipPostCall = function(kind, callback)
+    assert(kind == Enum.TooltipDataType.Item)
+    itemTooltipPostCallRegistrations = itemTooltipPostCallRegistrations + 1
+    itemTooltipPostCall = callback
+end }
 GameTooltip = {
     lines = {},
-    SetOwner = function() end,
+    SetOwner = function(self, owner) self.owner = owner end,
+    GetOwner = function(self) return self.owner end,
+    IsOwned = function(self, owner) return self.owner == owner end,
     SetText = function(self, text) self.title = text end,
     AddLine = function(self, text) self.lines[#self.lines + 1] = text end,
-    Show = function() end,
-    Hide = function() end,
+    SetItemByID = function(self, itemID)
+        self.itemID = itemID
+        self.lines = {}
+        self.shown = true
+        if itemTooltipPostCall then itemTooltipPostCall(self, { id = itemID }) end
+    end,
+    SetHyperlink = function(self, hyperlink)
+        self.hyperlink = hyperlink
+        self.lines = {}
+        self.shown = true
+        if itemTooltipPostCall then itemTooltipPostCall(self, { id = tonumber(hyperlink:match("item:(%d+)")) }) end
+    end,
+    Show = function(self) self.shown = true end,
+    Hide = function(self) self.shown = false end,
 }
 namespace.GetVendorSupply = function(itemID)
     if itemID == 2770 then return { priceCopper = 100 } end
@@ -77,19 +131,32 @@ end
 assert(loadfile("MerchantReputationView.lua"))("BarbaCraft", namespace)
 local parent = { CraftingPage = newObject() }
 parent.CraftingPage.RankBar = newObject()
+parent.CraftingPage.RecipeList = newObject()
+parent.CraftingPage.RecipeList.SearchBox = newObject()
+parent.CraftingPage.RecipeList.ScrollBox = newObject()
+parent.CraftingPage.RecipeList.ScrollBar = newObject()
+parent.CraftingPage.SchematicForm = newObject()
 local frame = namespace.MerchantReputationView.Create(parent)
 assert(frame and namespace.MerchantReputationView.left and namespace.MerchantReputationView.right,
     "the page owns separate list and detail regions")
-assert(frame.points[1][1] == "TOPLEFT" and frame.points[1][5] == -72,
-    "the content panel keeps the alpha3 inset")
+assert(frame.allPointsTarget == parent.CraftingPage,
+    "the custom page shares the native crafting page's exact dimensions and anchors")
 local view = namespace.MerchantReputationView
 assert(frame.parent == parent, "the page is an independently owned sibling of the native profession page")
 assert(view.leftTitle == nil, "the list column begins directly with its searchable category controls")
 assert(view.left.template == "InsetFrameTemplate" and view.right.template == "InsetFrameTemplate",
     "merchant list and detail panes use native Blizzard inset frames")
 assert(view.search.template == "SearchBoxTemplate", "merchant search uses the native search box styling")
-assert(frame and frame.textures and frame.textures[2].atlas == "Profession-Background-Template2",
-    "merchant reputation uses Forever's native crafting page atlas")
+assert(view.left.allPointsTarget == parent.CraftingPage.RecipeList and
+    view.right.allPointsTarget == parent.CraftingPage.SchematicForm,
+    "merchant columns reuse the native recipe list and schematic form geometry")
+assert(view.scroll.allPointsTarget == parent.CraftingPage.RecipeList.ScrollBox and
+    view.search.points[1][1] == "TOPLEFT" and view.search.points[1][4] == 13 and
+    view.search.points[2][1] == "RIGHT" and view.search.points[2][4] == -13 and view.search.height == 20,
+    "merchant scrolling follows native geometry and the filter-free search fills the available width")
+assert(view.left.textures[1].atlas == "Professions-background-summarylist" and
+    view.right.textures[1].atlas == "common-insideframe" and #view.right.textures == 1,
+    "list and schematic panes use native artwork without a second artificial detail background")
 assert(view.reputationBar.statusBarTexture == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
     "merchant reputation progression uses the native status bar texture")
 assert(view.rankFrame.allPointsTarget == parent.CraftingPage.RankBar and
@@ -115,14 +182,20 @@ assert(#view.rows == 0 and view.detailBody.text:find("Banque non vérifiée.", 1
 view:SetEntries({}, {}, {})
 assert(#view.rows == 0 and not view.detailBody.text:find("Banque non vérifiée.", 1, true),
     "confirmed empty categories need no placeholder")
-assert(view.headers.orders.template == "ListHeaderVisualTemplate" and
-    view.headers.orders.ButtonText.font == "Game15Font_Shadow" and view.headers.orders.CollapseButton.collapsed == false,
-    "merchant categories use the native visual template and collapse state")
+assert(view.headers.orders.template == "ProfessionsRecipeListCategoryTemplate" and
+    view.headers.orders.ButtonText.font == "Game15Font_Shadow" and
+    view.headers.orders.titleColor == NORMAL_FONT_COLOR and view.headers.orders.CollapseButton.collapsed == false and
+    not view.headers.orders.RankBar.shown,
+    "merchant categories reuse the native profession category visual and neutral title color")
+assert(view.detailHeader.points[1][4] == 28 and view.detailHeader.points[1][5] == -33 and
+    view.detailTitle.points[1][1] == "LEFT" and view.detailTitle.points[1][4] == 14 and
+    view.detailTitle.points[1][5] == 17 and #view.detailTitle.points == 2,
+    "detail icon and output title follow native schematic-form anchors and use the available width")
 assert(view.detailBody.text:find("Choisissez une commission ou une caisse", 1, true),
     "the empty detail pane gives a short player-facing prompt")
 local record = {
     itemID = 123, name = "Commission d'artisan : Commande test", icon = 1,
-    category = "orders", verified = true,
+    category = "orders", verified = true, requiredLevel = 10,
     completionType = "daily", dailyLimit = 1,
     individualRewards = { { itemID = 900, quantity = 2 } },
     requirementsVerified = true,
@@ -140,7 +213,11 @@ assert(view.rows[1].Icon == nil, "merchant reputation rows do not contain quest,
 assert(view.rows[1].Name.text:find("Commande test", 1, true), "the list uses the shortened display name")
 assert(not view.rows[1].Name.text:find("[?]", 1, true), "unknown counts do not appear in the list")
 assert(not view.rows[1].Name.text:find("Poss", 1, true), "the owned count is omitted from list rows")
-assert(view.rows[1].Icon == nil and view.rows[1].Count == nil, "list rows have no item icon or secondary count line")
+assert(view.rows[1].Icon == nil and view.rows[1].Count and view.rows[1].Count.text == "",
+    "native recipe rows keep the standard count field empty unless a preparation count is known")
+assert(view.rows[1].Name.points[1][1] == "LEFT" and view.rows[1].Name.points[1][2] == view.rows[1].SkillUps and
+    view.rows[1].Count.points[1][1] == "LEFT" and view.rows[1].Count.points[1][2] == view.rows[1].Name,
+    "native recipe label and count retain their original adjacent horizontal anchors")
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailTitle.text == record.name, "the detail pane retains the full object name")
 local function detailContains(fragment)
@@ -149,8 +226,22 @@ local function detailContains(fragment)
     end
     return false
 end
-assert(detailContains("Récompenses et réputation") and detailContains("Objet 900"),
-    "structured individual rewards render in their own section")
+assert(detailContains("Récompenses et réputation") and view.itemTooltipRowPool[1].Name.text:find("Objet 900", 1, true),
+    "identified individual rewards render as native-tooltip item rows")
+assert(view.componentRows[1].width == 180 and view.componentRows[1].Name.text:find("20 ×", 1, true),
+    "component rows retain the native 180 px reagent slot and put the requested quantity before the item name")
+assert(detailContains("ou"), "alternative fulfillment bundles are visibly separated with « ou »")
+local requiredLevelRows = 0
+for _, label in ipairs(view.detailLabels) do
+    if label.text:find("Niveau requis : 10", 1, true) then requiredLevelRows = requiredLevelRows + 1 end
+end
+assert(requiredLevelRows == 1, "the delivery panel does not repeat the required-level line")
+assert(view.itemTooltipRowPool[1]:GetHeight() > 20,
+    "long native-item detail lines expand vertically instead of being clipped to a fixed row")
+view.itemTooltipRowPool[1].scripts.OnEnter(view.itemTooltipRowPool[1])
+assert(GameTooltip.itemID == 900 and GameTooltip:GetOwner() == view.itemTooltipRowPool[1],
+    "reward rows use the native item tooltip so other compatible addons can enrich them")
+view.itemTooltipRowPool[1].scripts.OnLeave(view.itemTooltipRowPool[1])
 GameTooltip.lines = {}
 view.detailHeader.scripts.OnEnter(view.detailHeader)
 local dailyStatusInTooltip = false
@@ -158,13 +249,22 @@ for _, line in ipairs(GameTooltip.lines) do
     if line:find("Quête quotidienne", 1, true) and line:find("disponibilité inconnue", 1, true) then dailyStatusInTooltip = true end
 end
 assert(dailyStatusInTooltip, "uncertain daily availability remains available in the private detail tooltip")
+view.detailHeader.scripts.OnEnter(view.detailHeader)
+local dailyStatusOccurrences = 0
+for _, line in ipairs(GameTooltip.lines) do
+    if line:find("Quête quotidienne", 1, true) then dailyStatusOccurrences = dailyStatusOccurrences + 1 end
+end
+assert(dailyStatusOccurrences == 1 and itemTooltipPostCallRegistrations == 1,
+    "repeated and asynchronous native item tooltip renders do not add duplicate BarbaCraft callbacks or lines")
 local refreshedEntry = {
     record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "immediate", immediateCount = 1, potentialCount = 2 },
 }
 view:SetEntries({ refreshedEntry }, { [123] = 1 }, {})
 assert(view.selectedEntry == refreshedEntry, "refresh rebinds the selected detail to current inventory results")
-assert(view.detailBody.text:find("Livraisons imm", 1, true), "detail refreshes immediate delivery count")
+assert(detailContains("Livraisons immédiates : 1") and
+    not view.detailBody.text:find("Livraisons immédiates", 1, true),
+    "delivery totals stay in their own section instead of repeating in the summary")
 view.scroll:SetVerticalScroll(12)
 view.detailScroll:SetVerticalScroll(9)
 local movedRecord = {
@@ -210,7 +310,9 @@ local detailMaximum = math.max(0, view.detailContent:GetHeight() - view.detailSc
 assert(view.scroll:GetVerticalScroll() == 12 and view.detailScroll:GetVerticalScroll() == math.min(9, detailMaximum),
     "inventory refresh retains scroll offsets and clamps a shortened detail pane to its valid range")
 view.rows[1].scripts.OnEnter(view.rows[1])
-assert(view.rows[1].Name.text:find("[1]", 1, true), "a proved material count appears without a delivery qualifier")
+assert(GameTooltip.itemID == 123 and GameTooltip:GetOwner() == view.rows[1],
+    "commission names open the native tooltip by the verified item ID")
+assert(view.rows[1].Count.text:find("[1]", 1, true), "a proved material count appears in the native count field without a delivery qualifier")
 view.search:SetText("aucun résultat")
 view:RefreshList()
 assert(view.selected == nil and view.selectedEntry == nil, "filtering out a selected record clears stale selection")
@@ -243,13 +345,16 @@ end
 assert(hasAlternativesHeading, "alternatives are clearly exclusive without numbered option labels")
 GameTooltip.lines = {}
 view.componentRows[1].scripts.OnEnter(view.componentRows[1])
+assert(GameTooltip.itemID == 2770 and GameTooltip:GetOwner() == view.componentRows[1],
+    "component rows open the native item tooltip for each alternative")
 local missingUnknown = false
 for _, line in ipairs(GameTooltip.lines) do if line:find("Manquant : ?", 1, true) then missingUnknown = true end end
 assert(view.componentRows[1].item.missing == nil and missingUnknown,
     "unknown bank stock keeps missing quantity unknown in the component tooltip")
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
-assert(view.componentRows[1].Name.text:find(" / 20|r ", 1, true),
-    "available quantity, requirement and item name share the same line")
+assert(view.componentRows[1].Name.text:find("?", 1, true) and view.componentRows[1].Name.text:find("/ 20 ×", 1, true) and
+    not view.componentRows[1].Button.Count:IsShown(),
+    "available and required amounts stay before the name without covering the native item icon")
 assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")
 GameTooltip.lines = {}
@@ -262,16 +367,16 @@ assert(bankUncertaintyInTooltip, "technical bank coverage notes remain available
 
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "unknown", potentialCount = 0 } } }, { [123] = 1 }, {})
-assert(not view.rows[1].Name.text:find("%[0%]"), "zero potential is omitted from merchant reputation list names")
+assert(view.rows[1].Count.text == "", "zero potential is omitted from the native count field")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1, bankUnknown = true,
     delivery = { state = "unknown", materialPotentialCount = 0, materialPotentialIsLowerBound = true } } }, { [123] = 1 }, nil)
-assert(not view.rows[1].Name.text:find("[", 1, true), "an unchecked bank gives no badge when no preparation is verified")
+assert(view.rows[1].Count.text == "", "an unchecked bank gives no badge when no preparation is verified")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     preparationCount = 2, delivery = { state = "unknown", potentialCount = 2 } } }, { [123] = 2 }, {})
-assert(view.rows[1].Name.text:find("%[2%]"), "positive potential remains visible in merchant reputation list names")
+assert(view.rows[1].Count.text:find("[2]", 1, true), "positive potential remains visible in the native count field")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "unknown", potentialCount = nil } } }, { [123] = 1 }, {})
-assert(not view.rows[1].Name.text:find("[", 1, true), "unknown potential gives no badge")
+assert(view.rows[1].Count.text == "", "unknown potential gives no badge")
 
 local twoColumnRecord = {
     itemID = 125, name = "Commande à deux composants", category = "orders", verified = true,
@@ -301,6 +406,9 @@ assert(view.rows[1].Name.text:find("Caisse candidate", 1, true) and
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailHeader.record == candidate and view.detailHeader.scripts.OnEnter,
     "candidate ID and provenance are available in the private header tooltip rather than occupying the detail text")
+view.rows[1].scripts.OnEnter(view.rows[1])
+assert(GameTooltip.itemID == 124 and GameTooltip:GetOwner() == view.rows[1],
+    "diverted crate rows also open the native tooltip by the verified item ID")
 assert(not view.detailBody.text:find("ID candidat", 1, true), "technical verification status is not shown in the player-facing details")
 
 local sealed = {
@@ -312,14 +420,17 @@ local sealed = {
 }
 view:SetEntries({ {
     record = sealed, name = sealed.name, ownedKnown = 1,
-    delivery = { state = "immediate", immediateCount = 1, potentialCount = 1 },
+    delivery = { state = "immediate", immediateCount = 1, potentialCount = 1,
+        resourcePlan = { crafts = { [2770] = 2 }, bought = { [2771] = 1 } } },
 } }, { [248776] = 1 }, {})
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("Caisse remplie", 1, true),
+assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("Déjà remplie", 1, true),
     "sealed crates show their filled state independently of unknown delivery eligibility and without fill components")
-assert(view.detailLabels[2] and view.detailLabels[2].text:find("Livraison :", 1, true),
+assert(#view.componentRows == 0 and not view.itemTooltipRowPool[1].shown,
+    "sealed crates suppress both requirement rows and optional crafting plans")
+assert(detailContains("Éligibilité :") and detailContains("Conditions non établies"),
     "filled state and turn-in eligibility are shown separately")
-assert(view.detailBody.text:find("Marcy Fournier / Dokimi", 1, true),
+assert(detailContains("Marcy Fournier / Dokimi"),
     "verified turn-in NPCs are shown in the player-facing details")
 
 view:SetEntries({ {

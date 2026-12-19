@@ -1,6 +1,6 @@
 local frames = {}
 local supportedEvents = {
-    QUEST_DATA_LOAD_RESULT = true, SKILL_LINES_CHANGED = true,
+    QUEST_DATA_LOAD_RESULT = true, SKILL_LINES_CHANGED = true, NEW_RECIPE_LEARNED = true,
     PLAYER_LOGIN = true, GLOBAL_MOUSE_UP = true, GET_ITEM_INFO_RECEIVED = true,
     PLAYER_LEVEL_UP = true, BAG_UPDATE_DELAYED = true, PLAYERBANKSLOTS_CHANGED = true,
     BANKFRAME_OPENED = true, BANKFRAME_CLOSED = true,

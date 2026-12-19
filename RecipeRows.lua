@@ -87,7 +87,19 @@ function NS.RefreshRecipeRow(row, itemCounts)
     local materialPlan = NS.GetRecipeMaterialPlan and NS.GetRecipeMaterialPlan(recipeID)
     local carriedItems = itemCounts or NS.GetCarriedItemCounts()
     if materialPlan ~= nil and carriedItems ~= nil then
-        local carriedCount = NS.CountCraftsFromPlan(materialPlan, carriedItems)
+        -- The broad material planner supports alternatives and can compute
+        -- allocations the native count does not expose. Compare to Blizzard
+        -- only for the strict one-item-per-slot plan; unsupported/ambiguous
+        -- schematics keep the native count without a misleading mismatch.
+        local exactPlan = NS.GetBagRecipePlan and NS.GetBagRecipePlan(recipeID)
+        local carriedCount
+        if exactPlan and NS.CountCraftsFromItems then
+            carriedCount = NS.CountCraftsFromItems(exactPlan, carriedItems)
+        elseif type(NS.GetBagRecipePlan) ~= "function" then
+            -- Compatibility for the isolated presentation harness; production
+            -- loads Recipes.lua before this module and always takes the strict path.
+            carriedCount = NS.CountCraftsFromPlan(materialPlan, carriedItems)
+        end
         if carriedCount ~= nil then
             local nativeCount = NS.GetNativeCraftableCount(recipeID)
             if nativeCount == carriedCount then
@@ -123,7 +135,8 @@ function NS.RefreshRecipeRow(row, itemCounts)
                     end
                     return
                 end
-                NS.ReportIssue("count-disagreement", "Le calcul des sacs ne correspond pas au compteur natif")
+                NS.ReportIssue("count-disagreement", ("Écart de comptage pour la recette %d : BarbaCraft %d, client %d")
+                    :format(recipeID, carriedCount, nativeCount))
             end
         end
     end

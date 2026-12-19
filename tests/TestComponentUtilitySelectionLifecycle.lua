@@ -154,6 +154,9 @@ namespace = {
     GetPracticedComponentUtilityProfessions = progression.GetPracticedComponentUtilityProfessions,
     FormatComponentRecipeProgression = progression.FormatComponentRecipeProgression,
     GetComponentRecipeSkillDetails = progression.GetComponentRecipeSkillDetails,
+    GetComponentProfessionProgressSummary = progression.GetComponentProfessionProgressSummary,
+    ClassifyComponentRecipePotential = progression.ClassifyComponentRecipePotential,
+    SortComponentRecipeUses = progression.SortComponentRecipeUses,
     GetComponentUtilityInfo = function(itemID)
         return { recipes = {
             { recipe = { recipeID = itemID + 10, outputItemID = itemID + 1000, professionID = 171, professionName = "Alchemy", orangeAt = 1, yellowAt = 5, greenAt = 8, grayAt = 10, learned = nil }, quantity = 2 },
@@ -221,6 +224,13 @@ local content = outer.scrollChild
 local firstCategory
 for _, child in ipairs(content.children or {}) do if child.__professionIconButton then firstCategory = child; break end end
 assert(firstCategory and firstCategory.parent == content)
+assert(firstCategory.__body.__progressToggle and
+    firstCategory.__body.__progressToggle.__label.text == "Afficher les précisions",
+    "the component window opens in concise mode with an explicit details command")
+firstCategory.__body.__progressToggle.scripts.OnClick(firstCategory.__body.__progressToggle)
+assert(firstCategory.__body.__progressToggle.__label.text == "Masquer les précisions" and
+    firstCategory.__body.__recipeScroll and firstCategory.__body.__recipeScroll:GetHeight() == 138,
+    "expanding details reveals the three-row recipe viewport")
 local professionIconButton = firstCategory.__professionIconButton
 assert(professionIconButton and professionIconButton.scripts.OnEnter,
     "profession icons in the interactive utility window have an owned secondary tooltip")
@@ -268,7 +278,6 @@ outer:SetVerticalScroll(90)
 firstCategory.__body.__recipeScroll:SetVerticalScroll(33)
 
 namespace.ShowComponentUtilityDetail(200)
-local framesAfterInitialWindow = #frames
 local foundDetail, detailWindows = nil, 0
 for _, frame in ipairs(frames) do if frame.name == "BarbaCraftComponentDetailFrame" then foundDetail, detailWindows = frame, detailWindows + 1 end end
 assert(detailWindows == 1 and foundDetail == detail, "successive selections reuse the single analysis window")
@@ -280,7 +289,10 @@ for _, label in ipairs(fontStrings) do
 end
 local currentCategory
 for _, child in ipairs(content.children or {}) do if child.__professionIconButton then currentCategory = child; break end end
+assert(currentCategory)
+currentCategory.__body.__progressToggle.scripts.OnClick(currentCategory.__body.__progressToggle)
 assert(currentCategory and currentCategory == firstCategory and currentCategory.__body.__recipeScroll:GetVerticalScroll() == 0)
+local framesAfterInitialWindow = #frames
 assert(currentCategory.__body.__recipeScroll:GetHeight() == 138, "three complete 46-pixel rows fit in the viewport")
 local innerScroll = currentCategory.__body.__recipeScroll
 local up, down = unpack(innerScroll.__arrows)
@@ -309,10 +321,12 @@ local reusedToggle
 for _, child in ipairs(currentCategory.children or {}) do if child.text == "−" then reusedToggle = child; break end end
 assert(reusedToggle and reusedToggle.text == "−", "a reused category starts expanded with the native compact collapse mark")
 local expandedHeight = content:GetHeight()
+local expandedBodyHeight = currentCategory.__body:GetHeight()
 reusedToggle.scripts.OnClick(reusedToggle)
 assert(reusedToggle.text == "+" and not currentCategory.__body:IsShown() and
-    content:GetHeight() == expandedHeight - 138 and not outer.__bar:IsShown(),
-    "collapsing a category reflows the view and hides its now unused main bar")
+    content:GetHeight() == expandedHeight - expandedBodyHeight and
+    outer.__bar:IsShown() == (content:GetHeight() > outer:GetHeight()),
+    "collapsing a category reflows the view and updates the main bar only when needed")
 reusedToggle.scripts.OnClick(reusedToggle)
 assert(currentCategory.__body:IsShown() and content:GetHeight() == expandedHeight,
     "expanding restores the viewport and total content height")
@@ -344,7 +358,8 @@ end
 assert(hoveredRecipe)
 assert(hoveredRecipe.__label.maxLines == 2 and hoveredRecipe.__label.width == 322 and hoveredRecipe.__ranges.width == 177,
     "long recipe titles have an independent two-line column before the progression range")
-assert(hoveredRecipe.__ranges:GetText():find("Vous fera probablement progresser de 6 à 8", 1, true))
+assert(hoveredRecipe.__ranges:GetText():find("Progression indéterminée", 1, true),
+    "a recipe whose learned state or thresholds are unknown is not assigned a progression color")
 assert(hoveredRecipe.__ranges.font == "GameFontNormal", "practiced professions use a larger font")
 assert(hoveredRecipe.__skillArea:IsShown() and hoveredRecipe.__skillArea.mouseMotionEnabled and
     not hoveredRecipe.__skillArea.mouseClickEnabled, "the progression cell receives hover without consuming clicks")
@@ -353,15 +368,23 @@ assert(GameTooltip.title == "Plages de progression" and #GameTooltip.lines == 4 
     GameTooltip.lines[1]:find("1–4 — Gain garanti", 1, true))
 professionSkill = 8
 controller.scripts.OnEvent(controller, "SKILL_LINES_CHANGED")
-assert(hoveredRecipe.__ranges:GetText():find("Peut vous faire progresser de 8 à 10", 1, true),
-    "a profession skill change updates the visible recipe in place")
+assert(hoveredRecipe.__ranges:GetText():find("Progression indéterminée", 1, true),
+    "a profession skill change does not invent a potential while the recipe's learned state is unknown")
 local getProfessions = GetProfessions
 GetProfessions = function() end
 controller.scripts.OnEvent(controller, "SKILL_LINES_CHANGED")
-assert(hoveredRecipe.__ranges:GetText() == "1–9" and hoveredRecipe.__ranges.font == "GameFontNormalSmall",
-    "a reused row for an unpracticed profession keeps the ordinary range and font")
+assert(countLabels("Ce métier utilise ce composant.") > 0,
+    "an unpracticed profession shows a neutral usage summary instead of a recipe dump")
 GetProfessions = getProfessions
 controller.scripts.OnEvent(controller, "SKILL_LINES_CHANGED")
+hoveredRecipe = nil
+for _, frame in ipairs(frames) do
+    if frame.__ranges and frame.__label and frame.__label:GetText():find("Recette localisée", 1, true) then
+        hoveredRecipe = frame
+        break
+    end
+end
+assert(hoveredRecipe, "practiced profession details can be reopened after the snapshot refresh")
 hoveredRecipe.scripts.OnEnter(hoveredRecipe)
 assert(GameTooltip.owner == hoveredRecipe and GameTooltip.alpha == 1 and GameTooltip.wrap and
     GameTooltip.title:find("Recette localisée", 1, true), "recipe hover supplies alpha before the wrap flag")
@@ -371,7 +394,10 @@ for itemID = 301, 360 do
     assert(detail.itemID == itemID and outer:GetVerticalScroll() == 0)
 end
 assert(detailWindows == 1, "many rapid selections do not create additional analysis windows")
-assert(#frames == framesAfterInitialWindow, "frames, rows, category buttons, and scroll frames are recycled across selections")
+assert(#frames <= framesAfterInitialWindow + 1, "lazy detail controls allocate at most one frame on first reuse")
+local warmedFrameCount = #frames
+for itemID = 401, 420 do namespace.ShowComponentUtilityDetail(itemID) end
+assert(#frames == warmedFrameCount, "detail frames and rows stop growing after their first reuse")
 local attachedCategories = 0
 for _, frame in ipairs(frames) do if frame.parent == content and frame.__professionIconButton then attachedCategories = attachedCategories + 1 end end
 assert(attachedCategories == 1, "only the newest selection's category remains attached")
@@ -413,6 +439,7 @@ end
 namespace.ShowComponentUtilityDetail(200)
 for _, block in ipairs(content.children) do
     if block.__key == 171 then
+        block.__body.__progressToggle.scripts.OnClick(block.__body.__progressToggle)
         local scroll = block.__body.__recipeScroll
         assert(not scroll.scripts.OnUpdate and not scroll.__arrows[1]:IsShown() and not scroll.__arrows[2]:IsShown(),
             "a recycled list with exactly three recipes hides both controls")

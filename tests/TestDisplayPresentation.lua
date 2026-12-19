@@ -62,6 +62,14 @@ namespace.GetRecipeMaterialPlan = function() return nil end
 namespace.RefreshRecipeRow(zeroRow, { [4234] = 3 })
 assert(zeroRow.Count.visible and zeroRow.Count.text == " [?] ", "unknown state restores the native unknown count")
 
+namespace.GetRecipeMaterialPlan = function() return materialPlan end
+namespace.GetBagRecipePlan = function() return nil end -- e.g. alternative or variable reagent slots
+local unsupportedRow = makeRow()
+namespace.RefreshRecipeRow(unsupportedRow, { [4234] = 3 })
+assert(unsupportedRow.Count.visible and unsupportedRow.Count.text == " [?] ",
+    "an alternative/variable schematic is not compared with a custom count; Blizzard's count remains authoritative")
+namespace.GetBagRecipePlan = nil
+
 namespace.CountCraftsFromPlan = function() return 0 end
 namespace.GetNativeCraftableCount = function() return 0 end
 namespace.CountCraftsWithVendorSupplies = function() return namespace.UNBOUNDED_CRAFTS end

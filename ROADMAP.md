@@ -1,5 +1,18 @@
 # Feuille de route — analyse des composants
 
+## Dev.15 — synthèse de progression et lisibilité
+
+1. Alt + clic résume par défaut le potentiel confirmé des métiers pratiqués et n'ouvre les recettes détaillées qu'à la demande. Les cas indéterminés restent neutres; les professions non pratiquées ne listent pas systématiquement leurs recettes.
+2. Les données de seuils de l'API du build courant priment. Les plages d'un build différent sont masquées et les mises à jour de compétence/apprentissage rafraîchissent la fenêtre.
+3. Le calcul du compteur personnalisé ne sert de contrôle que pour les schémas simples compatibles; le compteur Blizzard reste l'affichage de repli. La validation d'un éventuel désaccord résiduel requiert le prochain message avec ID et valeurs.
+4. Les essais visuels comparatifs, les tests de banque/sacs dans le client, le taint et l'usage Alt + clic depuis les catégories marchandes restent à valider en jeu avant installation.
+
+## Dev.14 — interface Réputation des marchands
+
+1. Première étape : aligner uniquement la page marchande sur les gabarits natifs et améliorer la lisibilité de son panneau de détail. Les ajouts validés pour Alt + clic ne sont pas inclus dans cette étape.
+2. Étape de validation séparée : conserver les évolutions Alt + clic déjà présentes en dev.13 (synthèse du composant, progression adaptée au métier courant, détail des plages au survol, catégories repliables, défilement global et par métier, trois recettes visibles) et vérifier leur non-régression en jeu. Ne pas les mélanger aux changements graphiques de la page marchande.
+3. Avant installation : comparer Réputation des marchands à Cuisine dans le build cible, tester les noms longs, les alternatives et les caisses scellées, vérifier les infobulles natives/Auctionator et consulter le journal de taint.
+
 ## Alpha13 — noyau prudent
 
 - Indexer par composant les recettes disponibles du métier ouvert, par lots, avec conservation locale par build.

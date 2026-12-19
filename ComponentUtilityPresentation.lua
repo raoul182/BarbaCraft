@@ -40,6 +40,7 @@ local PROFESSION_FRENCH_NAMES = {
 local detailFrame, detailContent, detailSummary, detailHeaderIcon
 local detailGeneration, activeItemID = 0, nil
 local collapsedDetailCategories = {}
+local expandedProfessionDetails = {}
 local detailLabelPool, activeDetailLabels, nextDetailLabel = {}, {}, 0
 local pendingItemData, requestedItemData = {}, {}
 local requestedQuestData, detailWaitingForQuests = {}, {}
@@ -408,14 +409,14 @@ local function flushItemData(itemID, success)
     end
 end
 
-local function professionLevel(professionID)
+local function professionSkill(professionID)
     if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then return nil end
     local indexes = { GetProfessions() }
     for _, index in pairs(indexes) do
         if type(index) == "number" then
             local values = { GetProfessionInfo(index) }
-            local skillLine = values[7]
-            if skillLine == professionID then return values[3] end
+            local skillLine = NS.CanonicalComponentProfessionID and NS.CanonicalComponentProfessionID(values[7]) or values[7]
+            if skillLine == professionID then return values[3], values[4] end
         end
     end
     return nil
@@ -660,14 +661,8 @@ local function setRecipeScrollArrows(view, category, lastOffset, step, wheel)
 end
 
 local function makeRecipeRows(parent, group, materialItemID, category)
-    local uses = group.uses
-    table.sort(uses, function(a, b)
-        local aLevel, bLevel = a.recipe.skillRequired or math.huge, b.recipe.skillRequired or math.huge
-        if aLevel ~= bLevel then return aLevel < bLevel end
-        local aOutput, bOutput = a.recipe.outputItemID or math.huge, b.recipe.outputItemID or math.huge
-        if aOutput ~= bOutput then return aOutput < bOutput end
-        return (a.recipe.recipeID or math.huge) < (b.recipe.recipeID or math.huge)
-    end)
+    local uses = NS.SortComponentRecipeUses and
+        NS.SortComponentRecipeUses(group.uses, group.skill, group.skillCap) or group.uses
     local view = acquireDetailFrame("recipeScroll", "ScrollFrame", parent)
     view:SetPoint("TOPLEFT", parent, "TOPLEFT", 24, 0)
     local visibleRows = math.min(3, #uses)
@@ -756,7 +751,14 @@ local function makeRecipeRows(parent, group, materialItemID, category)
         ranges:SetJustifyV("TOP")
         if ranges.SetMaxLines then ranges:SetMaxLines(3) end
         if ranges.SetWordWrap then ranges:SetWordWrap(true) end
-        local progression = NS.FormatComponentRecipeProgression(recipe, group.skill, group.name)
+        local potential = NS.ClassifyComponentRecipePotential and
+            NS.ClassifyComponentRecipePotential(recipe, group.skill, group.skillCap) or "unknown"
+        local progression
+        if potential == "unlearned" then progression = "|cffaaaaaaRecette non apprise|r"
+        elseif potential == "inaccessible" then
+            progression = ("|cffff2020Requiert %d en %s|r"):format(recipe.skillRequired, group.name)
+        elseif potential == "unknown" then progression = "|cffaaaaaaProgression indéterminée|r"
+        else progression = NS.FormatComponentRecipeProgression(recipe, group.skill, group.name) end
         ranges:SetText(progression)
         local skillLines = NS.GetComponentRecipeSkillDetails(recipe)
         local skillArea = line.__skillArea
@@ -825,15 +827,14 @@ local function makeRecipeRows(parent, group, materialItemID, category)
             GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
             GameTooltip:SetText(label:GetText(), 1, 0.82, 0, 1, true)
             GameTooltip:AddLine(quantityLabel:GetText(), 0.76, 0.76, 0.76, true)
-            if recipe.learned ~= nil then
-                GameTooltip:AddLine(recipe.learned and "Apprise" or "À apprendre", 0.76, 0.76, 0.76, true)
-            end
+            if recipe.learned ~= nil then GameTooltip:AddLine(recipe.learned and "Apprise" or "Recette non apprise", 0.76, 0.76, 0.76, true) end
             GameTooltip:Show()
         end)
         line:SetScript("OnLeave", function(row)
             if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(row) then GameTooltip:Hide() end
         end)
     end
+    return view, viewportHeight
 end
 
 local function createDetailPane(left, right, width)
@@ -980,6 +981,7 @@ local function populateDetail(itemID, preserveScroll)
         end
     else
         collapsedDetailCategories = {}
+        expandedProfessionDetails = {}
     end
     if GameTooltip and GameTooltip.GetOwner then
         local owner = GameTooltip:GetOwner()
@@ -1052,7 +1054,7 @@ local function populateDetail(itemID, preserveScroll)
         if not group then
             group = { id = id, uses = {}, name = localizedProfessionName(id, recipe.professionName),
                 icon = professionIconFor({ id = id, icon = recipe.professionIcon }), practiced = practiced[id] == true }
-            if group.practiced then group.skill = professionLevel(id) end
+            if group.practiced then group.skill, group.skillCap = professionSkill(id) end
             grouped[id] = group
             professions[#professions + 1] = group
         end
@@ -1169,15 +1171,90 @@ local function populateDetail(itemID, preserveScroll)
     if #professions > 0 then
         addHeading("Recettes utilisant ce composant", FORGE_ICON)
         for _, group in ipairs(professions) do
-            local count = #group.uses
-            local title = ("%s  (%d %s)"):format(group.name, count, count == 1 and "recette" or "recettes")
+            local title = group.name
             if group.skill then title = title .. ("  |cff80e349%d|r"):format(group.skill) end
             local category, body, apply = addCategory(blocks, group.id, title, group.icon, layout)
-            makeRecipeRows(body, group, itemID, category)
-            body:SetHeight(math.min(3, count) * RECIPE_ROW_HEIGHT)
-            local offset = previousRecipeScroll[group.id]
-            if offset then
-                body.__recipeScroll:SetVerticalScroll(math.min(offset, math.max(0, count - 3) * RECIPE_ROW_HEIGHT))
+            if body.__progressRecipes then
+                body.__progressRecipes:Hide()
+                body.__progressRecipes:SetParent(nil)
+                body.__progressRecipes = nil
+            end
+            if group.practiced then
+                local summary = acquireDetailFrame("progressSummary", "Frame", body)
+                summary:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -7)
+                summary:SetSize(USES_WIDTH - 48, 42)
+                if not summary.__label then
+                    summary.__label = summary:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                    summary.__label:SetPoint("TOPLEFT", summary, "TOPLEFT", 0, 0)
+                    summary.__label:SetWidth(USES_WIDTH - 52)
+                    summary.__label:SetJustifyH("LEFT")
+                    summary.__label:SetJustifyV("TOP")
+                    if summary.__label.SetWordWrap then summary.__label:SetWordWrap(true) end
+                end
+                local analysis = NS.GetComponentProfessionProgressSummary and
+                    NS.GetComponentProfessionProgressSummary(group.uses, group.id, group.name, group.skill, group.skillCap) or
+                    { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées." }
+                summary.__label:SetText(analysis.text)
+                local color = analysis.tier == "orange" and {1, 0.5, 0.25} or
+                    analysis.tier == "yellow" and {1, 0.82, 0} or
+                    analysis.tier == "green" and {0.25, 1, 0.25} or
+                    analysis.tier == "inaccessible" and {1, 0.2, 0.2} or {0.68, 0.68, 0.68}
+                summary.__label:SetTextColor(color[1], color[2], color[3])
+                local summaryHeight = math.max(24, summary.__label.GetStringHeight and summary.__label:GetStringHeight() or 24)
+                summary:SetHeight(summaryHeight)
+                local toggle = acquireDetailFrame("progressToggle", "Button", body)
+                toggle:SetSize(150, 20)
+                toggle:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -(summaryHeight + 13))
+                toggle.__expanded = expandedProfessionDetails[group.id] == true
+                body.__progressToggle = toggle
+                if not toggle.__label then
+                    toggle.__label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    toggle.__label:SetAllPoints()
+                    toggle.__label:SetJustifyH("LEFT")
+                    toggle.__label:SetTextColor(1, 0.82, 0)
+                end
+                toggle.__label:SetText("Afficher les précisions")
+                toggle:SetScript("OnClick", function(button)
+                    button.__expanded = not button.__expanded
+                    expandedProfessionDetails[group.id] = button.__expanded
+                    button.__label:SetText(button.__expanded and "Masquer les précisions" or "Afficher les précisions")
+                    local detail = body.__progressRecipes
+                    if button.__expanded and not detail then
+                        detail = acquireDetailFrame("progressRecipes", "Frame", body)
+                        detail:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(summaryHeight + 38))
+                        detail:SetWidth(USES_WIDTH)
+                        detail:SetHeight(math.min(3, #group.uses) * RECIPE_ROW_HEIGHT)
+                        body.__progressRecipes = detail
+                        local view = makeRecipeRows(detail, group, itemID, category)
+                        body.__recipeScroll = view
+                        local offset = previousRecipeScroll[group.id]
+                        if offset and view then view:SetVerticalScroll(math.min(offset,
+                            math.max(0, #group.uses - 3) * RECIPE_ROW_HEIGHT)) end
+                    end
+                    if detail then detail:SetShown(button.__expanded) end
+                    local detailHeight = detail and detail:GetHeight() or math.min(3, #group.uses) * RECIPE_ROW_HEIGHT
+                    body:SetHeight(summaryHeight + 39 + (button.__expanded and detailHeight or 0))
+                    apply()
+                    layout()
+                end)
+                body:SetHeight(summaryHeight + 39)
+                if toggle.__expanded and toggle.GetScript then
+                    local onClick = toggle:GetScript("OnClick")
+                    if onClick then onClick(toggle) end
+                end
+            else
+                local summary = acquireDetailFrame("professionUseSummary", "Frame", body)
+                summary:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -8)
+                summary:SetSize(USES_WIDTH - 48, 25)
+                if not summary.__label then
+                    summary.__label = summary:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                    summary.__label:SetAllPoints()
+                    summary.__label:SetJustifyH("LEFT")
+                    if summary.__label.SetWordWrap then summary.__label:SetWordWrap(true) end
+                end
+                summary.__label:SetText("Ce métier utilise ce composant.")
+                summary.__label:SetTextColor(0.82, 0.82, 0.82)
+                body:SetHeight(34)
             end
             apply()
         end
@@ -1196,7 +1273,10 @@ local function populateDetail(itemID, preserveScroll)
 end
 
 function NS.ShowComponentUtilityDetail(itemID)
-    if type(itemID) == "number" and itemID > 0 then populateDetail(itemID) end
+    if type(itemID) == "number" and itemID > 0 then
+        local preserve = activeItemID == itemID and detailFrame and detailFrame:IsShown()
+        populateDetail(itemID, preserve)
+    end
 end
 
 function NS.RefreshOpenComponentUtilityDetail()
@@ -1245,6 +1325,7 @@ hookDriver:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 hookDriver:RegisterEvent("QUEST_DATA_LOAD_RESULT")
 hookDriver:RegisterEvent("PLAYER_LEVEL_UP")
 hookDriver:RegisterEvent("SKILL_LINES_CHANGED")
+hookDriver:RegisterEvent("NEW_RECIPE_LEARNED")
 hookDriver:RegisterEvent("BAG_UPDATE_DELAYED")
 hookDriver:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
 hookDriver:RegisterEvent("BANKFRAME_OPENED")
@@ -1267,7 +1348,7 @@ hookDriver:SetScript("OnEvent", function(_, event, button, success)
             populateDetail(activeItemID, true)
         end
         if success then refreshQuestTooltips(button) end
-    elseif (event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED" or event == "BAG_UPDATE_DELAYED" or
+    elseif (event == "PLAYER_LEVEL_UP" or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" or event == "BAG_UPDATE_DELAYED" or
         event == "PLAYERBANKSLOTS_CHANGED" or event == "BANKFRAME_OPENED" or event == "BANKFRAME_CLOSED") and
         detailFrame and detailFrame:IsShown() and activeItemID then
         NS.RefreshOpenComponentUtilityDetail()
