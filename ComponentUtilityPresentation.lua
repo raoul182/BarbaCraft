@@ -1179,82 +1179,73 @@ local function populateDetail(itemID, preserveScroll)
                 body.__progressRecipes:SetParent(nil)
                 body.__progressRecipes = nil
             end
-            if group.practiced then
-                local summary = acquireDetailFrame("progressSummary", "Frame", body)
-                summary:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -7)
-                summary:SetSize(USES_WIDTH - 48, 42)
-                if not summary.__label then
-                    summary.__label = summary:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-                    summary.__label:SetPoint("TOPLEFT", summary, "TOPLEFT", 0, 0)
-                    summary.__label:SetWidth(USES_WIDTH - 52)
-                    summary.__label:SetJustifyH("LEFT")
-                    summary.__label:SetJustifyV("TOP")
-                    if summary.__label.SetWordWrap then summary.__label:SetWordWrap(true) end
+            -- Show the same expandable recipe detail for unpracticed jobs, but
+            -- keep their progression summary neutral because their rank is unknown.
+            local summary = acquireDetailFrame("progressSummary", "Frame", body)
+            summary:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -7)
+            summary:SetSize(USES_WIDTH - 48, 42)
+            if not summary.__label then
+                summary.__label = summary:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                summary.__label:SetPoint("TOPLEFT", summary, "TOPLEFT", 0, 0)
+                summary.__label:SetWidth(USES_WIDTH - 52)
+                summary.__label:SetJustifyH("LEFT")
+                summary.__label:SetJustifyV("TOP")
+                if summary.__label.SetWordWrap then summary.__label:SetWordWrap(true) end
+            end
+            local analysis = NS.GetComponentProfessionProgressSummary and
+                NS.GetComponentProfessionProgressSummary(group.uses, group.id, group.name,
+                    group.practiced and group.skill or nil, group.practiced and group.skillCap or nil) or
+                { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées." }
+            if not group.practiced then
+                analysis = { tier = "unknown", text = "Métier non pratiqué : rang actuel inconnu." }
+            end
+            summary.__label:SetText(analysis.text)
+            local color = analysis.tier == "orange" and {1, 0.5, 0.25} or
+                analysis.tier == "yellow" and {1, 0.82, 0} or
+                analysis.tier == "green" and {0.25, 1, 0.25} or
+                analysis.tier == "inaccessible" and {1, 0.2, 0.2} or {0.68, 0.68, 0.68}
+            summary.__label:SetTextColor(color[1], color[2], color[3])
+            local summaryHeight = math.max(24, summary.__label.GetStringHeight and summary.__label:GetStringHeight() or 24)
+            summary:SetHeight(summaryHeight)
+            local toggle = acquireDetailFrame("progressToggle", "Button", body)
+            toggle:SetSize(174, 22)
+            toggle:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -(summaryHeight + 13))
+            toggle.__expanded = expandedProfessionDetails[group.id] == true
+            body.__progressToggle = toggle
+            if not toggle.__label then
+                toggle.__label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                toggle.__label:SetAllPoints()
+                toggle.__label:SetJustifyH("LEFT")
+                toggle.__label:SetTextColor(1, 0.82, 0)
+            end
+            toggle.__label:SetText(toggle.__expanded and "Masquer les précisions" or "Afficher les précisions")
+            toggle:SetScript("OnClick", function(button)
+                button.__expanded = not button.__expanded
+                expandedProfessionDetails[group.id] = button.__expanded
+                button.__label:SetText(button.__expanded and "Masquer les précisions" or "Afficher les précisions")
+                local detail = body.__progressRecipes
+                if button.__expanded and not detail then
+                    detail = acquireDetailFrame("progressRecipes", "Frame", body)
+                    detail:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(summaryHeight + 40))
+                    detail:SetWidth(USES_WIDTH)
+                    detail:SetHeight(math.min(3, #group.uses) * RECIPE_ROW_HEIGHT)
+                    body.__progressRecipes = detail
+                    local view = makeRecipeRows(detail, group, itemID, category)
+                    body.__recipeScroll = view
+                    local offset = previousRecipeScroll[group.id]
+                    if offset and view then view:SetVerticalScroll(math.min(offset,
+                        math.max(0, #group.uses - 3) * RECIPE_ROW_HEIGHT)) end
                 end
-                local analysis = NS.GetComponentProfessionProgressSummary and
-                    NS.GetComponentProfessionProgressSummary(group.uses, group.id, group.name, group.skill, group.skillCap) or
-                    { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées." }
-                summary.__label:SetText(analysis.text)
-                local color = analysis.tier == "orange" and {1, 0.5, 0.25} or
-                    analysis.tier == "yellow" and {1, 0.82, 0} or
-                    analysis.tier == "green" and {0.25, 1, 0.25} or
-                    analysis.tier == "inaccessible" and {1, 0.2, 0.2} or {0.68, 0.68, 0.68}
-                summary.__label:SetTextColor(color[1], color[2], color[3])
-                local summaryHeight = math.max(24, summary.__label.GetStringHeight and summary.__label:GetStringHeight() or 24)
-                summary:SetHeight(summaryHeight)
-                local toggle = acquireDetailFrame("progressToggle", "Button", body)
-                toggle:SetSize(150, 20)
-                toggle:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -(summaryHeight + 13))
-                toggle.__expanded = expandedProfessionDetails[group.id] == true
-                body.__progressToggle = toggle
-                if not toggle.__label then
-                    toggle.__label = toggle:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                    toggle.__label:SetAllPoints()
-                    toggle.__label:SetJustifyH("LEFT")
-                    toggle.__label:SetTextColor(1, 0.82, 0)
-                end
-                toggle.__label:SetText("Afficher les précisions")
-                toggle:SetScript("OnClick", function(button)
-                    button.__expanded = not button.__expanded
-                    expandedProfessionDetails[group.id] = button.__expanded
-                    button.__label:SetText(button.__expanded and "Masquer les précisions" or "Afficher les précisions")
-                    local detail = body.__progressRecipes
-                    if button.__expanded and not detail then
-                        detail = acquireDetailFrame("progressRecipes", "Frame", body)
-                        detail:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(summaryHeight + 38))
-                        detail:SetWidth(USES_WIDTH)
-                        detail:SetHeight(math.min(3, #group.uses) * RECIPE_ROW_HEIGHT)
-                        body.__progressRecipes = detail
-                        local view = makeRecipeRows(detail, group, itemID, category)
-                        body.__recipeScroll = view
-                        local offset = previousRecipeScroll[group.id]
-                        if offset and view then view:SetVerticalScroll(math.min(offset,
-                            math.max(0, #group.uses - 3) * RECIPE_ROW_HEIGHT)) end
-                    end
-                    if detail then detail:SetShown(button.__expanded) end
-                    local detailHeight = detail and detail:GetHeight() or math.min(3, #group.uses) * RECIPE_ROW_HEIGHT
-                    body:SetHeight(summaryHeight + 39 + (button.__expanded and detailHeight or 0))
-                    apply()
-                    layout()
-                end)
-                body:SetHeight(summaryHeight + 39)
-                if toggle.__expanded and toggle.GetScript then
-                    local onClick = toggle:GetScript("OnClick")
-                    if onClick then onClick(toggle) end
-                end
-            else
-                local summary = acquireDetailFrame("professionUseSummary", "Frame", body)
-                summary:SetPoint("TOPLEFT", body, "TOPLEFT", 30, -8)
-                summary:SetSize(USES_WIDTH - 48, 25)
-                if not summary.__label then
-                    summary.__label = summary:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-                    summary.__label:SetAllPoints()
-                    summary.__label:SetJustifyH("LEFT")
-                    if summary.__label.SetWordWrap then summary.__label:SetWordWrap(true) end
-                end
-                summary.__label:SetText("Ce métier utilise ce composant.")
-                summary.__label:SetTextColor(0.82, 0.82, 0.82)
-                body:SetHeight(34)
+                if detail then detail:SetShown(button.__expanded) end
+                local detailHeight = detail and detail:GetHeight() or math.min(3, #group.uses) * RECIPE_ROW_HEIGHT
+                body:SetHeight(summaryHeight + 41 + (button.__expanded and detailHeight or 0))
+                apply()
+                layout()
+            end)
+            body:SetHeight(summaryHeight + 41)
+            if toggle.__expanded and toggle.GetScript then
+                local onClick = toggle:GetScript("OnClick")
+                if onClick then onClick(toggle) end
             end
             apply()
         end

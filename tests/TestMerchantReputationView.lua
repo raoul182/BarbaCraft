@@ -228,8 +228,9 @@ local function detailContains(fragment)
 end
 assert(detailContains("Récompenses et réputation") and view.itemTooltipRowPool[1].Name.text:find("Objet 900", 1, true),
     "identified individual rewards render as native-tooltip item rows")
-assert(view.componentRows[1].width == 180 and view.componentRows[1].Name.text:find("20 ×", 1, true),
-    "component rows retain the native 180 px reagent slot and put the requested quantity before the item name")
+assert(view.componentRows[1].width == 180 and view.componentRows[1].Name.text:find("/ 20 ", 1, true) and
+    not view.componentRows[1].Name.text:find("×", 1, true),
+    "component rows retain the native slot and show the required quantity before the name without a multiplication sign")
 assert(detailContains("ou"), "alternative fulfillment bundles are visibly separated with « ou »")
 local requiredLevelRows = 0
 for _, label in ipairs(view.detailLabels) do
@@ -352,10 +353,10 @@ for _, line in ipairs(GameTooltip.lines) do if line:find("Manquant : ?", 1, true
 assert(view.componentRows[1].item.missing == nil and missingUnknown,
     "unknown bank stock keeps missing quantity unknown in the component tooltip")
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
-assert(view.componentRows[1].Name.text:find("?", 1, true) and view.componentRows[1].Name.text:find("/ 20 ×", 1, true) and
+assert(view.componentRows[1].Name.text:find("?", 1, true) and view.componentRows[1].Name.text:find("/ 20 ", 1, true) and
     not view.componentRows[1].Button.Count:IsShown(),
     "available and required amounts stay before the name without covering the native item icon")
-assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:13:13:0:0|t", 1, true),
+assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:15:15:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")
 GameTooltip.lines = {}
 view.detailHeader.scripts.OnEnter(view.detailHeader)

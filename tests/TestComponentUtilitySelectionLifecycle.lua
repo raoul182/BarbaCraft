@@ -373,8 +373,8 @@ assert(hoveredRecipe.__ranges:GetText():find("Progression indéterminée", 1, tr
 local getProfessions = GetProfessions
 GetProfessions = function() end
 controller.scripts.OnEvent(controller, "SKILL_LINES_CHANGED")
-assert(countLabels("Ce métier utilise ce composant.") > 0,
-    "an unpracticed profession shows a neutral usage summary instead of a recipe dump")
+assert(countLabels("Métier non pratiqué : rang actuel inconnu.") > 0,
+    "an unpracticed profession keeps its progression summary neutral")
 GetProfessions = getProfessions
 controller.scripts.OnEvent(controller, "SKILL_LINES_CHANGED")
 hoveredRecipe = nil

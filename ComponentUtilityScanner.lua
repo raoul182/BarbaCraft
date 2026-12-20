@@ -50,7 +50,7 @@ local function currentProfession()
         local iconOK, texture = pcall(C_TradeSkillUI.GetTradeSkillTexture, professionID)
         if iconOK then icon = texture end
     end
-    return professionID, name, info.skillLevel, icon
+    return professionID, name, info.skillLevel, info.maxSkillLevel, icon
 end
 
 local function recipeRecord(recipeID, professionID, professionName, professionIcon)
@@ -77,6 +77,9 @@ local function recipeRecord(recipeID, professionID, professionName, professionIc
         end
     end
     local difficulty = valueName(Enum and Enum.TradeskillRelativeDifficulty, info.relativeDifficulty)
+    local learned, canSkillUp
+    if type(info.learned) == "boolean" then learned = info.learned end
+    if type(info.canSkillUp) == "boolean" then canSkillUp = info.canSkillUp end
     return {
         recipeID = recipeID,
         outputItemID = outputID,
@@ -84,8 +87,8 @@ local function recipeRecord(recipeID, professionID, professionName, professionIc
         professionID = professionID,
         professionName = professionName,
         professionIcon = professionIcon,
-        learned = info.learned == true,
-        canSkillUp = info.canSkillUp == true,
+        learned = learned,
+        canSkillUp = canSkillUp,
         relativeDifficulty = difficulty,
         skillRequired = info.skillRequired,
         orangeAt = info.orangeAt,
@@ -121,7 +124,7 @@ local function stepScan(generation)
     local expectedCount = #active.ids
     local good = expectedCount > 0 and active.failures == 0 and #active.recipes == expectedCount
     if good then
-        NS.StoreComponentUtilityProfession(active.professionID, active.name, active.skill, active.recipes, true)
+        NS.StoreComponentUtilityProfession(active.professionID, active.name, active.skill, active.recipes, true, active.skillCap)
     end
     if NS.InvalidateComponentUtilityIndex then NS.InvalidateComponentUtilityIndex() end
     if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end
@@ -138,7 +141,7 @@ end
 
 local function beginScan(force)
     if not C_TradeSkillUI or type(C_TradeSkillUI.GetAllRecipeIDs) ~= "function" then return false end
-    local professionID, name, skill, icon = currentProfession()
+    local professionID, name, skill, skillCap, icon = currentProfession()
     if not professionID then return false end
     local ok, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
     if not ok or type(recipeIDs) ~= "table" or #recipeIDs == 0 then return false end
@@ -151,7 +154,7 @@ local function beginScan(force)
     if not force and recipes and recipes.complete and #recipes.recipes == #recipeIDs then return false end
     scanGeneration = scanGeneration + 1
     active = {
-        professionID = professionID, name = name, skill = skill, icon = icon,
+        professionID = professionID, name = name, skill = skill, skillCap = skillCap, icon = icon,
         ids = recipeIDs, index = 1, recipes = {}, failures = 0,
     }
     stepScan(scanGeneration)

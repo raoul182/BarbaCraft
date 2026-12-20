@@ -390,11 +390,14 @@ local function renderRequirementRows(view, record, startY, sections)
                 -- Keep quantities in the native name column; the inventory
                 -- button's count overlay would cover the original item art.
                 row.Button.Count:Hide()
-                row.Name:SetText(("%s%s|r / %d × %s"):format(quantityColor, available, component.quantity, name))
-                local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 13, 13) or "Sac"
-                local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") .. "  |TInterface\\Minimap\\Tracking\\Banker:13:13:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
+                row.Name:SetText(("%s%s|r / %d %s"):format(quantityColor, available, component.quantity, name))
+                -- Match the 115% source-indicator scale used in the crafting
+                -- component panel, while keeping each icon adjacent to its count.
+                local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 15, 15) or "Sac"
+                local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") ..
+                    "  |TInterface\\Minimap\\Tracking\\Banker:15:15:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
                 if supply then
-                    text = text .. "  |TInterface\\Cursor\\Buy:13:13:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
+                    text = text .. "  |TInterface\\Cursor\\Buy:15:15:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
                     if buy and supply.priceCopper then
                         local total = moneyText(buy * supply.priceCopper)
                         if total then text = text .. " (" .. total .. ")" end
@@ -581,6 +584,8 @@ function View.Create(professionsFrame)
     detailBody:SetPoint("RIGHT", detailContent, "RIGHT", -12, 0)
     detailBody:SetWordWrap(true)
     detailScroll:SetScript("OnSizeChanged", function(self, width)
+        -- Recompute both axes after UI scale / window-size changes. Content is
+        -- clipped by this native-sized viewport, never by the screen edge.
         detailContent:SetWidth(math.max(1, width))
         if View.frame then View:RefreshDetails() end
     end)

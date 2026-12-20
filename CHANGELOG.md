@@ -1,5 +1,14 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.16
+
+- Progression des métiers rétablie avec l'identité complète du build Forever. Les anciens relevés de build compatibles sont migrés sans effacer leur état; les seuils exacts du catalogue sont conservés quand l'API du client ne renvoie pas ces champs. Les données de repli Classic restent exclues.
+- Les valeurs d'apprentissage et de progression absentes de l'API restent inconnues au lieu d'être transformées en « non appris ». La difficulté native du build courant reste utilisable quand les seuils détaillés ne sont pas fournis.
+- Le résumé Alt + clic est plus lisible; les métiers non pratiqués gardent une synthèse neutre et proposent désormais les détails et plages numériques vérifiées. Les détails restent repliés par défaut et limités à trois lignes visibles avec défilement interne.
+- La page Réputation affiche les quantités requises sans signe « × » et agrandit les indicateurs de stock à environ 115 %. Les caisses scellées restent séparées du calcul de préparation et de l'incertitude sur leur livraison.
+- Les seuils restent inconnus lorsqu'ils ne sont pas vérifiés pour Forever. La correction de progression utilise les plages exactes du catalogue du build plutôt que de présenter les seuils Classic comme des données Forever.
+- Validation locale : 26 suites Lua et syntaxe Lua 5.1 vérifiées. La validation visuelle et le contrôle du journal de taint dans le client restent à effectuer; dev16 n'est pas installée dans WoW.
+
 # 0.5.0-alpha13-dev.15
 
 - La fenêtre Alt + clic ouvre les métiers pratiqués en synthèse de progression. Les détails de recettes restent repliés par défaut et classés par potentiel confirmé; apprentissage, accessibilité, seuils et plafond sont pris en compte.

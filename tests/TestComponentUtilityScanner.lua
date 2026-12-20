@@ -10,7 +10,7 @@ C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
 GetBuildInfo = function() return "1.60.1", "71346" end
 Enum = { TradeskillRelativeDifficulty = { Orange = 1, Yellow = 2, Green = 3, Gray = 4 } }
 C_TradeSkillUI = {
-    GetBaseProfessionInfo = function() return { skillLineID = 171, name = "Cuisine", skillLevel = 120 } end,
+    GetBaseProfessionInfo = function() return { skillLineID = 171, name = "Cuisine", skillLevel = 120, maxSkillLevel = 300 } end,
     GetTradeSkillTexture = function() return "Interface\\Icons\\Trade_Cooking" end,
     GetAllRecipeIDs = function() return { 777 } end,
     GetRecipeInfo = function() return { outputItemID = 500, name = "Plat", learned = false, canSkillUp = true, relativeDifficulty = 1, maxTrivialLevel = 200 } end,
@@ -36,6 +36,9 @@ while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
 local status = namespace.GetComponentUtilityScanStatus()
 assert(status.professions == 1 and status.recipes == 1, "opening a profession indexes its complete recipe list")
 assert(storeCount == 1, "the opening event stores one complete profession scan")
+assert(BarbaCraftDB.componentUtility.professions[171].skill == 120 and
+    BarbaCraftDB.componentUtility.professions[171].skillCap == 300,
+    "the Forever profession info records the current skill and available maximum")
 local stored = BarbaCraftDB.componentUtility.professions[171].recipes[1]
 assert(stored.learned == false and stored.relativeDifficulty == "orange", "unlearned recipes and native difficulty are indexed")
 assert(stored.reagents[1].itemID == 12203 and stored.reagents[2].itemID == 12204 and
