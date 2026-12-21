@@ -7,3 +7,16 @@ Les détails emploient des libellés courts et, lorsque les seuils vérifiés co
 Dans l'onglet Réputation des marchands, la texture native `common-insideframe` est ancrée aux limites du panneau et n'utilise plus sa taille d'atlas intrinsèque non contrainte, source de débordement possible.
 
 Contrôles hors jeu : 26 suites Lua réussies. Le rendu, les calculs en client et l'absence de taint restent à vérifier en jeu. La dev.17 n'est pas installée automatiquement.
+# BarbaCraft 0.5.0-alpha13-dev.18
+
+La page Réputation des marchands reprend le niveau de cadre et l'ornement `common-insideframe` du panneau natif. Ses panneaux gauche et droit sont ancrés explicitement dans la page et s'adaptent aux modes compact et développé sans agrandir la fenêtre. La liste se rétrécit en mode compact; le panneau droit conserve la marge réservée aux onglets natifs. Les fonds génériques noirs sont masqués et les deux panneaux sont alignés en bas. Aucun mixin de transaction ni contrôle de fabrication natif n'est instancié.
+
+Le scan complet du personnage observé dans le client build 1.60.1.71542 contenait `learned`, `relativeDifficulty`, `canSkillUp` et `maxTrivialLevel`, mais pas les seuils orange, jaune et vert. La cause des progressions « indéterminées » était le traitement de `canSkillUp=true` comme une contradiction avec une difficulté recette grise. Forever expose ces deux informations séparément; la difficulté native de la recette fait foi. Les recettes connues qui sont grises sont désormais classées grises à 181/225.
+
+Le catalogue statique reste issu du build 1.60.1.71346 et n'est pas présenté comme exact pour 71542. Les plages complètes orange, jaune et verte demeurent indisponibles lorsque le scan du client ne les fournit pas. Le Râtelier de tannage (recette 1263031, produit 279941) est bien indexé comme recette directe du Travail du cuir utilisant cinq Cuirs moyens.
+
+Les formulations de métiers emploient désormais les identifiants de skill-line stables : 185 = Cuisine, 186 = Minage. La Cuisine ne peut plus être décrite comme du minage.
+
+Vérifications hors jeu : 26 suites Lua, syntaxe Lua et intégrité du paquet. Le rendu effectif et le taint restent à vérifier dans le client.
+
+Complément dev.18 : les caisses scellées d'apprenti (objet 248775) et d'expert (248777) sont classées « Déjà remplie » et indiquent le représentant de la faction, sans composants, préparations ou récompenses supposés. Pour la commission des Épaulières en cuir sauvage (264096), l'indétermination est distinguée d'un stock bancaire inconnu : la recette 10529 doit avoir été observée comme apprise pour certifier la fabrication. Les ancrages se recalculent aussi lors des changements de taille, de visibilité du schematic et de la liste native. Les anciens seuils de la Barre de cuivre (recette 2657) du build 71346 restent écartés sur le build 71542.

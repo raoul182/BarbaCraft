@@ -44,7 +44,40 @@ local function newObject()
     function object:IsShown() return self.shown end
     function object:GetFrameLevel() return 100 end
     function object:GetHeight() return self.height end
-    function object:GetWidth() return self.width end
+    function object:GetWidth()
+        if self.bounds then return self.bounds.right - self.bounds.left end
+        if self.allPointsTarget and self.allPointsTarget.GetWidth then return self.allPointsTarget:GetWidth() end
+        return self.width
+    end
+    function object:GetLeft()
+        if self.bounds then return self.bounds.left end
+        if self.allPointsTarget and self.allPointsTarget.GetLeft then return self.allPointsTarget:GetLeft() end
+        local anchor = self.points[1]
+        if anchor and anchor[2] and anchor[2].GetLeft then
+            local edge = anchor[3] == "TOPRIGHT" and anchor[2]:GetRight() or anchor[2]:GetLeft()
+            return edge + (anchor[4] or 0)
+        end
+        return 0
+    end
+    function object:GetRight()
+        if self.bounds then return self.bounds.right end
+        if self.allPointsTarget and self.allPointsTarget.GetRight then return self.allPointsTarget:GetRight() end
+        local anchor = self.points[#self.points]
+        if anchor and anchor[1] == "BOTTOMRIGHT" and anchor[2] and anchor[2].GetRight then
+            return anchor[2]:GetRight() + (anchor[4] or 0)
+        end
+        return self:GetLeft() + (self.width or 0)
+    end
+    function object:GetBottom()
+        if self.bounds then return self.bounds.bottom end
+        if self.allPointsTarget and self.allPointsTarget.GetBottom then return self.allPointsTarget:GetBottom() end
+        local anchor = self.points[#self.points]
+        if anchor and (anchor[1] == "BOTTOMLEFT" or anchor[1] == "BOTTOMRIGHT") and
+            anchor[2] and anchor[2].GetBottom then
+            return anchor[2]:GetBottom() + (anchor[5] or 0)
+        end
+        return 0
+    end
     function object:GetStringHeight() return math.max(14, math.ceil(#(self.text or "") / 40) * 14) end
     function object:GetVerticalScroll() return self.scrollOffset or 0 end
     function object:SetVerticalScroll(value) self.scrollOffset = value end
@@ -59,6 +92,11 @@ CreateFrame = function(_, _, parent, template)
     local object = newObject()
     object.parent = parent
     object.template = template
+    if template == "InsetFrameTemplate" then
+        object.Bg = { Hide = function(self) self.hidden = true end }
+        object.Background = { Hide = function(self) self.hidden = true end }
+        object.MinimalBackground = { Hide = function(self) self.hidden = true end }
+    end
     if template == "ProfessionsOutputButtonTemplate" then
         object.Icon = object:CreateTexture()
         object.CountShadow = newObject()
@@ -129,13 +167,17 @@ namespace.GetVendorSupply = function(itemID)
 end
 
 assert(loadfile("MerchantReputationView.lua"))("BarbaCraft", namespace)
-local parent = { CraftingPage = newObject() }
+local parent = newObject()
+parent.CraftingPage = newObject()
+parent.CraftingPage.bounds = { left = 0, right = 942, top = 658, bottom = 0 }
 parent.CraftingPage.RankBar = newObject()
 parent.CraftingPage.RecipeList = newObject()
+parent.CraftingPage.RecipeList.bounds = { left = 5, right = 279, top = 586, bottom = 5 }
 parent.CraftingPage.RecipeList.SearchBox = newObject()
 parent.CraftingPage.RecipeList.ScrollBox = newObject()
 parent.CraftingPage.RecipeList.ScrollBar = newObject()
 parent.CraftingPage.SchematicForm = newObject()
+parent.CraftingPage.SchematicForm.bounds = { left = 281, right = 774, top = 586, bottom = 102 }
 local frame = namespace.MerchantReputationView.Create(parent)
 assert(frame and namespace.MerchantReputationView.left and namespace.MerchantReputationView.right,
     "the page owns separate list and detail regions")
@@ -147,10 +189,17 @@ assert(view.leftTitle == nil, "the list column begins directly with its searchab
 assert(view.left.template == "InsetFrameTemplate" and view.right.template == "InsetFrameTemplate",
     "merchant list and detail panes use native Blizzard inset frames")
 assert(view.search.template == "SearchBoxTemplate", "merchant search uses the native search box styling")
-assert(view.left.allPointsTarget == parent.CraftingPage.RecipeList and
-    view.right.allPointsTarget == parent.CraftingPage.SchematicForm,
-    "merchant columns reuse the native recipe list and schematic form geometry")
-assert(view.scroll.allPointsTarget == parent.CraftingPage.RecipeList.ScrollBox and
+assert(view.left.points[1][2] == frame and view.left.points[2][2] == frame and
+    view.right.points[1][2] == view.left and view.right.points[2][2] == frame,
+    "merchant panes use explicit anchors inside the page instead of inheriting the schematic's shifting compact anchor")
+assert(view.left:GetLeft() == 5 and view.left:GetRight() == 279 and
+    view.right:GetLeft() == 281 and view.right:GetRight() == 774 and
+    view.right:GetRight() <= frame:GetRight() and view.left:GetBottom() == view.right:GetBottom(),
+    "effective pane bounds match the 942 px native page without overflow and share an aligned bottom edge")
+assert(frame.frameLevel == parent.CraftingPage:GetFrameLevel() and
+    view.right.frameLevel == parent.CraftingPage.SchematicForm:GetFrameLevel(),
+    "merchant page and detail pane keep the exact native page and schematic frame levels")
+assert(view.scroll.points[1][2] == view.left and view.scroll.points[2][2] == view.left and
     view.search.points[1][1] == "TOPLEFT" and view.search.points[1][4] == 13 and
     view.search.points[2][1] == "RIGHT" and view.search.points[2][4] == -13 and view.search.height == 20,
     "merchant scrolling follows native geometry and the filter-free search fills the available width")
@@ -158,7 +207,20 @@ assert(view.left.textures[1].atlas == "Professions-background-summarylist" and
     view.right.textures[1].atlas == "common-insideframe" and #view.right.textures == 1,
     "list and schematic panes use native artwork without a second artificial detail background")
 assert(view.right.textures[1].allPointsTarget == view.right and view.right.textures[1].atlasUseSize == nil,
-    "the inside-frame atlas is stretched to the responsive schematic pane instead of using oversized authored dimensions")
+    "the inside-frame atlas fills the responsive pane without changing its anchor bounds")
+assert(view.right.Bg.hidden and view.right.Background.hidden and view.right.MinimalBackground.hidden,
+    "generic inset fills are hidden like the native schematic, leaving the profession frame surface visible")
+assert(parent.scripts.OnSizeChanged and parent.CraftingPage.SchematicForm.scripts.OnSizeChanged and
+    parent.CraftingPage.SchematicForm.scripts.OnShow and parent.CraftingPage.SchematicForm.scripts.OnHide and
+    parent.CraftingPage.RecipeList.scripts.OnSizeChanged,
+    "page, schematic visibility/size, and native list size changes all trigger responsive pane layout")
+parent.CraftingPage.bounds = { left = 0, right = 404, top = 658, bottom = 0 }
+parent.CraftingPage.SchematicForm.bounds = { left = 4, right = 399, top = 586, bottom = 181 }
+frame.scripts.OnSizeChanged(frame, 404, 658)
+assert(view.left:GetLeft() == 5 and view.left:GetRight() < view.right:GetLeft() and
+    view.right:GetRight() == 399 and view.right:GetRight() <= frame:GetRight() and
+    view.left:GetBottom() == view.right:GetBottom(),
+    "effective compact bounds reflow both panes side by side and keep the detail pane inside the parent")
 assert(view.reputationBar.statusBarTexture == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
     "merchant reputation progression uses the native status bar texture")
 assert(view.rankFrame.allPointsTarget == parent.CraftingPage.RankBar and
@@ -419,7 +481,7 @@ local sealed = {
     category = "crates", verified = true, variant = "sealed_crate",
     deliveryMode = "sealed_crate", filledState = "sealed", filledStateVerified = true,
     questID = 91900, requirementsVerified = false,
-    deliveryNPC = "Marcy Fournier / Dokimi",
+    deliveryRecipient = "représentant commercial de votre faction",
 }
 view:SetEntries({ {
     record = sealed, name = sealed.name, ownedKnown = 1,
@@ -429,12 +491,14 @@ view:SetEntries({ {
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("Déjà remplie", 1, true),
     "sealed crates show their filled state independently of unknown delivery eligibility and without fill components")
+assert(view.detailLabels[2].text:find("représentant commercial de votre faction", 1, true),
+    "sealed crate details name the faction trade representative as recipient")
 assert(#view.componentRows == 0 and not view.itemTooltipRowPool[1].shown,
     "sealed crates suppress both requirement rows and optional crafting plans")
 assert(detailContains("Éligibilité :") and detailContains("Conditions non établies"),
     "filled state and turn-in eligibility are shown separately")
-assert(detailContains("Marcy Fournier / Dokimi"),
-    "verified turn-in NPCs are shown in the player-facing details")
+assert(detailContains("représentant commercial de votre faction"),
+    "the faction-neutral recipient is shown without inventing a faction-specific NPC")
 
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,

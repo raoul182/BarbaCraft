@@ -80,6 +80,17 @@ assert(namespace.ClassifyComponentRecipePotential({ learned = true, orangeAt = 1
 local progression = namespace.GetComponentProfessionProgressSummary({ { recipe = recipe } }, 165,
     "Travail du cuir", 15, 75)
 assert(progression.tier == "orange" and progression.text:find("à coup sûr", 1, true))
+local grayTradeRecipe = { learned = true, canSkillUp = true, relativeDifficulty = "gray" }
+local cookingSummary = namespace.GetComponentProfessionProgressSummary({ { recipe = grayTradeRecipe } },
+    185, "Cuisine", 246, 300)
+local miningSummary = namespace.GetComponentProfessionProgressSummary({ { recipe = grayTradeRecipe } },
+    186, "Minage", 246, 300)
+local leatherSummary = namespace.GetComponentProfessionProgressSummary({ { recipe = grayTradeRecipe } },
+    165, "Travail du cuir", 181, 225)
+assert(cookingSummary.text:find("en cuisine", 1, true) and
+    miningSummary.text:find("en minage", 1, true) and
+    leatherSummary.text:find("en travail du cuir", 1, true),
+    "stable Forever skill-line IDs produce the right natural French profession phrases")
 local uncertain = namespace.GetComponentProfessionProgressSummary({ { recipe = recipe },
     { recipe = { learned = nil, orangeAt = 1, yellowAt = 2, greenAt = 3, grayAt = 4 } } },
     165, "Travail du cuir", 20, 75)

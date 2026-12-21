@@ -166,4 +166,23 @@ recipe(6, 501, 1, 500, 1)
 order.requirements = { { alternatives = { { { itemID = 501, quantity = 1 } } } } }
 assert(preparations(order, 1, {}, {}) == nil, "unbought vendor items do not count as stock")
 assert(preparations(order, 1, { [500] = 1 }, {}) == 1, "learned recipes with purchased ingredients already in stock count")
+
+local wildLeatherShouldersOrder = {
+    itemID = 264096, category = "orders", verified = true, requirementsVerified = true,
+    requestedRecipe = { professionID = 165, recipeID = 10529 },
+    requirements = { { alternatives = { { { itemID = 8210, quantity = 1 } } } } },
+}
+local unknownShoulders, shouldersReason = namespace.GetMerchantPreparationCount(
+    wildLeatherShouldersOrder, 1, {}, { [4304] = 10, [8153] = 1, [8172] = 1 })
+assert(unknownShoulders == nil and shouldersReason == "recipe_knowledge",
+    "verified bag and bank snapshots do not turn an unobserved learned Wild Leather Shoulders recipe into a stock error")
+assert(namespace.RegisterMerchantKnownRecipe({
+    recipeID = 10529, outputItemID = 8210, outputQuantity = 1, learned = true, verified = true,
+    requirements = { { alternatives = { { { itemID = 4304, quantity = 10 } } } },
+        { alternatives = { { { itemID = 8153, quantity = 1 } } } },
+        { alternatives = { { { itemID = 8172, quantity = 1 } } } } },
+}))
+assert(namespace.GetMerchantPreparationCount(wildLeatherShouldersOrder, 1, {},
+    { [4304] = 10, [8153] = 1, [8172] = 1 }) == 1,
+    "once the learned recipe is observed, verified bank components establish one preparation")
 print("TestMerchantReputationCrafting.lua: all assertions passed")

@@ -7,3 +7,16 @@ Detail labels are shorter and, where verified thresholds agree with current diff
 The native `common-insideframe` texture in Merchant Reputation is anchored to the pane bounds and no longer requests its unconstrained intrinsic atlas dimensions, which could overflow the pane.
 
 Offline checks: all 26 Lua suites passed. In-client rendering, progression calculations, and taint behavior still require in-game validation. Dev.17 is not installed automatically.
+# BarbaCraft 0.5.0-alpha13-dev.18
+
+Merchant Reputation uses the native page frame level and `common-insideframe` ornament. Both panes are explicitly anchored inside the page and adapt to compact and expanded layouts without enlarging the window. The list narrows in compact mode; the detail pane keeps the native tab gutter. Generic black fills are hidden and both panes align at the bottom. No transaction mixins or native crafting controls are instantiated.
+
+The saved complete scan from client build 1.60.1.71542 contained `learned`, `relativeDifficulty`, `canSkillUp`, and `maxTrivialLevel`, but no orange/yellow/green thresholds. The reported indeterminate results came from treating `canSkillUp=true` as a contradiction to a gray per-recipe difficulty. Forever exposes those separately; the recipe difficulty is authoritative. Learned gray recipes now classify as gray at 181/225.
+
+The static catalog is still generated from build 1.60.1.71346 and is not presented as exact for 71542. Full orange/yellow/green ranges remain unavailable where the live scan does not provide them. Tanning Rack (recipe 1263031, product 279941) is indexed as a direct Leatherworking recipe requiring five Medium Leather.
+
+Profession wording now follows stable skill-line IDs: 185 = Cooking and 186 = Mining.
+
+Offline checks: all 26 Lua suites, Lua syntax, and package integrity. In-client rendering and taint still require validation.
+
+Dev.18 addendum: sealed Apprentice (item 248775) and Expert crates (248777) are classified as “Already filled” and name the faction trade representative without assumed materials, preparation counts, conditions, or rewards. The Wild Leather Shoulders order (264096) now distinguishes an unobserved learned recipe from unknown bank stock: recipe 10529 must be observed as learned before crafting is counted. Pane anchors also reflow on page/frame/list size changes and schematic visibility changes. Copper Bar recipe 2657 remains indexed, while its old build 71346 thresholds remain excluded on build 71542.

@@ -47,8 +47,8 @@ assert(namespace.ClassifyComponentRecipePotential({ learned = nil, orangeAt = 10
     greenAt = 140, grayAt = 160 }, 125, 300) == "unknown",
     "unknown learned state remains distinct from an explicitly unlearned recipe")
 assert(namespace.ClassifyComponentRecipePotential({ learned = true, canSkillUp = true,
-    relativeDifficulty = "gray" }, 225, 300) == "unknown",
-    "a native skill-up flag contradicting gray difficulty stays indeterminate")
+    relativeDifficulty = "gray" }, 181, 225) == "gray",
+    "Forever's profession-level canSkillUp flag does not override a learned recipe's native gray difficulty")
 assert(namespace.ClassifyComponentRecipePotential({ learned = true, canSkillUp = false,
     relativeDifficulty = "green" }, 225, 300) == "unknown",
     "a native non-skill-up flag contradicting colored difficulty stays indeterminate away from a known cap")
@@ -71,7 +71,7 @@ local silkSummary = namespace.GetComponentProfessionProgressSummary({
     { recipe = silkBandage }, { recipe = heavySilkBandage },
 }, 129, "Secourisme", 225, 225)
 assert(silkSummary.tier == "capped" and silkSummary.text:find("rang supérieur", 1, true) and
-    silkSummary.text:find("Secourisme", 1, true),
+    silkSummary.text:find("en secourisme", 1, true),
     "the component summary reports progression blocked until the next trained rank")
 local silkSorted = namespace.SortComponentRecipeUses({
     { recipe = silkBandage }, { recipe = heavySilkBandage },
@@ -94,5 +94,16 @@ assert(stale.orangeAt == nil and #namespace.GetComponentRecipeSkillDetails(stale
     "catalogue ranges from another build are never presented as current")
 assert(namespace.GetComponentUtilitySnapshot().stale == true,
     "a saved profession scan from another build is invalidated without touching unrelated data")
+
+namespace.RecipeCatalog.professions[186] = { name = "Minage", recipes = {
+    [2657] = { recipeID = 2657, outputItemID = 2840, professionID = 186,
+        orangeAt = 1, yellowAt = 25, greenAt = 47, grayAt = 70,
+        reagents = { { itemID = 2770, quantity = 1 } } },
+} }
+version, build = "1.60.1", "71542"
+namespace.InvalidateComponentUtilityIndex()
+local copperOre = namespace.GetComponentUtilityInfo(2770, { practicedProfessions = { [186] = true } })
+assert(copperOre.recipes[1].recipe.recipeID == 2657 and copperOre.recipes[1].recipe.grayAt == nil,
+    "Copper Bar remains identified while old-build progression thresholds are excluded on Forever build 71542")
 
 print("TestComponentUtilityBuildProgression.lua: all assertions passed")

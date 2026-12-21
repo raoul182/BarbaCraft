@@ -315,3 +315,14 @@
 - Ajout d'un planificateur conservateur avec allocation sans double comptage ; aucune fabrication récursive en alpha3.
 - Ajout d'un collecteur optionnel, inactif par défaut, à une requête d'objet à la fois, avec provenance, niveau de confiance et stockage séparé dans les SavedVariables.
 - Ajout de tests sur la collecte asynchrone, la pause, les alternatives, les ressources partagées et les états inconnus.
+# 0.5.0-alpha13-dev.18
+
+- Merchant panel uses the native Forever schematic atlas and frame level; generic black inset fills are hidden. The list and detail panes now reflow within the existing page bounds in both compact and expanded layouts and align at the bottom.
+- Fixed false indeterminate progression when `canSkillUp` remains true for a recipe whose native `relativeDifficulty` is gray. Kept the rank-cap distinction.
+- Corrected the stable profession ID mapping: 185 Cooking, 186 Mining; fixed natural French summary phrases.
+- Verified Tanning Rack recipe 1263031 as a direct Leatherworking use of five Medium Leather.
+- The live scan has no full orange/yellow/green thresholds, so those ranges remain unavailable rather than being inferred from the stale build 71346 catalog.
+- Verified sealed Apprentice and Expert crate IDs 248775 and 248777 from the 1.60.1.71542 records and the user's in-game tooltip report. Their detail panel says “Déjà remplie” and names the faction representative without asserting unknown delivery conditions, materials, or rewards.
+- Preparation uncertainty for Wild Leather Shoulders order 264096 now distinguishes missing observed learned-recipe knowledge from unconfirmed materials. With complete bag/bank tables but no observed recipe 10529, the planner remains unknown for the recipe reason.
+- Merchant pane layout now reflows on page/frame/list sizing and schematic show/hide; compact and expanded bounds remain within the page.
+- Copper Bar recipe 2657 remains indexed; its build 71346 thresholds are not reused for build 71542 without current-build recipe data.

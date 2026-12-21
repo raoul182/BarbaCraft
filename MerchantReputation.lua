@@ -63,6 +63,10 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
         -- Unknown sources are not converted to zero for availability. An item
         -- enters the list only when ownership in at least one source is proven.
         if known > 0 then
+            local preparationCount, preparationReason
+            if NS.GetMerchantPreparationCount then
+                preparationCount, preparationReason = NS.GetMerchantPreparationCount(record, known, bags, bank)
+            end
             entries[#entries + 1] = {
                 record = record,
                 name = NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record),
@@ -72,8 +76,8 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                 bankUnknown = bank == nil,
                 bagCount = bagCount,
                 bankCount = bankCount,
-                preparationCount = NS.GetMerchantPreparationCount and
-                    NS.GetMerchantPreparationCount(record, known, bags, bank),
+                preparationCount = preparationCount,
+                preparationReason = preparationReason,
                 delivery = NS.EvaluateMerchantDelivery(record, {
                     ownedCount = known,
                     deliveryCap = record.deliveryCap,

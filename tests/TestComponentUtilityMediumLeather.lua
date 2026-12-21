@@ -22,6 +22,47 @@ for _, use in ipairs(info.recipes) do
 end
 assert(recipeCount == 89, "all 89 catalog recipes consuming Medium Leather remain indexed")
 assert(skinningRecipe, "Skinning recipe 1262985 consumes three Medium Leather; gathering is not confused with recipe use")
+local tanningRack
+for _, use in ipairs(info.recipes) do
+    if use.recipe.professionID == 165 and use.recipe.recipeID == 1263031 then
+        tanningRack = use.recipe.outputItemID == 279941 and use.quantity == 5
+    end
+end
+assert(tanningRack, "the Forever Tanning Rack is indexed as a direct Leatherworking recipe using five Medium Leather")
+
+local liveRecipes = {}
+local knownAtSkill181 = { [2165] = true, [2167] = true, [3768] = true, [3764] = true, [1263031] = true }
+for _, staticRecipe in pairs(namespace.RecipeCatalog.professions[165].recipes) do
+    liveRecipes[#liveRecipes + 1] = {
+        recipeID = staticRecipe.recipeID,
+        outputItemID = staticRecipe.outputItemID,
+        name = staticRecipe.name,
+        learned = knownAtSkill181[staticRecipe.recipeID] == true,
+        canSkillUp = true,
+        relativeDifficulty = "gray",
+        grayAt = 150,
+        reagents = staticRecipe.reagents,
+    }
+end
+assert(namespace.StoreComponentUtilityProfession(165, "Leatherworking", 181, liveRecipes, true, 225),
+    "a complete native scan can overlay exact-build learned state and difficulty")
+local scanned = namespace.GetComponentUtilityInfo(2319, { practicedProfessions = { [165] = true } })
+local grayRecipeIDs, leatherUses = {}, {}
+for _, use in ipairs(scanned.recipes) do
+    if use.recipe.professionID == 165 then
+        leatherUses[#leatherUses + 1] = use
+        if knownAtSkill181[use.recipe.recipeID] then
+            assert(namespace.ClassifyComponentRecipePotential(use.recipe, 181, 225) == "gray",
+                "a learned Medium Leather recipe uses its current native gray difficulty")
+            grayRecipeIDs[use.recipe.recipeID] = true
+        end
+    end
+end
+assert(grayRecipeIDs[2165] and grayRecipeIDs[2167] and grayRecipeIDs[3768] and grayRecipeIDs[3764],
+    "the four reported learned recipes classify as gray at Leatherworking 181/225")
+local scannedSummary = namespace.GetComponentProfessionProgressSummary(leatherUses, 165, "Travail du cuir", 181, 225)
+assert(scannedSummary.tier == "gray" and scannedSummary.text:find("en travail du cuir", 1, true),
+    "a complete scan no longer leaves the Medium Leather summary indeterminate")
 
 assert(namespace.FormatComponentRecipeRanges({ orangeAt = 1, yellowAt = 5, greenAt = 8, grayAt = 10 }) ==
     "|cffff80401–4|r  |cffffff005–7|r  |cff00ff008–9|r  |cff80808010+|r",

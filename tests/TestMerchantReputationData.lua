@@ -17,6 +17,16 @@ local heavyLeatherBallWrit = namespace.GetMerchantReputationRecord(264038)
 assert(heavyLeatherBallWrit and heavyLeatherBallWrit.verified and heavyLeatherBallWrit.questID == 94238 and
     heavyLeatherBallWrit.requirements[1].alternatives[1][1].itemID == 18662,
     "the Heavy Leather Ball writ is linked only to its individually cross-checked output item and quest")
+for _, itemID in ipairs({ 248775, 248776, 248777 }) do
+    local sealed = namespace.GetMerchantReputationRecord(itemID)
+    assert(sealed and sealed.verified and sealed.variant == "sealed_crate" and sealed.deliveryMode == "sealed_crate" and
+        sealed.filledState == "sealed" and sealed.filledStateVerified == true and
+        sealed.deliveryRecipient == "Représentant commercial de votre faction" and
+        sealed.requirementsVerified == false and sealed.deliveryRestrictionsVerified == false,
+        "both confirmed sealed crate IDs retain only the verified filled state and faction-neutral recipient")
+    assert(sealed.deliveryNPC == nil and sealed.deliveryLocation == nil and sealed.reputation == nil and
+        sealed.individualRewards == nil, "unverified recipients, locations, conditions, and rewards are not asserted")
+end
 
 for itemID = 248682, 248699 do
     local record = namespace.GetMerchantReputationRecord(itemID)
@@ -41,13 +51,13 @@ assert(namespace.GetMerchantReputationRecord(248700) == nil and namespace.GetMer
 for itemID = 248765, 248779 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates")
-    if itemID == 248776 or itemID == 248777 then
+    if itemID == 248775 or itemID == 248776 or itemID == 248777 then
         assert(record.verified and record.variant == "sealed_crate" and record.deliveryMode == "sealed_crate")
         assert(record.filledState == "sealed" and record.filledStateVerified == true)
         assert(record.requirementsVerified == false and record.deliveryRestrictionsVerified == false)
         assert(record.requirements == nil and record.individualRewards == nil,
             "sealed identification does not infer extra fill materials or rewards")
-    elseif itemID == 248765 or itemID == 248775 then
+    elseif itemID == 248765 then
         assert(record.verified and record.variant == "sealed_variant_unverified" and
             record.filledStateVerified ~= true and record.deliveryMode == nil,
             "existing item identity alone does not promote a crate's sealed state")

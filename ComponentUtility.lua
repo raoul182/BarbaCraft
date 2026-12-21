@@ -478,12 +478,6 @@ function NS.EvaluateComponentRecipeProgression(recipe, skill, skillCap)
 
     local exactDifficulty = thresholdDifficulty(recipe, skill)
     local difficulty = DIFFICULTY_ORDER[recipe.relativeDifficulty] and recipe.relativeDifficulty or exactDifficulty
-    if recipe.canSkillUp == true and difficulty == "gray" then
-        -- The native API says a gain is still possible. Prefer verified current-build
-        -- thresholds when they explain the discrepancy; otherwise remain uncertain.
-        if exactDifficulty and exactDifficulty ~= "gray" then difficulty = exactDifficulty
-        else return { status = "unknown", difficulty = difficulty } end
-    end
     if not difficulty then return { status = "unknown" } end
     local capReached = validPositiveInteger(skillCap) and skill >= skillCap
     if difficulty == "gray" then return { status = "gray", difficulty = difficulty } end
@@ -492,8 +486,8 @@ function NS.EvaluateComponentRecipeProgression(recipe, skill, skillCap)
     -- training the next rank. Do not label it gray just because it cannot advance now.
     if capReached then return { status = "capped", difficulty = difficulty, skillCap = skillCap } end
 
-    -- A positive native skill-up flag with gray difficulty, or the inverse, is
-    -- contradictory data. Keep it uncertain instead of converting uncertainty to no gain.
+    -- Forever exposes canSkillUp alongside per-recipe relativeDifficulty. It may
+    -- remain true for trivial recipes, so it cannot override current difficulty.
     if recipe.canSkillUp == false then return { status = "unknown", difficulty = difficulty } end
     return { status = difficulty, difficulty = difficulty }
 end
@@ -559,9 +553,10 @@ function NS.SortComponentRecipeUses(uses, skill, skillCap)
 end
 
 local PROFESSION_PROGRESS_PHRASE = {
-    [129] = "en Secourisme", [164] = "en forge", [165] = "en Travail du cuir",
-    [171] = "en alchimie", [182] = "en herboristerie", [185] = "en minage", [197] = "en couture",
-    [202] = "en ingénierie", [333] = "en enchantement", [356] = "en pêche", [393] = "en dépeçage",
+    [129] = "en secourisme", [164] = "en forge", [165] = "en travail du cuir",
+    [171] = "en alchimie", [182] = "en herboristerie", [185] = "en cuisine", [186] = "en minage",
+    [197] = "en couture", [202] = "en ingénierie", [333] = "en enchantement",
+    [356] = "en pêche", [393] = "en dépeçage",
 }
 
 function NS.GetComponentProfessionProgressSummary(uses, professionID, professionName, skill, skillCap)

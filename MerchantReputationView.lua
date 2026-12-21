@@ -51,6 +51,12 @@ local function unknownPreparationLabel(entry)
     if entry.record and entry.record.requirementsVerified ~= true then
         return "indéterminées (composants requis non confirmés)"
     end
+    if entry.preparationReason == "recipe_knowledge" then
+        return "indéterminées (recette non confirmée comme apprise dans le client)"
+    end
+    if entry.preparationReason == "components" then
+        return "indéterminées (composants ou fabrication intermédiaire non confirmés)"
+    end
     return "indéterminées (données de stock incomplètes)"
 end
 
@@ -324,6 +330,9 @@ local function renderRequirementRows(view, record, startY, sections)
     end
     if record.deliveryMode == "sealed_crate" then
         addLabel("|cff55dd77Déjà remplie|r", "GameFontNormal")
+        if record.deliveryRecipient then
+            addLabel("À remettre au " .. tostring(record.deliveryRecipient) .. ".", "GameFontHighlightSmall")
+        end
         finish()
         return
     end
@@ -462,25 +471,57 @@ function NS.CreateCustomProfessionPage(professionsFrame)
     local native = professionsFrame.CraftingPage
     local page = CreateFrame("Frame", nil, professionsFrame)
     page:SetAllPoints(native)
-    page:SetFrameLevel(native:GetFrameLevel() + 4)
+    page:SetFrameLevel(native:GetFrameLevel())
     page:Hide()
 
     local list = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
-    list:SetAllPoints(native.RecipeList)
+    list:SetPoint("TOPLEFT", page, "TOPLEFT", 5, -72)
+    list:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 5)
     local listBackground = list:CreateTexture(nil, "BACKGROUND")
     listBackground:SetAllPoints(list)
     listBackground:SetAtlas("Professions-background-summarylist")
 
     local details = CreateFrame("Frame", nil, page, "InsetFrameTemplate")
-    details:SetAllPoints(native.SchematicForm)
+    details:SetFrameLevel(native.SchematicForm:GetFrameLevel())
+    for _, key in ipairs({ "Bg", "Background", "MinimalBackground" }) do
+        if details[key] then details[key]:Hide() end
+    end
     -- SchematicFormCraftingTemplate uses InsetFrameTemplate plus this exact
     -- native inside-frame atlas. Its full mixin is intentionally not created:
     -- it owns recipe selection, transaction state and secure crafting actions.
     local ornament = details:CreateTexture(nil, "BORDER")
-    -- Preserve the pane bounds. `useAtlasSize` requests the atlas's authored
-    -- dimensions, which can exceed this responsive SchematicForm and draw past it.
     ornament:SetAllPoints(details)
     ornament:SetAtlas("common-insideframe")
+
+    local function layoutPanes()
+        local pageWidth = page:GetWidth() or 0
+        if pageWidth <= 0 then return end
+
+        local pageRight = page:GetRight()
+        local schematicRight = native.SchematicForm:GetRight()
+        local rightInset = pageRight and schematicRight and
+            math.max(5, pageRight - schematicRight) or 5
+        local nativeListWidth = native.RecipeList:GetWidth() or 274
+        -- In Blizzard's compact state the native list is hidden and the
+        -- schematic moves to the page's left edge. Keep our two custom panes
+        -- side by side by narrowing the list while retaining the native right
+        -- tab gutter and never growing the parent window.
+        local listWidth = math.min(nativeListWidth,
+            math.max(140, (pageWidth - rightInset - 16) * 0.4))
+        list:SetWidth(listWidth)
+        details:ClearAllPoints()
+        details:SetPoint("TOPLEFT", list, "TOPRIGHT", 2, 0)
+        details:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -rightInset, 5)
+    end
+
+    page:SetScript("OnSizeChanged", layoutPanes)
+    page:HookScript("OnShow", layoutPanes)
+    native.SchematicForm:HookScript("OnSizeChanged", layoutPanes)
+    native.SchematicForm:HookScript("OnShow", layoutPanes)
+    native.SchematicForm:HookScript("OnHide", layoutPanes)
+    native.RecipeList:HookScript("OnSizeChanged", layoutPanes)
+    professionsFrame:HookScript("OnSizeChanged", layoutPanes)
+    layoutPanes()
     return page, list, details
 end
 
@@ -542,8 +583,10 @@ function View.Create(professionsFrame)
     end)
 
     local scroll, content, listBar = createProfessionScroll(left)
-    scroll:SetAllPoints(native.RecipeList.ScrollBox)
-    listBar:SetAllPoints(native.RecipeList.ScrollBar)
+    scroll:SetPoint("TOPLEFT", left, "TOPLEFT", 8, -35)
+    scroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -20, 5)
+    listBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 0, 0)
+    listBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 0, 0)
     scroll:SetScript("OnSizeChanged", function(self, width)
         content:SetWidth(math.max(1, width))
         if View.frame then View:RefreshList() end

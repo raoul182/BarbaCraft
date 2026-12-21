@@ -251,7 +251,12 @@ function NS.GetMerchantPreparationCount(record, ownedCount, bags, bank)
     -- raise the displayed minimum. Vendor purchases are not in stock.
     local crafted = maxFeasible(record, ownedCount, stock, recipesByOutput, true, false, true)
     local proven = math.max(direct, crafted)
-    return proven > 0 and proven or nil
+    if proven > 0 then return proven end
+    if type(record.requestedRecipe) == "table" and validInteger(record.requestedRecipe.recipeID, 1) and
+        not observedRecipeIDs[record.requestedRecipe.recipeID] then
+        return nil, "recipe_knowledge"
+    end
+    return nil, "components"
 end
 
 function NS.RegisterMerchantKnownRecipe(recipe)
