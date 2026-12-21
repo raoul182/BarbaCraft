@@ -1,5 +1,17 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.17
+
+- Cause de la contradiction au Secourisme : le plafond `skill >= skillCap` était classé gris avant la difficulté propre à la recette. Une recette apprise encore verte au rang 225/225 était donc présentée comme sans gain, contrairement au bandage épais en soie.
+- Résumé, classement et détails reposent maintenant sur la même évaluation. L'état `capped` distingue un rang à entraîner d'une recette réellement grise. Les données inconnues ou contradictoires restent indéterminées.
+- Les détails affichent des libellés courts et, lorsque les seuils vérifiés concordent avec la difficulté courante, le rang actuel et le seuil suivant. Les formulations ne garantissent pas une suite inconditionnelle de gains.
+- Les métiers non pratiqués utilisent une phrase naturelle; le skill-line 129 est nommé Secourisme.
+- L'ornement `common-insideframe` marchand est fixé aux limites du panneau et n'utilise plus la taille d'atlas non contrainte, cause probable du débordement visuel sans sélection.
+- Tests hors jeu : 26/26 suites Lua et syntaxe des 53 fichiers; `git diff --check` propre. Validation visuelle et taint en jeu toujours nécessaires.
+
+# 0.5.0-alpha13-dev.16
+# Changelog / Historique
+
 # 0.5.0-alpha13-dev.16
 
 - Progression des métiers rétablie avec l'identité complète du build Forever. Les anciens relevés de build compatibles sont migrés sans effacer leur état; les seuils exacts du catalogue sont conservés quand l'API du client ne renvoie pas ces champs. Les données de repli Classic restent exclues.

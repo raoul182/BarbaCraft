@@ -70,8 +70,8 @@ assert(namespace.ClassifyComponentRecipePotential(recipe, 15, 75) == "orange")
 assert(namespace.ClassifyComponentRecipePotential(recipe, 20, 75) == "yellow")
 assert(namespace.ClassifyComponentRecipePotential(recipe, 30, 75) == "green")
 assert(namespace.ClassifyComponentRecipePotential(recipe, 40, 75) == "gray")
-assert(namespace.ClassifyComponentRecipePotential(recipe, 15, 15) == "gray",
-    "the actual character skill cap overrides a recipe's still-colored threshold")
+assert(namespace.ClassifyComponentRecipePotential(recipe, 15, 15) == "capped",
+    "a colored recipe at the trained rank ceiling is distinct from a gray recipe")
 assert(namespace.ClassifyComponentRecipePotential({ learned = false, orangeAt = 10 }, 15, 75) == "unlearned")
 assert(namespace.ClassifyComponentRecipePotential({ learned = true, skillRequired = 25,
     orangeAt = 25, yellowAt = 30, greenAt = 35, grayAt = 40 }, 20, 75) == "inaccessible")

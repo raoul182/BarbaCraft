@@ -455,69 +455,88 @@ function NS.GetComponentRecipeSkillDetails(recipe)
     return lines
 end
 
+local function thresholdDifficulty(recipe, skill)
+    local orange, yellow, green, gray = recipe.orangeAt, recipe.yellowAt, recipe.greenAt, recipe.grayAt
+    if not (validPositiveInteger(orange) and validPositiveInteger(yellow) and
+        validPositiveInteger(green) and validPositiveInteger(gray) and
+        orange <= yellow and yellow <= green and green <= gray) then return nil end
+    if skill >= gray then return "gray" end
+    if skill >= green then return "green" end
+    if skill >= yellow then return "yellow" end
+    if skill >= orange then return "orange" end
+    return nil
+end
+
+-- One decision is shared by the summary, recipe ordering, and detailed label.
+-- A profession-rank ceiling is distinct from a recipe whose own threshold is gray.
+function NS.EvaluateComponentRecipeProgression(recipe, skill, skillCap)
+    if type(recipe) ~= "table" then return { status = "unknown" } end
+    if recipe.learned == false then return { status = "unlearned" } end
+    if recipe.learned ~= true or not validPositiveInteger(skill) then return { status = "unknown" } end
+    local required = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil
+    if required and skill < required then return { status = "inaccessible", required = required } end
+
+    local exactDifficulty = thresholdDifficulty(recipe, skill)
+    local difficulty = DIFFICULTY_ORDER[recipe.relativeDifficulty] and recipe.relativeDifficulty or exactDifficulty
+    if recipe.canSkillUp == true and difficulty == "gray" then
+        -- The native API says a gain is still possible. Prefer verified current-build
+        -- thresholds when they explain the discrepancy; otherwise remain uncertain.
+        if exactDifficulty and exactDifficulty ~= "gray" then difficulty = exactDifficulty
+        else return { status = "unknown", difficulty = difficulty } end
+    end
+    if not difficulty then return { status = "unknown" } end
+    local capReached = validPositiveInteger(skillCap) and skill >= skillCap
+    if difficulty == "gray" then return { status = "gray", difficulty = difficulty } end
+
+    -- At the current rank ceiling a colored recipe can become useful again after
+    -- training the next rank. Do not label it gray just because it cannot advance now.
+    if capReached then return { status = "capped", difficulty = difficulty, skillCap = skillCap } end
+
+    -- A positive native skill-up flag with gray difficulty, or the inverse, is
+    -- contradictory data. Keep it uncertain instead of converting uncertainty to no gain.
+    if recipe.canSkillUp == false then return { status = "unknown", difficulty = difficulty } end
+    return { status = difficulty, difficulty = difficulty }
+end
+
 function NS.FormatComponentRecipeProgression(recipe, skill, professionName, skillCap)
-    local minimum = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil
-    local gray = validPositiveInteger(recipe.grayAt) and recipe.grayAt or nil
     if not validPositiveInteger(skill) then
-        local first = recipe.orangeAt
+        local minimum = validPositiveInteger(recipe and recipe.skillRequired) and recipe.skillRequired or nil
+        local gray = validPositiveInteger(recipe and recipe.grayAt) and recipe.grayAt or nil
+        local first = recipe and recipe.orangeAt
         if gray and validPositiveInteger(first) then
             first = math.max(first, minimum or first)
             if first < gray then return skillRangeText(first, gray - 1) end
         end
         return ""
     end
-    if validPositiveInteger(skillCap) and skill >= skillCap then
-        return recipeSkillBands[4].color .. recipeSkillBands[4].text .. "|r"
+    local evaluation = NS.EvaluateComponentRecipeProgression(recipe, skill, skillCap)
+    local status = evaluation.status
+    if status == "inaccessible" then
+        return ("|cffff2020Requiert %d en %s|r"):format(evaluation.required,
+            professionName or recipe.professionName or "métier")
     end
-    if minimum and skill < minimum then
-        return ("|cffff2020Requiert %d en %s|r"):format(minimum, professionName or recipe.professionName or "métier")
+    if status == "capped" then return "|cffffcc66Plafond de compétence atteint|r" end
+    if status == "unknown" or status == "unlearned" then return "|cffaaaaaaProgression indéterminée|r" end
+    local bandIndex = status == "orange" and 1 or status == "yellow" and 2 or status == "green" and 3 or 4
+    local band = recipeSkillBands[bandIndex]
+    if status == "gray" then return band.color .. "Aucun gain|r" end
+    local first, last = skillBandBounds(recipe, band)
+    if first and last and skill >= first and skill <= last then
+        -- State the current rank and next native threshold without promising a
+        -- whole run of successful crafts.
+        local nextLabel = bandIndex == 1 and "seuil jaune" or bandIndex == 2 and "seuil vert" or "seuil gris"
+        return band.color .. band.detail .. " — rang actuel " .. tostring(skill) .. ", " .. nextLabel .. " " ..
+            tostring(last + 1) .. "|r"
     end
-    local nativeDifficulty = recipe.relativeDifficulty
-    if DIFFICULTY_ORDER[nativeDifficulty] then
-        local text = nativeDifficulty == "orange" and "Vous fera progresser à coup sûr" or
-            nativeDifficulty == "yellow" and "Vous fera probablement progresser" or
-            nativeDifficulty == "green" and "Peut vous faire progresser" or "Ne vous fera plus progresser"
-        local color = nativeDifficulty == "orange" and "|cffff8040" or nativeDifficulty == "yellow" and "|cffffff00" or
-            nativeDifficulty == "green" and "|cff00ff00" or "|cff808080"
-        return color .. text .. " selon la difficulté actuelle du client.|r"
-    end
-    if gray and skill >= gray then
-        return recipeSkillBands[4].color .. recipeSkillBands[4].text .. "|r"
-    end
-    for index = 3, 1, -1 do
-        local band = recipeSkillBands[index]
-        local first, last = skillBandBounds(recipe, band)
-        if first and last and skill >= first and skill <= last then
-            -- The final craft in this band can raise the skill to the next threshold.
-            return band.color .. band.text:format(skill, last + 1) .. "|r"
-        end
-    end
-    return ""
+    local short = status == "orange" and "Gain garanti" or status == "yellow" and "Gain probable" or "Gain possible"
+    return band.color .. short .. "|r"
 end
 
-local POTENTIAL_PRIORITY = { orange = 1, yellow = 2, green = 3, gray = 4, inaccessible = 5, unknown = 6, unlearned = 7 }
+local POTENTIAL_PRIORITY = { orange = 1, yellow = 2, green = 3, capped = 4, gray = 5,
+    inaccessible = 6, unknown = 7, unlearned = 8 }
 
 function NS.ClassifyComponentRecipePotential(recipe, skill, skillCap)
-    if type(recipe) ~= "table" then return "unknown" end
-    if recipe.learned == false then return "unlearned" end
-    if validPositiveInteger(skill) and validPositiveInteger(skillCap) and skill >= skillCap then return "gray" end
-    if recipe.learned ~= true then return "unknown" end
-    if not validPositiveInteger(skill) then return "unknown" end
-    local required = validPositiveInteger(recipe.skillRequired) and recipe.skillRequired or nil
-    if required and skill < required then return "inaccessible" end
-    if DIFFICULTY_ORDER[recipe.relativeDifficulty] then return recipe.relativeDifficulty end
-    local orange, yellow = recipe.orangeAt, recipe.yellowAt
-    local green, gray = recipe.greenAt, recipe.grayAt
-    if not (validPositiveInteger(orange) and validPositiveInteger(yellow) and
-        validPositiveInteger(green) and validPositiveInteger(gray) and
-        orange <= yellow and yellow <= green and green <= gray) then
-        return DIFFICULTY_ORDER[recipe.relativeDifficulty] and recipe.relativeDifficulty or "unknown"
-    end
-    if skill >= gray then return "gray" end
-    if skill >= green then return "green" end
-    if skill >= yellow then return "yellow" end
-    if skill >= orange then return "orange" end
-    return required and skill < required and "inaccessible" or "unknown"
+    return NS.EvaluateComponentRecipeProgression(recipe, skill, skillCap).status
 end
 
 function NS.SortComponentRecipeUses(uses, skill, skillCap)
@@ -540,7 +559,7 @@ function NS.SortComponentRecipeUses(uses, skill, skillCap)
 end
 
 local PROFESSION_PROGRESS_PHRASE = {
-    [129] = "en premiers soins", [164] = "en forge", [165] = "dans votre apprentissage du travail du cuir",
+    [129] = "en Secourisme", [164] = "en forge", [165] = "en Travail du cuir",
     [171] = "en alchimie", [182] = "en herboristerie", [185] = "en minage", [197] = "en couture",
     [202] = "en ingénierie", [333] = "en enchantement", [356] = "en pêche", [393] = "en dépeçage",
 }
@@ -551,7 +570,7 @@ function NS.GetComponentProfessionProgressSummary(uses, professionID, profession
     for _, use in ipairs(uses or {}) do
         local recipe = use.recipe or {}
         local potential = NS.ClassifyComponentRecipePotential(recipe, skill, skillCap)
-        if potential == "orange" or potential == "yellow" or potential == "green" or potential == "gray" then
+        if potential == "orange" or potential == "yellow" or potential == "green" or potential == "gray" or potential == "capped" then
             known = known + 1
             tiers[potential] = (tiers[potential] or 0) + 1
         elseif potential == "inaccessible" and validPositiveInteger(recipe.skillRequired) then
@@ -560,13 +579,14 @@ function NS.GetComponentProfessionProgressSummary(uses, professionID, profession
             unknownCouldChangeBest = true
         end
     end
-    if validPositiveInteger(skill) and validPositiveInteger(skillCap) and skill >= skillCap then
-        return { tier = "gray", text = "Ce composant ne vous fera plus progresser " .. phrase .. ".", verified = true }
-    end
-    for _, tier in ipairs({ "orange", "yellow", "green", "gray" }) do
+    for _, tier in ipairs({ "orange", "yellow", "green", "capped", "gray" }) do
         if tiers[tier] then
-            if unknownCouldChangeBest and tier ~= "orange" then
+            if unknownCouldChangeBest and tier ~= "orange" and tier ~= "capped" then
                 return { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées.", verified = false }
+            end
+            if tier == "capped" then
+                return { tier = "capped", text = ("Plafond de compétence atteint (%d). Progression bloquée jusqu’à l’apprentissage du rang supérieur %s.")
+                    :format(skillCap, phrase), verified = true }
             end
             local sentence = tier == "orange" and "vous fera progresser à coup sûr" or
                 tier == "yellow" and "vous fera probablement progresser" or

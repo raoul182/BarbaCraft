@@ -477,7 +477,10 @@ function NS.CreateCustomProfessionPage(professionsFrame)
     -- native inside-frame atlas. Its full mixin is intentionally not created:
     -- it owns recipe selection, transaction state and secure crafting actions.
     local ornament = details:CreateTexture(nil, "BORDER")
-    ornament:SetAtlas("common-insideframe", true)
+    -- Preserve the pane bounds. `useAtlasSize` requests the atlas's authored
+    -- dimensions, which can exceed this responsive SchematicForm and draw past it.
+    ornament:SetAllPoints(details)
+    ornament:SetAtlas("common-insideframe")
     return page, list, details
 end
 

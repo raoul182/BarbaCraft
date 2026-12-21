@@ -32,7 +32,7 @@ local function newObject()
     function object:SetAlpha(value) self.alpha = value end
     function object:SetSize(width, height) self.width, self.height = width, height end
     function object:SetTexture(value) self.texture = value end
-    function object:SetAtlas(value) self.atlas = value end
+    function object:SetAtlas(value, useAtlasSize) self.atlas, self.atlasUseSize = value, useAtlasSize end
     function object:SetTexCoord() end
     function object:SetText(value) self.text = value end
     function object:GetText() return self.text end
@@ -157,6 +157,8 @@ assert(view.scroll.allPointsTarget == parent.CraftingPage.RecipeList.ScrollBox a
 assert(view.left.textures[1].atlas == "Professions-background-summarylist" and
     view.right.textures[1].atlas == "common-insideframe" and #view.right.textures == 1,
     "list and schematic panes use native artwork without a second artificial detail background")
+assert(view.right.textures[1].allPointsTarget == view.right and view.right.textures[1].atlasUseSize == nil,
+    "the inside-frame atlas is stretched to the responsive schematic pane instead of using oversized authored dimensions")
 assert(view.reputationBar.statusBarTexture == "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
     "merchant reputation progression uses the native status bar texture")
 assert(view.rankFrame.allPointsTarget == parent.CraftingPage.RankBar and

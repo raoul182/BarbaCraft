@@ -14,10 +14,11 @@ assert(utility:find('return version .. "." .. build', 1, true),
     "progression matching uses the complete Forever build string")
 assert(utility:find('existing.progressionSourceBuild == currentBuild()', 1, true),
     "same-build thresholds survive a live API response with omitted values")
-assert(utility:find('recipe.learned ~= true then return "unknown"', 1, true),
+assert(utility:find('recipe.learned ~= true or not validPositiveInteger(skill) then return { status = "unknown" }', 1, true),
     "an absent learned flag remains unknown rather than being treated as learned")
-assert(presentation:find('Métier non pratiqué : rang actuel inconnu.', 1, true),
-    "unpracticed jobs receive a neutral progression summary")
+assert(presentation:find('Ce composant est utilisé en ', 1, true) and
+    presentation:find('[129] = "Secourisme"', 1, true),
+    "unpracticed jobs use a natural component-use sentence and the French Secourisme name")
 assert(presentation:find('button.__expanded = not button.__expanded', 1, true) and
     presentation:find('math.min(3, #group.uses)', 1, true),
     "both practiced and unpracticed job groups share expandable three-row details")

@@ -25,7 +25,7 @@ local PROFESSION_ICON_FALLBACKS = {
     [165] = 133611, -- Leatherworking
 }
 local PROFESSION_FRENCH_NAMES = {
-    [129] = "Premiers soins",
+    [129] = "Secourisme",
     [164] = "Forge",
     [165] = "Travail du cuir",
     [171] = "Alchimie",
@@ -423,11 +423,16 @@ local function professionSkill(professionID)
 end
 
 local function localizedProfessionName(professionID, fallback)
+    local preferredName = PROFESSION_FRENCH_NAMES[professionID]
+    -- Forever's current French name for this skill line is conventionally
+    -- displayed as Secourisme in BarbaCraft, while other profession names come
+    -- from the client's native localization.
+    if professionID == 129 and preferredName then return preferredName end
     if C_TradeSkillUI and type(C_TradeSkillUI.GetTradeSkillDisplayName) == "function" then
         local name = C_TradeSkillUI.GetTradeSkillDisplayName(professionID)
         if type(name) == "string" and name ~= "" and name ~= UNKNOWN and name ~= "Unknown" then return name end
     end
-    return PROFESSION_FRENCH_NAMES[professionID] or fallback or "Métier"
+    return preferredName or fallback or "Métier"
 end
 
 local function itemTexture(itemID)
@@ -758,7 +763,7 @@ local function makeRecipeRows(parent, group, materialItemID, category)
         elseif potential == "inaccessible" then
             progression = ("|cffff2020Requiert %d en %s|r"):format(recipe.skillRequired, group.name)
         elseif potential == "unknown" then progression = "|cffaaaaaaProgression indéterminée|r"
-        else progression = NS.FormatComponentRecipeProgression(recipe, group.skill, group.name) end
+        else progression = NS.FormatComponentRecipeProgression(recipe, group.skill, group.name, group.skillCap) end
         ranges:SetText(progression)
         local skillLines = NS.GetComponentRecipeSkillDetails(recipe)
         local skillArea = line.__skillArea
@@ -1197,12 +1202,13 @@ local function populateDetail(itemID, preserveScroll)
                     group.practiced and group.skill or nil, group.practiced and group.skillCap or nil) or
                 { tier = "unknown", text = "La progression ne peut pas être déterminée avec les recettes vérifiées." }
             if not group.practiced then
-                analysis = { tier = "unknown", text = "Métier non pratiqué : rang actuel inconnu." }
+                analysis = { tier = "unknown", text = "Ce composant est utilisé en " .. group.name .. "." }
             end
             summary.__label:SetText(analysis.text)
             local color = analysis.tier == "orange" and {1, 0.5, 0.25} or
                 analysis.tier == "yellow" and {1, 0.82, 0} or
                 analysis.tier == "green" and {0.25, 1, 0.25} or
+                analysis.tier == "capped" and {1, 0.8, 0.35} or
                 analysis.tier == "inaccessible" and {1, 0.2, 0.2} or {0.68, 0.68, 0.68}
             summary.__label:SetTextColor(color[1], color[2], color[3])
             local summaryHeight = math.max(24, summary.__label.GetStringHeight and summary.__label:GetStringHeight() or 24)
