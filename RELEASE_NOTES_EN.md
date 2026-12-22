@@ -1,3 +1,7 @@
+# BarbaCraft 0.5.0-alpha13-dev.19.1
+
+Maintenance release: the TOC and BarbaCraft runtime version metadata now agree. The SavedVariables schema and bank migration behavior are unchanged. An automated version consistency check runs before tests and archive creation.
+
 # BarbaCraft 0.5.0-alpha13-dev.17
 
 The component summary, recipe ordering, and detail label now share one progression evaluation. A trained profession-rank ceiling is distinct from a recipe's gray threshold: a learned recipe that remains colored at 225/225 is shown as “Profession rank cap reached,” blocked until the next rank is learned; the genuinely gray Silk Bandage remains “No gain.” Unknown or contradictory data does not become an absence of progression.

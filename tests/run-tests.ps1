@@ -15,6 +15,7 @@ if ($testFiles.Count -ne 27) { throw "Expected 27 Lua test suites for the alpha1
 $repo = Split-Path -Parent $PSScriptRoot
 Push-Location $repo
 try {
+    & (Join-Path $repo 'tools\Assert-VersionMetadata.ps1') -SourceRoot $repo
     foreach ($test in $testFiles) {
         & $luaPath $test.FullName
         if ($LASTEXITCODE -ne 0) { throw "Test suite failed: $($test.Name)" }

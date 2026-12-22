@@ -1,3 +1,7 @@
+# BarbaCraft 0.5.0-alpha13-dev.19.1
+
+Version de maintenance : harmonisation du numéro affiché dans le TOC et par BarbaCraft. Le schéma des SavedVariables et les migrations bancaires restent inchangés. Le contrôle automatisé des versions est exécuté avant les tests et la création de l'archive.
+
 # BarbaCraft 0.5.0-alpha13-dev.17
 
 Les trois vues de progression (synthèse du composant, ordre des recettes, détail) partagent une évaluation. Le plafond de rang appris est distingué du seuil gris de la recette : une recette apprise encore colorée au rang 225/225 apparaît « Plafond de compétence atteint », bloquée jusqu'à l'apprentissage du rang supérieur; le bandage en soie réellement gris reste « Aucun gain ». Les données contradictoires ou inconnues ne deviennent pas des absences de progression.

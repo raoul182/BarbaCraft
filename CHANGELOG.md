@@ -1,5 +1,11 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.19.1
+
+- Maintenance de version : les métadonnées du TOC et de `Core.lua` indiquent maintenant toutes deux `0.5.0-alpha13-dev.19.1`.
+- Le schéma bancaire des SavedVariables reste à `2`; il ne dépend pas du numéro d'addon, donc aucune migration de données n'est déclenchée par cette correction.
+- Ajout d'un contrôle commun de cohérence exécuté par la suite de tests et par l'outil de création d'archive. Aucun calcul, comportement ou élément graphique ne change.
+
 # 0.5.0-alpha13-dev.19
 
 - Les relevés bancaires sont maintenant conservés dans les SavedVariables avec un état explicite : vérifié durant la session, mémorisé d'une session précédente ou non vérifié. Un /reload restaure le relevé comme mémorisé; une banque inaccessible ou une lecture échouée ne remplace jamais le dernier relevé fiable.
