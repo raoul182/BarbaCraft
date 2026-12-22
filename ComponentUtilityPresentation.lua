@@ -39,6 +39,7 @@ local PROFESSION_FRENCH_NAMES = {
     [393] = "Dépeçage",
 }
 local detailFrame, detailContent, detailSummary, detailHeaderIcon
+local bankEstimateTooltipFrame
 local detailGeneration, activeItemID = 0, nil
 local collapsedDetailCategories = {}
 local expandedProfessionDetails = {}
@@ -1033,6 +1034,7 @@ local function populateDetail(itemID, preserveScroll)
     heading(detailSummary, 91, SUMMARY_WIDTH, "Quantités possédées", "Interface\\Icons\\INV_Misc_Coin_01")
     local bags = NS.GetCarriedItemCounts and NS.GetCarriedItemCounts()
     local bank = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts()
+    local bankStatus = NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus() or { state = bank and "verified" or "unknown" }
     local bagCount = type(bags) == "table" and (bags[itemID] or 0) or nil
     local bankCount = type(bank) == "table" and (bank[itemID] or 0) or nil
     local function stockRow(y, title, value, icon)
@@ -1043,13 +1045,37 @@ local function populateDetail(itemID, preserveScroll)
         label:SetJustifyH("RIGHT")
     end
     stockRow(119, "Sacs", bagCount and tostring(bagCount) or "Inconnus", 133633)
-    stockRow(141, "Banque", bankCount and tostring(bankCount) or "Non vérifiée", "Interface\\Minimap\\Tracking\\Banker")
+    local bankTitle = bankStatus.state == "remembered" and "Banque mémorisée" or "Banque"
+    stockRow(141, bankTitle, bankCount and tostring(bankCount) or "Non vérifiée", "Interface\\Minimap\\Tracking\\Banker")
     separator(detailSummary, 162, SUMMARY_WIDTH)
     local total = bagCount and bankCount and tostring(bagCount + bankCount) or
         ((bagCount or bankCount) and ("≥ %d"):format((bagCount or 0) + (bankCount or 0)) or "Inconnu")
-    local totalLabel = createLabel(detailSummary, "Total  " .. total, "GameFontNormalLarge", 12, -170, SUMMARY_WIDTH - 18, 24)
+    local totalTitle = bankStatus.state == "remembered" and "Total estimé  " or "Total  "
+    local totalLabel = createLabel(detailSummary, totalTitle .. total, "GameFontNormalLarge", 12, -170, SUMMARY_WIDTH - 18, 24)
     totalLabel:SetJustifyH("RIGHT")
     totalLabel:SetTextColor(1, 0.82, 0)
+    if bankEstimateTooltipFrame then bankEstimateTooltipFrame:Hide() end
+    if bankStatus.state == "remembered" then
+        if not bankEstimateTooltipFrame and CreateFrame then
+            bankEstimateTooltipFrame = CreateFrame("Frame", nil, detailSummary)
+            bankEstimateTooltipFrame:EnableMouse(true)
+            bankEstimateTooltipFrame:SetScript("OnEnter", function(frame)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+            GameTooltip:SetText("Relevé bancaire mémorisé", 1, 0.82, 0)
+            GameTooltip:AddLine("Dernière vérification : " ..
+                    (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(frame.verifiedAt) or "date inconnue"), 1, 1, 1, true)
+            GameTooltip:Show()
+            end)
+            bankEstimateTooltipFrame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        end
+        if bankEstimateTooltipFrame then
+            bankEstimateTooltipFrame.verifiedAt = bankStatus.verifiedAt
+            bankEstimateTooltipFrame:ClearAllPoints()
+            bankEstimateTooltipFrame:SetAllPoints(totalLabel)
+            bankEstimateTooltipFrame:Show()
+        end
+    end
 
     local grouped, professions = {}, {}
     local practiced = NS.GetPracticedComponentUtilityProfessions and NS.GetPracticedComponentUtilityProfessions() or {}

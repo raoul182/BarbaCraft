@@ -158,6 +158,11 @@ local function showIndicatorTooltip(indicator)
     elseif data.source == "bank" then
         GameTooltip:SetText("Banque", 1, 0.82, 0)
         GameTooltip:AddLine(("%s : %d en banque."):format(name, data.count), 1, 1, 1, true)
+        local bankStatus = NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus()
+        if bankStatus and bankStatus.state == "remembered" then
+            GameTooltip:AddLine("Selon le relevé mémorisé du " ..
+                (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(bankStatus.verifiedAt) or "date inconnue") .. ".", 0.8, 0.8, 0.8, true)
+        end
     elseif data.source == "vendor" then
         GameTooltip:SetText("Fournisseur", 1, 0.82, 0)
         GameTooltip:AddLine(("%s : %d à acheter."):format(name, data.count), 1, 1, 1, true)

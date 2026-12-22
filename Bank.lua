@@ -4,13 +4,19 @@ local CHARACTER_BANK_TYPE = Enum and Enum.BankType and Enum.BankType.Character
 local bankOpen = false
 local scanTicket = 0
 local bankFrame = CreateFrame("Frame")
+local sessionVerified = false
 
 local function report(key, message)
     if NS.ReportIssue then NS.ReportIssue(key, message) end
 end
 
 local function characterIdentity()
-    local name, realm = UnitName and UnitName("player")
+    local name = UnitName and UnitName("player")
+    local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+    if not realm or realm == "" then
+        local _, unitRealm = UnitName and UnitName("player")
+        realm = unitRealm
+    end
     if not realm or realm == "" then
         realm = GetRealmName and GetRealmName() or "unknown-realm"
     end
@@ -21,22 +27,39 @@ end
 local function ensureDatabase()
     if type(BarbaCraftDB) ~= "table" then BarbaCraftDB = {} end
     local identity = characterIdentity()
-    if BarbaCraftDB.characterKey ~= nil and BarbaCraftDB.characterKey ~= identity then
-        BarbaCraftDB = {}
+    -- Preserve other addon data when a character changes; only this character's
+    -- bank partition is reset when its explicit owner does not match.
+    local legacyCharacterMismatch = BarbaCraftDB.characterKey ~= nil and BarbaCraftDB.characterKey ~= identity
+    if type(BarbaCraftDB.bank) == "table" and not BarbaCraftDB.bank.ownerKey and legacyCharacterMismatch then
+        BarbaCraftDB.bank = nil
     end
     BarbaCraftDB.characterKey = identity
-    BarbaCraftDB.schema = 1
+    BarbaCraftDB.schema = 2
     if type(BarbaCraftDB.bank) ~= "table" then
-        BarbaCraftDB.bank = { known = false, counts = {}, verifiedAt = nil, tabIDs = {} }
+        BarbaCraftDB.bank = { counts = {}, verifiedAt = nil, tabIDs = {}, snapshotValid = false, ownerKey = identity }
     end
-    if type(BarbaCraftDB.bank.counts) ~= "table" then BarbaCraftDB.bank.counts = {} end
-    if type(BarbaCraftDB.bank.known) ~= "boolean" then BarbaCraftDB.bank.known = false end
-    NS.BankDB = BarbaCraftDB.bank
+    local data = BarbaCraftDB.bank
+    if data.ownerKey and data.ownerKey ~= identity then
+        data = { counts = {}, verifiedAt = nil, tabIDs = {}, snapshotValid = false, ownerKey = identity }
+        BarbaCraftDB.bank = data
+    else
+        -- Migrate legacy `known` snapshots. Invalidation used to flip known to
+        -- false while leaving a previously verified counts/timestamp pair.
+        if type(data.counts) ~= "table" then data.counts = {} end
+        if data.snapshotValid == nil then
+            data.snapshotValid = data.known == true or (type(data.verifiedAt) == "number" and data.verifiedAt > 0)
+        end
+        data.ownerKey = identity
+        data.tabIDs = type(data.tabIDs) == "table" and data.tabIDs or {}
+    end
+    data.schema = 2
+    sessionVerified = false
+    NS.BankDB = data
 end
 
 function NS.GetVerifiedBankItemCounts()
     local data = NS.BankDB
-    if data and data.known == true and type(data.counts) == "table" then
+    if data and data.snapshotValid == true and type(data.counts) == "table" then
         return data.counts
     end
     return nil
@@ -44,8 +67,16 @@ end
 
 function NS.GetBankSnapshotStatus()
     local data = NS.BankDB
-    if not data then return { known = false, verifiedAt = nil } end
-    return { known = data.known == true, verifiedAt = data.verifiedAt, tabIDs = data.tabIDs }
+    if not data or data.snapshotValid ~= true or type(data.counts) ~= "table" then
+        return { state = "unknown", known = false, verifiedAt = nil }
+    end
+    local state = sessionVerified and "verified" or "remembered"
+    return { state = state, known = true, verifiedAt = data.verifiedAt, tabIDs = data.tabIDs, ownerKey = data.ownerKey }
+end
+
+function NS.FormatBankSnapshotTime(timestamp)
+    if type(timestamp) ~= "number" or timestamp <= 0 or not date then return "date inconnue" end
+    return date("%d/%m/%Y à %H:%M", timestamp)
 end
 
 local function getOwnedCharacterTabs()
@@ -129,9 +160,11 @@ function NS.ScanCharacterBank()
 
     NS.BankDB.counts = counts
     NS.BankDB.tabIDs = tabIDs
-    NS.BankDB.known = true
+    NS.BankDB.known = true -- legacy compatibility
+    NS.BankDB.snapshotValid = true
     NS.BankDB.verifiedAt = time and time() or 0
-    NS.BankDB.schema = 1
+    NS.BankDB.schema = 2
+    sessionVerified = true
     if NS.RequestRowRefresh then NS.RequestRowRefresh(false) end
     if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end
     if NS.RefreshComponentDetails then
@@ -158,7 +191,7 @@ local function queueScan(delay)
 end
 
 local function invalidateAndQueue(delay)
-    if NS.BankDB then NS.BankDB.known = false end
+    -- A pending or failed read does not invalidate the last trusted snapshot.
     if bankOpen then queueScan(delay) end
     if NS.RequestRowRefresh then NS.RequestRowRefresh(false) end
     if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end

@@ -169,6 +169,12 @@ local function componentRow(view, index)
             { text = "Sacs : " .. (item.bags ~= nil and tostring(item.bags) or "?"), r = 1, g = 1, b = 1, wrap = true },
             { text = "Banque personnelle : " .. (item.bank ~= nil and tostring(item.bank) or "?"), r = 1, g = 1, b = 1, wrap = true },
         }
+        local bankStatus = view.bankStatus
+        if bankStatus and bankStatus.state == "remembered" then
+            lines[#lines + 1] = { text = "Relevé mémorisé du " ..
+                (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(bankStatus.verifiedAt) or "date inconnue"),
+                r = 0.8, g = 0.8, b = 0.8, wrap = true }
+        end
         if item.vendor then lines[#lines + 1] = { text = "À acheter : " .. (item.buy ~= nil and tostring(item.buy) or "?"), r = 1, g = 1, b = 1, wrap = true } end
         lines[#lines + 1] = { text = "Manquant : " .. (item.missing ~= nil and tostring(item.missing) or "?"), r = 1, g = 1, b = 1, wrap = true }
         showNativeItemTooltip(button, item.itemID, lines)
@@ -722,13 +728,14 @@ function View:IsShown()
     return self.frame and self.frame:IsShown() or false
 end
 
-function View:SetEntries(entries, bagCounts, bankCounts)
+function View:SetEntries(entries, bagCounts, bankCounts, bankStatus)
     local listOffset = self.scroll and self.scroll.GetVerticalScroll and self.scroll:GetVerticalScroll() or 0
     local detailOffset = self.detailScroll and self.detailScroll.GetVerticalScroll and self.detailScroll:GetVerticalScroll() or 0
     local selectedItemID = self.selectedItemID or (self.selected and self.selected.itemID)
     self.entries = entries or {}
     self.bagCounts = bagCounts
     self.bankCounts = bankCounts
+    self.bankStatus = bankStatus
     if selectedItemID then
         self.selectedItemID = selectedItemID
         local matched
@@ -895,6 +902,10 @@ function View:RefreshDetails()
     for _, entry in ipairs(self.entries or {}) do
         if entry.record == record then
             lines[#lines + 1] = "Possédé : " .. tostring(entry.ownedKnown or "?") .. (entry.ownedUncertain and " minimum" or "")
+            if self.bankStatus and self.bankStatus.state == "remembered" and self.bankCounts ~= nil then
+                lines[#lines + 1] = "Calcul incluant le relevé bancaire mémorisé du " ..
+                    (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(self.bankStatus.verifiedAt) or "date inconnue") .. "."
+            end
             local delivery = entry.delivery or { state = "unknown" }
             if record.deliveryMode ~= "sealed_crate" then
                 local count = entry.preparationCount

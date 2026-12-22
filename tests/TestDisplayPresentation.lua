@@ -6,8 +6,11 @@ namespace.GetCarriedItemCounts = function() return { [4234] = 3 } end
 namespace.CountCraftsFromPlan = function() return 3 end
 namespace.GetNativeCraftableCount = function() return 3 end
 namespace.GetVerifiedBankItemCounts = function() return { [4234] = 0 } end
+namespace.GetBankSnapshotStatus = function() return { state = "verified" } end
 namespace.CombineItemCountsForPlan = function() return { [4234] = 3 } end
 namespace.CountCraftsWithVendorSupplies = function() return 3 end
+namespace.GetBagRecipePlan = function() return materialPlan end
+namespace.CountCraftsFromItems = function(_, items) return items[4234] or 0 end
 
 assert(loadfile("RecipeRows.lua"))("BarbaCraft", namespace)
 
@@ -42,6 +45,23 @@ namespace.RefreshRecipeRow(row, { [4234] = 3 })
 assert(row.Count.visible, "recipe potential count is shown")
 assert(row.Count.text == " [3] ", "list displays only the total potential craft count")
 assert(row.__BarbaCraftSourceSlots == nil, "list no longer creates BarbaCraft bag/bank/vendor icons")
+
+namespace.GetBankSnapshotStatus = function() return { state = "remembered", verifiedAt = 1700000000 } end
+namespace.GetCarriedItemCounts = function() return { [4234] = 1 } end
+namespace.GetVerifiedBankItemCounts = function() return { [4234] = 2 } end
+namespace.CombineItemCountsForPlan = function() return { [4234] = 3 } end
+namespace.GetNativeCraftableCount = function() return 1 end
+namespace.CountCraftsFromItems = function(_, items) return items[4234] or 0 end
+namespace.CountCraftsWithVendorSupplies = function(_, items) return items[4234] or 0 end
+local rememberedRow = makeRow()
+namespace.RefreshRecipeRow(rememberedRow, { [4234] = 1 })
+assert(rememberedRow.Count.visible and rememberedRow.Count.text == " [~3] ",
+    "a single potential count is marked estimated only when a remembered bank increases it")
+namespace.GetBankSnapshotStatus = function() return { state = "verified" } end
+namespace.GetCarriedItemCounts = function() return { [4234] = 3 } end
+namespace.GetVerifiedBankItemCounts = function() return { [4234] = 0 } end
+namespace.CountCraftsFromItems = function(_, items) return items[4234] or 0 end
+namespace.CountCraftsWithVendorSupplies = function(_, items) return items[4234] or 0 end
 
 namespace.CountCraftsFromPlan = function() return 0 end
 namespace.GetNativeCraftableCount = function() return 0 end

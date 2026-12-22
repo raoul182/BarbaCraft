@@ -1,5 +1,13 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.19
+
+- Les relevés bancaires sont maintenant conservés dans les SavedVariables avec un état explicite : vérifié durant la session, mémorisé d'une session précédente ou non vérifié. Un /reload restaure le relevé comme mémorisé; une banque inaccessible ou une lecture échouée ne remplace jamais le dernier relevé fiable.
+- Les données de banque sont liées au personnage, au royaume et au GUID. La migration des anciens relevés récupère les snapshots horodatés même si l'ancien code avait mis `known` à faux; un changement d'identité ne réinitialise plus les autres champs de `BarbaCraftDB`.
+- Les calculs existants continuent d'utiliser un seul inventaire combiné sacs + banque pour recettes, composants, fournisseurs, commissions et caisses. Les compteurs de recette qui augmentent grâce à une banque mémorisée prennent la forme `[~n]`, sans icône supplémentaire.
+- Les détails de composants affichent « Banque mémorisée » et « Total estimé » avec la date du relevé. Les détails et infobulles de la page marchande distinguent également un relevé mémorisé.
+- Tests hors ligne : 27/27 suites Lua réussies, dont première connexion, snapshot vide valide, fermeture, /reload, accès impossible, actualisation, migration et changement d'identité. Le taint réel et l'actualisation des données après connexion restent à valider sur le client; aucun mécanisme natif de fabrication n'est modifié.
+
 # 0.5.0-alpha13-dev.17
 
 - Cause de la contradiction au Secourisme : le plafond `skill >= skillCap` était classé gris avant la difficulté propre à la recette. Une recette apprise encore verte au rang 225/225 était donc présentée comme sans gain, contrairement au bandage épais en soie.

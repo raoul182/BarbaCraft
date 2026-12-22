@@ -115,7 +115,8 @@ local function refresh()
         view:SetReputationProgress(data)
     end
     local bags, bank = getCounts()
-    view:SetEntries(NS.BuildMerchantReputationOwnedEntries(bags, bank), bags, bank)
+    view:SetEntries(NS.BuildMerchantReputationOwnedEntries(bags, bank), bags, bank,
+        NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus() or nil)
     -- Inventory callbacks can coincide with a native professions refresh.
     -- Keep the page header tied to the currently visible BarbaCraft page.
     syncMerchantHeader(ProfessionsFrame)

@@ -19,7 +19,7 @@ local function getRecipeID(row)
     return type(recipeID) == "number" and recipeID > 0 and recipeID or nil
 end
 
-local function setPotentialCount(row, count)
+local function setPotentialCount(row, count, estimated)
     if not row.Count then return end
     if count == NS.UNBOUNDED_CRAFTS then
         row.Count:SetText(" [∞] ")
@@ -28,7 +28,7 @@ local function setPotentialCount(row, count)
         if count == 0 then
             row.Count:Hide()
         else
-            row.Count:SetFormattedText(" [%d] ", count)
+            row.Count:SetFormattedText(estimated and " [~%d] " or " [%d] ", count)
             row.Count:Show()
         end
     else
@@ -113,7 +113,11 @@ function NS.RefreshRecipeRow(row, itemCounts)
                     return
                 elseif type(potential) == "number" and potential >= 0 then
                     if combinedCount ~= nil then potential = math.max(combinedCount, potential) end
-                    setPotentialCount(row, potential)
+                    local bankStatus = NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus()
+                    local bagPotential = NS.CountCraftsWithVendorSupplies(materialPlan, carriedItems)
+                    local estimated = bankStatus and bankStatus.state == "remembered" and
+                        type(bagPotential) == "number" and potential > bagPotential
+                    setPotentialCount(row, potential, estimated)
                     layoutRow(row)
                     return
                 end
