@@ -1,7 +1,7 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.5.0-alpha13-dev.19"
+NS.Version = "0.5.0-alpha13-dev.20"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
