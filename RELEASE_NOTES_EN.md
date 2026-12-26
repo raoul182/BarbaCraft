@@ -1,3 +1,9 @@
+# BarbaCraft 0.5.0-alpha13-dev.20 — resume checkpoint
+
+The TOC and `Core.lua` now declare the same version. Tests cover version consistency and the use of live camp-station requirements on Forever build 1.60.1.71619. Static data from build 1.60.1.71427 is not used as a fallback on build 71619.
+
+Crafting counters, the merchant interface, bank persistence, and Lua Taint protections are unchanged by this checkpoint. The transmog collection APIs documented in the Forever mirror are marked `AllowedWhenUntainted`; that mirror is for build 1.60.1.71427 and does not establish account-versus-character collection scope on build 71619. No transmog state is presented as reliable yet. In-game validation is still required.
+
 # BarbaCraft 0.5.0-alpha13-dev.17
 
 The component summary, recipe ordering, and detail label now share one progression evaluation. A trained profession-rank ceiling is distinct from a recipe's gray threshold: a learned recipe that remains colored at 225/225 is shown as “Profession rank cap reached,” blocked until the next rank is learned; the genuinely gray Silk Bandage remains “No gain.” Unknown or contradictory data does not become an absence of progression.

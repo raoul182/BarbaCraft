@@ -1,3 +1,9 @@
+# BarbaCraft 0.5.0-alpha13-dev.20 — point de reprise
+
+Le numéro de version est cohérent entre le fichier TOC et `Core.lua`. Les tests couvrent désormais cette cohérence et le recours aux exigences de postes de campement dynamiques sur le build Forever 1.60.1.71619. Les données statiques du build 1.60.1.71427 ne servent pas de repli sur le build 71619.
+
+Les compteurs, l’interface des marchands, la persistance bancaire et les protections contre le Lua Taint restent inchangés par ce point de reprise. Les appels de collection d’apparences documentés dans le miroir Forever sont `AllowedWhenUntainted`; ce miroir correspond au build 1.60.1.71427 et ne permet pas de confirmer la portée compte/personnage sur le build 71619. Aucun état de transmogrification n’est encore présenté comme fiable. Validation en jeu nécessaire.
+
 # BarbaCraft 0.5.0-alpha13-dev.17
 
 Les trois vues de progression (synthèse du composant, ordre des recettes, détail) partagent une évaluation. Le plafond de rang appris est distingué du seuil gris de la recette : une recette apprise encore colorée au rang 225/225 apparaît « Plafond de compétence atteint », bloquée jusqu'à l'apprentissage du rang supérieur; le bandage en soie réellement gris reste « Aucun gain ». Les données contradictoires ou inconnues ne deviennent pas des absences de progression.

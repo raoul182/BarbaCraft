@@ -129,8 +129,27 @@ assert(#knownStations == 1 and knownStations[1].focusID == 2249 and knownStation
 GetBuildInfo = function() return "1.60.1", "71428" end
 namespace.InvalidateRecipeCampStationRequirements()
 assert(#namespace.GetRecipeCampStationRequirements(10619) == 0, "fixed-build relations do not leak across builds")
+GetBuildInfo = function() return "1.60.1", "71619" end
+C_TradeSkillUI.GetRecipeRequirements = function(id)
+    if id ~= 10619 then return {} end
+    return { { name = "Râtelier de tannage", type = 0, met = false } }
+end
+namespace.InvalidateRecipeCampStationRequirements()
+local live71619Stations = namespace.GetRecipeCampStationRequirements(10619)
+assert(#live71619Stations == 1 and live71619Stations[1].focusID == 2249,
+    "live camp-station requirements are used on build 71619 without reusing the 71427 static list")
 GetBuildInfo = function() return "1.60.1", "71427" end
 namespace.InvalidateRecipeCampStationRequirements()
+C_TradeSkillUI.GetRecipeRequirements = function(id)
+    if id ~= 1 then return {} end
+    return {
+        { name = "Râtelier de tannage", type = 0, met = false },
+        { name = "Four en fer", type = 0, met = true },
+        { name = "Forge magistrale", type = 1, met = true },
+        { name = "Râtelier de tannage", type = 0, met = true },
+        { name = "Métier à tisser", type = 0, met = true },
+    }
+end
 assert(loadfile("RecipeIndicators.lua"))("BarbaCraft", namespace)
 
 local hillmansCape = namespace.GetRecipeDemandIndicators(3)
