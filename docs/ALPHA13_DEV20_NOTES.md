@@ -27,7 +27,9 @@ Les fonctions exposent des identifiants d’apparence et de source séparés, et
 
 - Tests Lua : 28 suites réussies après l’ajout de `TestVersionConsistency.lua` et du cas dynamique 71619 dans `TestRecipeIndicators.lua`.
 - Syntaxe Lua : 55 fichiers analysés avec Lua 5.1. Restent les tests en jeu des postes, des compteurs, de la page marchande et de la banque mémorisée, ainsi que le contrôle de `taint.log`.
-- Le dépôt distant n’a pas pu être récupéré par Git dans cette session : le proxy local refuse `github.com:443`. L’API GitHub a permis de lire l’état de branche, mais aucun changement ou release n’a été publié.
+- Le proxy local refuse le transport Git vers `github.com:443`. Pour préserver le travail, le commit WIP `134685c11bd193c22ee2cdc3e6508fa6b911d429` et l’archive WIP ont été ajoutés à `codex-alpha13-dev20`; le commit de paquet est `7a4c08d0037ce17f9faba2daca8b12de03ed829f`.
+- Archive WIP : `dist/BarbaCraft_0.5.0-alpha13-dev.20-wip.zip`, 235 206 octets, SHA-256 `FA70C839AD66E14A10992D62EA59B7D1A6C53DC04CCC62D5156A98BC6FBFFFFC`. Le manifeste distant et les 28 blobs runtime correspondent aux objets locaux. Le connecteur GitHub refuse de renvoyer le contenu binaire du ZIP, donc une vérification par re-téléchargement brut n’a pas pu être faite.
+- Aucun tag ni préversion GitHub n’a été créé. Les outils GitHub disponibles ne permettent pas de joindre des assets à une release et le transport Git direct est bloqué par le proxy. L’archive reste explicitement WIP; aucune installation WoW n’a été faite.
 
 ## Suite nécessaire avant une préversion complète
 
@@ -35,4 +37,4 @@ Les fonctions exposent des identifiants d’apparence et de source séparés, et
 2. Valider en jeu la portée compte/personnage de la collection, les alternatives partageant une apparence, les objets non collectionnables et les appels `AllowedWhenUntainted`.
 3. Implémenter et tester le comportement d’interface de transmogrification seulement après cette validation, sans modifier la banque ni les compteurs existants.
 4. Compléter les modifications fonctionnelles prévues pour les fournitures de campement et l’interface marchande si de nouveaux cas d’acceptation sont requis; ce point de reprise ne les prétend pas modifiées.
-5. Publier le code, l’archive et le manifeste après réussite des contrôles restants.
+5. Après la validation manquante, synchroniser le checkout local avec le commit WIP distant, puis créer le tag et la préversion avec les assets vérifiés.
