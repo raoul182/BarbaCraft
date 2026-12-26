@@ -98,4 +98,36 @@ namespace.GetRecipeMaterialPlan = function() return materialPlan end
 namespace.RefreshRecipeRow(unboundedRow, { [4234] = 0 })
 assert(unboundedRow.Count.visible and unboundedRow.Count.text == " [∞] ", "unbounded vendor-only potential remains explicit")
 
+-- Run the real planners for the camp recipes, not just stubbed counts.
+for _, file in ipairs({ "Recipes.lua", "RecipeSources.lua", "VendorSupplies.lua" }) do
+    assert(loadfile(file))("BarbaCraft", namespace)
+end
+Enum = { CraftingReagentType = { Basic = 0 }, TradeskillSlotDataType = { Reagent = 0 } }
+local function slot(id, quantity)
+    return { required = true, reagentType = 0, dataSlotType = 0, quantityRequired = quantity, reagents = { { itemID = id } } }
+end
+local campSchematics = {
+    [1229737] = { reagentSlotSchematics = { slot(4470, 1) } },
+    [1263031] = { reagentSlotSchematics = { slot(2319, 5), slot(2321, 3), slot(4470, 2) } },
+}
+C_TradeSkillUI = {
+    GetRecipeSchematic = function(id) return campSchematics[id] end,
+    GetCraftableCount = function() return 0 end,
+}
+namespace.GetCarriedItemCounts = function() return { [2319] = 6 } end
+namespace.GetVerifiedBankItemCounts = function() return { [2319] = 3 } end
+local function campRow(id)
+    local result = makeRow()
+    function result:GetElementData() return { data = { recipeInfo = { recipeID = id } } } end
+    return result
+end
+local fire, rack = campRow(1229737), campRow(1263031)
+namespace.RefreshRecipeRow(fire)
+assert(fire.Count.text == " [∞] ")
+namespace.RefreshRecipeRow(rack)
+assert(rack.Count.text == " [1] ", "camp vendor supplies and verified stock yield exactly one rack")
+namespace.GetCarriedItemCounts = function() return { [2319] = 4 } end
+namespace.GetBankSnapshotStatus = function() return { state = "remembered" } end
+namespace.RefreshRecipeRow(rack)
+assert(rack.Count.text == " [~1] ", "a remembered bank only marks the extra craft as estimated")
 print("TestDisplayPresentation.lua: all assertions passed")

@@ -4,6 +4,11 @@ local _, NS = ...
 -- one observed supplier/character; discounts can change it. Bundle prices are
 -- retained separately where they do not produce a whole-copper unit price.
 NS.VendorSupplyCatalog = {
+    -- Forever player-recorded suppliers and unlimited vendor reference:
+    -- https://zephras.com/forever/enUS/item/4470/
+    -- https://forevergoldcraft.com/items/4470-simple-wood
+    -- Sources disagree on price; do not promise a fixed price.
+    [4470] = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "marchand généraliste", general = true } }, source = "https://forevergoldcraft.com/items/4470-simple-wood", priceVaries = true },
     [2320]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "couture", professionID = 7 }, { label = "travail du cuir", professionID = 2 }, { label = "marchand généraliste", general = true } }, priceCopper = 10, source = "wow-forever.gg/vendors/", priceVaries = true },
     [2321]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "couture", professionID = 7 }, { label = "travail du cuir", professionID = 2 }, { label = "marchand généraliste", general = true } }, priceCopper = 100, source = "wow-forever.gg/vendors/", priceVaries = true },
     [4291]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "couture", professionID = 7 }, { label = "travail du cuir", professionID = 2 }, { label = "marchand généraliste", general = true } }, priceCopper = 500, source = "wow-forever.gg/vendors/", priceVaries = true },

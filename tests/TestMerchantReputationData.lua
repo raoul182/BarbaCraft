@@ -111,6 +111,7 @@ assert(shouldersWrit.verified and shouldersWrit.questID == 94296 and shouldersWr
 assert(shouldersWrit.reputation == nil and shouldersWrit.deliveryNPC == "Éclaireur Raroul",
     "conflicting quest and post-hotfix rank rewards are not shown as verified")
 local beltWrit = namespace.GetMerchantReputationRecord(264109)
+assert(beltWrit.requestedRecipe.professionID == 197 and beltWrit.requestedRecipe.recipeID == 3864)
 assert(beltWrit.verified and beltWrit.questID == 94309 and beltWrit.requirements[1].alternatives[1][1].itemID == 4329)
 assert(beltWrit.reputation == 225 and beltWrit.deliveryNPC == "Mylentha Riverbend")
 assert(loadfile("MerchantReputationPlanner.lua"))("BarbaCraft", namespace)

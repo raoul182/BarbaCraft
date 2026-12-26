@@ -1,5 +1,13 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.20
+
+- Bois simple 4470 : fourniture ordinaire non limitante; prix non affirmé. Pour un potentiel illimité, les achats affichés correspondent à une fabrication.
+- La Ceinture de l’étoile est reliée à la recette 3864; les commandes possédées peuvent interroger leur recette identifiée en lecture seule. Pas de fabrication présumée si la recette apprise ou le schéma restent inconnus.
+- Panneau marchand : largeur des composants calculée sur le panneau, titre aligné en haut, hauteur des lignes mesurée, indicateurs 16 px et date bancaire abrégée.
+- Transmogrification expérimentale pour le compte, désactivée par défaut, réservée au build 71619; aucune confirmation en jeu à ce stade.
+- Banque mémorisée et correctif d’isolement du tracker conservés. 29 suites Lua et syntaxe 57 fichiers vérifiées hors jeu avec Lua 5.4.
+
 # 0.5.0-alpha13-dev.19
 
 - Les relevés bancaires sont maintenant conservés dans les SavedVariables avec un état explicite : vérifié durant la session, mémorisé d'une session précédente ou non vérifié. Un /reload restaure le relevé comme mémorisé; une banque inaccessible ou une lecture échouée ne remplace jamais le dernier relevé fiable.

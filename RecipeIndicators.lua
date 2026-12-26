@@ -82,7 +82,6 @@ local function outputItemID(recipeID)
     if cached ~= nil then return cached ~= false and cached or nil end
     if not C_TradeSkillUI or type(C_TradeSkillUI.GetRecipeInfo) ~= "function" or
         type(C_TradeSkillUI.GetRecipeSchematic) ~= "function" then
-        recipeOutputCache[recipeID] = false
         return nil
     end
     local infoOK, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
@@ -90,7 +89,6 @@ local function outputItemID(recipeID)
     local itemID = infoOK and type(info) == "table" and info.outputItemID or nil
     if not itemID and schematicOK and type(schematic) == "table" then itemID = schematic.outputItemID end
     if type(itemID) ~= "number" or itemID <= 0 then
-        recipeOutputCache[recipeID] = false
         return nil
     end
     recipeOutputCache[recipeID] = itemID
@@ -108,8 +106,16 @@ function NS.GetRecipeDemandIndicators(recipeID)
     local itemID = outputItemID(recipeID)
     if not itemID then return nil end
     local demand = demandByOutput[itemID]
-    if not demand then return nil end
+    local transmogAtlas
+    if NS.GetRecipeAppearanceState and NS.GetTransmogMarkerAtlas and
+        NS.GetRecipeAppearanceState(recipeID, itemID) == "missing" then
+        transmogAtlas = NS.GetTransmogMarkerAtlas()
+    end
+    if not demand and not transmogAtlas then return nil end
+    demand = demand or {}
     return {
+        transmog = transmogAtlas ~= nil,
+        transmogAtlas = transmogAtlas,
         outputItemID = itemID,
         quest = demand.quest == true,
         commission = demand.commission == true,
@@ -117,7 +123,7 @@ function NS.GetRecipeDemandIndicators(recipeID)
     }
 end
 
-local markerKinds = { "quest", "commission", "crate" }
+local markerKinds = { "quest", "commission", "crate", "transmog" }
 -- Original object textures from the Forever client. Their baked backgrounds
 -- stay visible until a faithful transparent version is available.
 local recipeIcons = { commission = 134327, crate = 236994 }
@@ -156,6 +162,13 @@ local function renderMarkerTooltip(marker)
     end
     if marker.kind == "quest" then
         NS.ShowComponentQuestMarkerTooltip(markerTooltip, marker, marker.__BarbaCraftDemandItemID)
+        return
+    end
+    if marker.kind == "transmog" then
+        markerTooltip:SetOwner(marker, "ANCHOR_RIGHT")
+        markerTooltip:SetText("Transmogrification", 1, 0.82, 0)
+        markerTooltip:AddLine("Apparence non débloquée pour votre compte.", 1, 1, 1, true)
+        markerTooltip:Show()
         return
     end
     if marker.kind == "station" then
@@ -218,7 +231,7 @@ nameDriver:SetScript("OnEvent", function(_, event, itemID)
         if itemNameRequests[itemID] ~= true then return end
         -- Re-read the localized name, even if a previous request failed.
         itemNameRequests[itemID] = false
-        if not marker or marker.kind == "quest" or marker.kind == "station" then return end
+        if not marker or marker.kind == "quest" or marker.kind == "station" or marker.kind == "transmog" then return end
         for _, id in ipairs(requestedItems(marker)) do
             if itemID == id then renderMarkerTooltip(marker); break end
         end
@@ -274,6 +287,7 @@ function NS.RefreshRecipeDemandIndicators(row, recipeID)
                 markers[kind] = marker
             end
             marker.__BarbaCraftDemandItemID = demand.outputItemID
+            if kind == "transmog" then marker.artwork:SetAtlas(demand.transmogAtlas, false) end
             marker:Show()
             if activeMarker == marker then renderMarkerTooltip(marker) end
             count = count + 1

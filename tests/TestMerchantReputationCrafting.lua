@@ -185,4 +185,19 @@ assert(namespace.RegisterMerchantKnownRecipe({
 assert(namespace.GetMerchantPreparationCount(wildLeatherShouldersOrder, 1, {},
     { [4304] = 10, [8153] = 1, [8172] = 1 }) == 1,
     "once the learned recipe is observed, verified bank components establish one preparation")
+local belt = namespace.GetMerchantReputationRecord(264109)
+local beltStock = { [3864] = 1, [4234] = 4, [4291] = 1, [4339] = 4, [7071] = 1 }
+local beltCount, beltReason = preparations(belt, 1, beltStock, {})
+assert(beltCount == nil and beltReason == "recipe_knowledge")
+assert(namespace.RegisterMerchantKnownRecipe({
+    recipeID = 3864, outputItemID = 4329, outputQuantity = 1, learned = true, verified = true,
+    requirements = {
+        { alternatives = { { { itemID = 3864, quantity = 1 } } } },
+        { alternatives = { { { itemID = 4234, quantity = 4 } } } },
+        { alternatives = { { { itemID = 4291, quantity = 1 } } } },
+        { alternatives = { { { itemID = 4339, quantity = 4 } } } },
+        { alternatives = { { { itemID = 7071, quantity = 1 } } } },
+    },
+}))
+assert(preparations(belt, 1, beltStock, {}) == 1)
 print("TestMerchantReputationCrafting.lua: all assertions passed")

@@ -1,3 +1,34 @@
+# BarbaCraft 0.5.0-alpha13-dev.20 — livraison à valider en jeu
+
+## Reprise
+Base distante vérifiée : `d9d6166183da0d63acc64e286d8cae5dd39cf789`, sur `codex-alpha13-dev20`. Restauration distante : `codex/restore-dev20-before-20261226` au même commit. Le checkout isolé a été reconstitué en vérifiant les 107 blobs Git. Le poste Windows, ses fichiers non publiés, WoW et les SavedVariables ne sont pas accessibles depuis ce checkout : aucun changement sur le poste, aucune prétention de sauvegarde de travaux privés. L'ancien ZIP WIP est conservé.
+
+## Fournitures et compteurs
+- Bois simple 4470 : fournisseurs observés dans [Zephras Forever](https://zephras.com/forever/enUS/item/4470/) et stock illimité indiqué par [Forever Goldcraft](https://forevergoldcraft.com/items/4470-simple-wood). Prix divergent, donc laissé inconnu. Ne généralise pas les achats illimités aux autres articles.
+- Feu de camp basique 1229737 : un bois, attesté par [ForeverCampfire](https://forevercampfire.com/recipe/1229737-basic-campfire). Potentiel illimité en matières achetables, pas une promesse de fabrication immédiate : outils/conditions et prix non calculés. Affiche l'achat pour une fabrication seulement.
+- Râtelier de tannage 1263031 : le catalogue hérité documente 5 cuirs moyens, 3 fils raffinés, 2 bois simples. Avec 6 cuirs dans les sacs et 3 en banque vérifiée, une fabrication potentielle et 3 fils/2 bois à acheter si absents. Tests des vrais planificateurs et des lignes pour ces recettes. Le rapprochement avec le compteur natif est maintenu; si le client réel diverge, le compteur natif reste prioritaire.
+- La banque mémorisée et le tracker indépendant ne changent pas. Les tests de banque et d'isolement passent.
+
+## Page des marchands
+- La largeur des colonnes utilise la largeur mesurée; l'indicateur de stock et le nom conservent leur ordre, les sources sont sous le nom, les hauteurs sont recalculées, le titre multiligne part du haut de l'icône. Les prix indicatifs ne surchargent plus la ligne; date de banque mémorisée abrégée.
+- Commission de la Ceinture de l'étoile (264109) : la recette 3864 / objet 4329 est confirmée par [Wowhead Forever](https://www.wowhead.com/forever/spell=3864/star-belt) et le catalogue hérité. Uniquement les commissions possédées dont la relation a été vérifiée peuvent interroger la recette correspondante. Le gestionnaire existant exige appris=true et un schéma complet avant tout calcul. Les achats non réalisés ne sont jamais considérés en stock.
+- Les caisses scellées restent séparées des préparations et de l'éligibilité de remise. Les ancrages et les tests hors jeu ne certifient pas le rendu final.
+
+## Collection de transmogrification (expérimental)
+Documentation exacte du client [C_TransmogCollection, build 71619](https://wowaddons.gg/forever-api/C_TransmogCollection.md) : GetItemInfo renvoie l'identifiant d'apparence et de source; GetAppearanceInfoBySource distingue apparence collectée, source collectée, permanente, conditionnelle, et utilisabilité; AccountCanCollectSource distingue données présentes et possibilité de collecte. Les règles compte/personnage et les tests réels ne sont pas établis. Les restrictions AllowedWhenUntainted figurent dans le miroir 71427; pas d'assimilation à une garantie du build réel.
+- Désactivé par défaut; test délibéré sur 71619 seulement : `/barbacrafttransmog on`; recharger ou `/barbacrafttransmog off` pour désactiver. Aucun réglage sauvegardé.
+- Lecture des recettes visibles uniquement. Lien exact du résultat lorsque l'API le fournit et qu'il correspond à l'objet attendu; sinon ID de l'objet. Une même apparence déjà collectionnée via une autre source masque le marqueur. Si une source est conditionnelle, permanente, collectée ou ambiguë, aucun signal de nouvelle apparence. Un objet inaccessible au compte, une donnée absente, une erreur API ou un secret restent sans marqueur. Pas d'assimilation de l'utilisabilité du personnage à la collecte du compte.
+- Atlas natif candidat `lootroll-rollicon-yourolled-transmog` (utilisé par [le code UI natif moderne](https://github.com/Gethe/wow-ui-source/blob/live/Interface/AddOns/Blizzard_FrameXML/Mainline/LootHistory.lua)), vérifié par C_Texture.GetAtlasInfo au moment de l'affichage, sans inventer ni intégrer de texture. S'il est absent aucun marqueur; l'illustration et l'événement réel nécessitent vérification dans Forever.
+- Evénements de collection et de données d'objets, désinscription à la désactivation, cache résolu borné à 128, requêtes d'objet dédupliquées; les mises à jour utilisent le rafraîchissement coalescent sans rebuild natif. Aucun appel de mutation de collection.
+- En jeu : comparer deux objets distincts qui partagent réellement le même appearanceID (ne pas déduire d'un modèle ressemblant), source manquante mais apparence connue via un autre personnage, apparence inconnue, objet jamais possédé, source conditionnelle, changement de personnage, collecte pendant session, recyclage des lignes, survol et absence de taint. La portée du compte et les textes natifs FR restent à valider; les tests simulés ne prouvent pas le comportement serveur.
+
+## Contrôles et livraison
+29 suites Lua passent; syntaxe 57 fichiers Lua avec liblua5.4 locale et compatibilité `unpack` pour les harnais historiques. Pas de Lua 5.1/PowerShell disponible dans cet environnement; les tests ne remplacent pas le client Forever Lua 5.1. `git diff --check` propre. Les scripts historiques PowerShell inchangés hors compteur de suites; pas d'exécution sous Windows. ZIP et manifeste dédiés, générés depuis le TOC et les trois ressources accompagnant le paquet précédent; la version TOC/Core est dev.20. Pas d'installation, pas de fermeture de WoW.
+
+---
+
+## Historique du point de reprise WIP (conservé)
+
 # BarbaCraft 0.5.0-alpha13-dev.20 — état de reprise
 
 ## Référence et restauration

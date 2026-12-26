@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha13-dev.20
+- Bois simple fourni par marchand généraliste et indication d'achat pour une fabrication lorsque les fournitures sont illimitées.
+- Correction du rattachement de la Ceinture de l'étoile à sa recette; meilleure présentation des composants et de la banque mémorisée dans le panneau marchand.
+- Collection d'apparences du compte : module expérimental **désactivé par défaut**; activation volontaire sur Forever 71619 uniquement via `/barbacrafttransmog on`. Aucun marqueur si données ambiguës, source collectée ou apparence déjà connue. Contrôle en jeu nécessaire.
+- Banque mémorisée et isolement du tracker préservés.
+29 suites Lua et syntaxe 57 Lua vérifiées sous Lua 5.4 hors jeu. Le rendu, les API de collection et le taint ne sont pas validés en jeu.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.20 — point de reprise
 
 Le numéro de version est cohérent entre le fichier TOC et `Core.lua`. Les tests couvrent désormais cette cohérence et le recours aux exigences de postes de campement dynamiques sur le build Forever 1.60.1.71619. Les données statiques du build 1.60.1.71427 ne servent pas de repli sur le build 71619.

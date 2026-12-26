@@ -174,4 +174,23 @@ assert(not fallbackSuppliers:find("fournisseur de métier", 1, true), "no generi
 equal(namespace.GetVendorSupplierText({ stock = "limited", ordinary = true, verified = true, categories = { { label = "test" } } }, 7), nil,
     "limited stock is never classified as an ordinary supply")
 
+-- Actual Forever camp recipes: Basic Campfire (one simple wood) and
+-- Tanning Rack (5 medium leather, 3 fine thread, 2 simple wood).
+local campfire = { { quantity = 1, itemIDs = { 4470 } } }
+equal(namespace.CountCraftsWithVendorSupplies(campfire, {}), namespace.UNBOUNDED_CRAFTS)
+local fireNeeds = namespace.GetVendorPurchaseNeeds(campfire, {}, 1)
+equal(fireNeeds[4470], 1, "one campfire needs one vendor wood")
+local tanningRack = {
+    { quantity = 5, itemIDs = { 2319 } },
+    { quantity = 3, itemIDs = { 2321 } },
+    { quantity = 2, itemIDs = { 4470 } },
+}
+local combined = namespace.CombineItemCountsForPlan(tanningRack, { [2319] = 6 }, { [2319] = 3 })
+equal(namespace.CountCraftsFromPlan(tanningRack, combined), 0)
+equal(namespace.CountCraftsWithVendorSupplies(tanningRack, combined), 1)
+local rackNeeds = namespace.GetVendorPurchaseNeeds(tanningRack, combined, 1)
+equal(rackNeeds[2321], 3)
+equal(rackNeeds[4470], 2)
+equal(rackNeeds[2319], nil)
+equal(namespace.GetVendorSupply(4470).priceCopper, nil, "conflicting prices remain unknown")
 print("TestVendorSupplies.lua: all assertions passed")

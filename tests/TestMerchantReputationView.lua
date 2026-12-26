@@ -252,8 +252,8 @@ assert(view.headers.orders.template == "ProfessionsRecipeListCategoryTemplate" a
     not view.headers.orders.RankBar.shown,
     "merchant categories reuse the native profession category visual and neutral title color")
 assert(view.detailHeader.points[1][4] == 28 and view.detailHeader.points[1][5] == -33 and
-    view.detailTitle.points[1][1] == "LEFT" and view.detailTitle.points[1][4] == 14 and
-    view.detailTitle.points[1][5] == 17 and #view.detailTitle.points == 2,
+    view.detailTitle.points[1][1] == "TOPLEFT" and view.detailTitle.points[1][4] == 14 and
+    view.detailTitle.points[1][5] == 0 and #view.detailTitle.points == 2,
     "detail icon and output title follow native schematic-form anchors and use the available width")
 assert(view.detailBody.text:find("Choisissez une commission ou une caisse", 1, true),
     "the empty detail pane gives a short player-facing prompt")
@@ -282,6 +282,7 @@ assert(view.rows[1].Icon == nil and view.rows[1].Count and view.rows[1].Count.te
 assert(view.rows[1].Name.points[1][1] == "LEFT" and view.rows[1].Name.points[1][2] == view.rows[1].SkillUps and
     view.rows[1].Count.points[1][1] == "LEFT" and view.rows[1].Count.points[1][2] == view.rows[1].Name,
     "native recipe label and count retain their original adjacent horizontal anchors")
+view.detailScroll.scripts.OnSizeChanged(view.detailScroll, 440)
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailTitle.text == record.name, "the detail pane retains the full object name")
 local function detailContains(fragment)
@@ -292,7 +293,7 @@ local function detailContains(fragment)
 end
 assert(detailContains("Récompenses et réputation") and view.itemTooltipRowPool[1].Name.text:find("Objet 900", 1, true),
     "identified individual rewards render as native-tooltip item rows")
-assert(view.componentRows[1].width == 180 and view.componentRows[1].Name.text:find("/ 20 ", 1, true) and
+assert(view.componentRows[1].width > 0 and view.componentRows[1].width <= view.detailContent:GetWidth() - 40 and view.componentRows[1].Name.text:find("/ 20 ", 1, true) and
     not view.componentRows[1].Name.text:find("×", 1, true),
     "component rows retain the native slot and show the required quantity before the name without a multiplication sign")
 assert(detailContains("ou"), "alternative fulfillment bundles are visibly separated with « ou »")
@@ -420,7 +421,7 @@ assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators
 assert(view.componentRows[1].Name.text:find("?", 1, true) and view.componentRows[1].Name.text:find("/ 20 ", 1, true) and
     not view.componentRows[1].Button.Count:IsShown(),
     "available and required amounts stay before the name without covering the native item icon")
-assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:15:15:0:0|t", 1, true),
+assert(view.componentRows[1].Sources.text:find("|TInterface\\Cursor\\Buy:16:16:0:0|t", 1, true),
     "merchant reputation details use the native merchant buy cursor texture")
 GameTooltip.lines = {}
 view.detailHeader.scripts.OnEnter(view.detailHeader)

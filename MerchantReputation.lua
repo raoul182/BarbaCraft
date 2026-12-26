@@ -64,6 +64,13 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
         -- enters the list only when ownership in at least one source is proven.
         if known > 0 then
             local preparationCount, preparationReason
+            -- Only query the explicitly identified recipe of an owned order.
+            -- The observer accepts a complete live schematic and learned=true;
+            -- an unavailable API response never becomes a known recipe.
+            if record.category == "orders" and record.verified == true and record.requirementsVerified == true and
+                record.requestedRecipe and NS.ObserveMerchantRecipe then
+                NS.ObserveMerchantRecipe(record.requestedRecipe.recipeID)
+            end
             if NS.GetMerchantPreparationCount then
                 preparationCount, preparationReason = NS.GetMerchantPreparationCount(record, known, bags, bank)
             end

@@ -28,5 +28,6 @@ MerchantReputation.lua
 ComponentDetails.lua
 RecipeRows.lua
 CraftingStations.lua
+TransmogCollection.lua
 RecipeIndicators.lua
 RecipeTracker.lua

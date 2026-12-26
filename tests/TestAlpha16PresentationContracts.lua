@@ -26,8 +26,8 @@ assert(presentation:find('button.__expanded = not button.__expanded', 1, true) a
 assert(merchant:find('"%s%s|r / %d %s"', 1, true) and
     not merchant:find('"%s%s|r / %d × %s"', 1, true),
     "required quantity is shown without a multiplication sign")
-assert(merchant:find('bag-main", 15, 15', 1, true) and
-    merchant:find([[Tracking\\Banker:15:15]], 1, true) and merchant:find([[Cursor\\Buy:15:15]], 1, true),
+assert(merchant:find('bag-main", 16, 16', 1, true) and
+    merchant:find([[Tracking\\Banker:16:16]], 1, true) and merchant:find([[Cursor\\Buy:16:16]], 1, true),
     "bag, bank and supplier indicators use the 115-percent presentation size")
 assert(merchant:find('detailScroll:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -20, 5)', 1, true),
     "merchant details remain inside the scrollable native detail pane")

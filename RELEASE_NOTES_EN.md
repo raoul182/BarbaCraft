@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha13-dev.20
+- Simple Wood is an ordinary unlimited vendor supply; one-craft purchase hints for vendor-only recipes.
+- Star Belt linked to recipe 3864; merchant reagent columns and title wrap according to available width, with shorter remembered-bank labels.
+- Account-wide appearance collection is **experimental and disabled by default**; opt-in on Forever build 71619 only using `/barbacrafttransmog on`. Ambiguous or collected appearances do not show a marker.
+- Bank persistence and tracker isolation preserved.
+29 Lua suites and syntax of 57 Lua files verified with Lua 5.4 offline. Live visuals, collection APIs and taint are not validated.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.20 — resume checkpoint
 
 The TOC and `Core.lua` now declare the same version. Tests cover version consistency and the use of live camp-station requirements on Forever build 1.60.1.71619. Static data from build 1.60.1.71427 is not used as a fallback on build 71619.

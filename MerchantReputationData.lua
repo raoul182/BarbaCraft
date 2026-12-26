@@ -218,6 +218,7 @@ local individuallyVerified = {
         requiredLevel = 20,
         requirementsVerified = true,
         requirementSource = "Quête Forever 94309 : 1 Commission d'artisan et 1 Ceinture de l'étoile (objet 4329)",
+        requestedRecipe = { professionID = 197, recipeID = 3864 }, -- output 4329 in RecipeCatalog
         requirements = { { alternatives = { { { itemID = 4329, quantity = 1 } } } } },
         questID = 94309,
         completionStatusUnknown = true,

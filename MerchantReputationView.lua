@@ -147,19 +147,21 @@ local function componentRow(view, index)
     local row = view.componentRowPool[index]
     if row then row:Show(); return row end
     row = CreateFrame("Frame", nil, view.detailContent, "ProfessionsReagentSlotBaseTemplate")
-    -- ProfessionsReagentSlotBaseTemplate is 180 x 50 on Forever. Keep that
-    -- native slot width so the icon, quantity and text use the same geometry.
+    -- Keep native minimum height/visuals but size each column to its actual
+    -- available width once the profession layout has been measured.
     row:SetWidth(180)
     row:EnableMouse(true)
     row.Button:EnableMouse(false)
+    row.Button:ClearAllPoints()
+    row.Button:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     row.Button.CropFrame:Hide()
     row.Icon = row.Button.Icon
+    row.Icon:ClearAllPoints()
     row.Icon:SetPoint("TOPLEFT", row.Button, "TOPLEFT", 3, -3)
     row.Icon:SetPoint("BOTTOMRIGHT", row.Button, "BOTTOMRIGHT", -3, 3)
     row.Button.IconBorder:Show()
     row.Sources = createLabel(row, "GameFontDisableSmall")
-    row.Sources:SetPoint("TOPLEFT", row, "BOTTOMLEFT", 46, 3)
-    row.Sources:SetWidth(134)
+    row.Sources:SetJustifyV("TOP")
     row.Sources:SetWordWrap(true)
     row:SetScript("OnEnter", function(button)
         local item = button.item
@@ -175,7 +177,13 @@ local function componentRow(view, index)
                 (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(bankStatus.verifiedAt) or "date inconnue"),
                 r = 0.8, g = 0.8, b = 0.8, wrap = true }
         end
-        if item.vendor then lines[#lines + 1] = { text = "À acheter : " .. (item.buy ~= nil and tostring(item.buy) or "?"), r = 1, g = 1, b = 1, wrap = true } end
+        if item.vendor then
+            lines[#lines + 1] = { text = "À acheter : " .. (item.buy ~= nil and tostring(item.buy) or "?"), r = 1, g = 1, b = 1, wrap = true }
+            if item.buy and item.buy > 0 and item.vendor.priceCopper then
+                local total = GetCoinTextureString and GetCoinTextureString(item.buy * item.vendor.priceCopper)
+                if total then lines[#lines + 1] = { text = "Coût indicatif : " .. total, r = 1, g = 1, b = 1, wrap = true } end
+            end
+        end
         lines[#lines + 1] = { text = "Manquant : " .. (item.missing ~= nil and tostring(item.missing) or "?"), r = 1, g = 1, b = 1, wrap = true }
         showNativeItemTooltip(button, item.itemID, lines)
     end)
@@ -360,7 +368,15 @@ local function renderRequirementRows(view, record, startY, sections)
     end
     -- Two 180 px native reagent slots plus their spacing and panel inset must
     -- fit before arranging components in columns.
-    local columns = view.detailContent:GetWidth() >= 410 and 2 or 1
+    local contentWidth = view.detailContent:GetWidth()
+    if contentWidth < 100 then
+        -- The first refresh can precede the native viewport's size event.
+        -- Do not draw reagent slots outside an as-yet unmeasured panel.
+        finish()
+        return
+    end
+    local columns = contentWidth >= 410 and 2 or 1
+    local slotWidth = math.max(1, math.floor((contentWidth - 28 - 12 - (columns - 1) * 8) / columns))
     local groups = {}
     for _, group in ipairs(record.requirements) do groups[#groups + 1] = group end
     local reference = record.requestedRecipe
@@ -391,10 +407,21 @@ local function renderRequirementRows(view, record, startY, sections)
                 local itemIndex = #positions
                 local column = itemIndex % columns
                 local rowNumber = math.floor(itemIndex / columns) + 1
-                local x = 28 + column * 183
+                local x = 28 + column * (slotWidth + 8)
                 local rowY = y
                 for prior = 1, rowNumber - 1 do rowY = rowY - maxRowHeights[prior] end
                 row:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", x, rowY)
+                row:SetWidth(slotWidth)
+                local textWidth = math.max(1, slotWidth - 54)
+                row.Name:ClearAllPoints()
+                row.Name:SetPoint("TOPLEFT", row, "TOPLEFT", 46, -4)
+                row.Name:SetWidth(textWidth)
+                row.Name:SetHeight(0)
+                row.Name:SetJustifyV("TOP")
+                row.Name:SetWordWrap(true)
+                row.Sources:ClearAllPoints()
+                row.Sources:SetWidth(textWidth)
+                row.Sources:SetHeight(0)
                 local icon = NS.GetMerchantReputationItemIcon and NS.GetMerchantReputationItemIcon(component.itemID)
                 row.Icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
                 local observed = (bags or 0) + (bank or 0)
@@ -408,20 +435,20 @@ local function renderRequirementRows(view, record, startY, sections)
                 row.Name:SetText(("%s%s|r / %d %s"):format(quantityColor, available, component.quantity, name))
                 -- Match the 115% source-indicator scale used in the crafting
                 -- component panel, while keeping each icon adjacent to its count.
-                local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 15, 15) or "Sac"
+                local bagIcon = CreateAtlasMarkup and CreateAtlasMarkup("bag-main", 16, 16) or "Sac"
                 local text = bagIcon .. " " .. (bags ~= nil and tostring(bags) or "?") ..
-                    "  |TInterface\\Minimap\\Tracking\\Banker:15:15:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
-                if supply then
-                    text = text .. "  |TInterface\\Cursor\\Buy:15:15:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
-                    if buy and supply.priceCopper then
-                        local total = moneyText(buy * supply.priceCopper)
-                        if total then text = text .. " (" .. total .. ")" end
-                    end
+                    "  |TInterface\\Minimap\\Tracking\\Banker:16:16:0:0|t " .. (bank ~= nil and tostring(bank) or "?")
+                if supply and (buy == nil or buy > 0) then
+                    text = text .. "  |TInterface\\Cursor\\Buy:16:16:0:0|t " .. (buy ~= nil and tostring(buy) or "?")
                 end
+                local nameHeight = math.max(14, row.Name.GetStringHeight and row.Name:GetStringHeight() or 14)
+                row.Name:SetHeight(nameHeight)
+                row.Sources:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -4)
                 row.Sources:SetText(text)
-                local sourceHeight = math.max(14, row.Sources.GetStringHeight and row.Sources:GetStringHeight() or 14)
+                local sourceHeight = math.max(17, row.Sources.GetStringHeight and row.Sources:GetStringHeight() or 14)
                 row.Sources:SetHeight(sourceHeight)
-                local rowHeight = 50 + sourceHeight - 3
+                local rowHeight = math.max(50, 4 + nameHeight + 4 + sourceHeight + 5)
+                row:SetHeight(rowHeight)
                 maxRowHeights[rowNumber] = math.max(maxRowHeights[rowNumber] or 0, rowHeight)
                 positions[#positions + 1] = row
                 view.componentRows[#view.componentRows + 1] = row
@@ -615,8 +642,10 @@ function View.Create(professionsFrame)
     output.CountShadow:Hide()
     local detailIcon = output.Icon
     local detailTitle = createLabel(detailHeader, "GameFontHighlightMed2")
-    -- Match SchematicFormCraftingTemplate.OutputText: left of output +14, y+17.
-    detailTitle:SetPoint("LEFT", output, "RIGHT", 14, 17)
+    -- Align the top of wrapped titles with the output art; never center a
+    -- multiline title above the pane.
+    detailTitle:SetPoint("TOPLEFT", output, "TOPRIGHT", 14, 0)
+    detailTitle:SetJustifyV("TOP")
     detailTitle:SetPoint("RIGHT", detailHeader, "RIGHT", -12, 0)
     detailTitle:SetWordWrap(true)
     detailHeader:SetScript("OnEnter", function(button)
@@ -891,8 +920,10 @@ function View:RefreshDetails()
     icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark"
     self.detailIcon:SetTexture(icon)
     self.detailTitle:SetText(title)
+    self.detailTitle:SetHeight(0)
     local titleHeight = self.detailTitle.GetStringHeight and self.detailTitle:GetStringHeight() or 18
-    self.detailHeader:SetHeight(math.max(47, titleHeight))
+    self.detailHeader:SetHeight(math.max(47, titleHeight + 4))
+    self.detailTitle:SetHeight(math.max(18, titleHeight))
     self.detailHeader.record = record
 
     local isOrder = record.category == "orders"
@@ -903,7 +934,7 @@ function View:RefreshDetails()
         if entry.record == record then
             lines[#lines + 1] = "Possédé : " .. tostring(entry.ownedKnown or "?") .. (entry.ownedUncertain and " minimum" or "")
             if self.bankStatus and self.bankStatus.state == "remembered" and self.bankCounts ~= nil then
-                lines[#lines + 1] = "Calcul incluant le relevé bancaire mémorisé du " ..
+                lines[#lines + 1] = "Banque mémorisée : " ..
                     (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(self.bankStatus.verifiedAt) or "date inconnue") .. "."
             end
             local delivery = entry.delivery or { state = "unknown" }

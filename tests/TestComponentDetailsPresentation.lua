@@ -302,4 +302,19 @@ assert(columnSlots[2].Name.text == "0 / 1 Cuir léger" and columnSlots[2].Name.h
 assert(columnSlots[2].width > 180 and columnSlots[2].height < previousLongHeight,
     "changing recipes clears the old column width and tall-row dimensions")
 
+-- The vendor-only sentinel has no finite maximum. Display purchases for
+-- a single manufacture without passing infinity into the planner.
+namespace.UNBOUNDED_CRAFTS = {}
+namespace.CountCraftsWithVendorSupplies = function() return namespace.UNBOUNDED_CRAFTS end
+namespace.GetVendorPurchaseNeeds = function(_, _, count)
+    assert(count == 1, "vendor-only recipe is displayed per single craft")
+    return { [2321] = 1 }
+end
+columnForm.reagentSlots = { [1] = { threadSlot } }
+assert(namespace.RefreshComponentDetails(columnForm))
+local singleVendor = threadSlot.__BarbaCraftIndicators["vendor:2321"]
+assert(singleVendor.__BarbaCraftData.oneCraft == true and singleVendor.Count.text == "1")
+GameTooltip.lines = {}
+singleVendor.scripts.OnEnter(singleVendor)
+assert(GameTooltip.lines[1]:find("pour une fabrication", 1, true))
 print("TestComponentDetailsPresentation.lua: all assertions passed")
