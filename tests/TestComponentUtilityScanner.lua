@@ -79,4 +79,25 @@ scanner.scripts.OnEvent(scanner, "TRADE_SKILL_SHOW")
 while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
 assert(BarbaCraftDB.componentUtility.professions[165] and not BarbaCraftDB.componentUtility.professions[2],
     "Forever Enum.Profession is resolved through its stable professionID instead of becoming a fake skill-line bucket")
+local regularPrint, automaticPrints = print, 0
+print = function() automaticPrints = automaticPrints + 1 end
+C_TradeSkillUI.GetAllRecipeIDs = function() return { 888, 888 } end
+C_TradeSkillUI.GetRecipeInfo = function() return { outputItemID = 800, name = "Recette observée", learned = true } end
+C_TradeSkillUI.GetRecipeSchematic = function() return { outputItemID = 800, reagentSlotSchematics = {} } end
+scanner.scripts.OnEvent(scanner, "TRADE_SKILL_SHOW")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+print = regularPrint
+local forgeLikeStatus = namespace.GetComponentUtilityScanStatus()
+assert(#BarbaCraftDB.componentUtility.professions[165].recipes == 1 and
+    BarbaCraftDB.componentUtility.professions[165].recipes[1].recipeID == 888,
+    "duplicate live recipe IDs are collapsed before storage instead of rejecting an otherwise complete profession")
+assert(forgeLikeStatus.professions == 2 and forgeLikeStatus.recipes == 3 and forgeLikeStatus.learnedRecipes == 2,
+    "status distinguishes complete recorded recipes from recipes explicitly learned by the character")
+assert(automaticPrints == 0, "automatic profession-tab events do not repeat indexing messages in normal chat")
+local diagnosticPrints = 0
+print = function() diagnosticPrints = diagnosticPrints + 1 end
+SlashCmdList.BCUTILITY("scan")
+while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
+print = regularPrint
+assert(diagnosticPrints > 0, "explicit diagnostic scans retain their detailed result message")
 print("TestComponentUtilityScanner.lua: all assertions passed")

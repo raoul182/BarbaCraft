@@ -71,7 +71,9 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                 record.requestedRecipe and NS.ObserveMerchantRecipe then
                 NS.ObserveMerchantRecipe(record.requestedRecipe.recipeID)
             end
-            if NS.GetMerchantPreparationCount then
+            local sealed = record.deliveryMode == "sealed_crate" and
+                record.filledState == "sealed" and record.filledStateVerified == true
+            if not sealed and NS.GetMerchantPreparationCount then
                 preparationCount, preparationReason = NS.GetMerchantPreparationCount(record, known, bags, bank)
             end
             entries[#entries + 1] = {
@@ -98,7 +100,7 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
             -- filled, so they have no fill requirements. Route only records
             -- whose sealed state was individually verified through the
             -- specialized planner; uncertain variants stay unknown.
-            if record.filledState == "sealed" and record.filledStateVerified == true and
+            if sealed and
                 NS.EvaluateMerchantRequirementsWithCrafting then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirementsWithCrafting(record, known, bags, bank)
             elseif record.requirementsVerified == true and NS.EvaluateMerchantRequirementsWithCrafting then

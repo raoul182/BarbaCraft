@@ -167,7 +167,7 @@ local function renderMarkerTooltip(marker)
     if marker.kind == "transmog" then
         markerTooltip:SetOwner(marker, "ANCHOR_RIGHT")
         markerTooltip:SetText("Transmogrification", 1, 0.82, 0)
-        markerTooltip:AddLine("Apparence non débloquée pour votre compte.", 1, 1, 1, true)
+        markerTooltip:AddLine("Apparence manquante dans votre collection", 1, 1, 1, true)
         markerTooltip:Show()
         return
     end

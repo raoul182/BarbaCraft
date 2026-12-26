@@ -1039,8 +1039,10 @@ local function populateDetail(itemID, preserveScroll)
     local bankCount = type(bank) == "table" and (bank[itemID] or 0) or nil
     local function stockRow(y, title, value, icon)
         local text = (icon and iconMarkup(icon) .. "  " or "") .. title
-        createLabel(detailSummary, text, "GameFontHighlight", 12, -y, 103, 21):SetTextColor(1, 1, 1)
-        local label = createLabel(detailSummary, value, "GameFontHighlight", 112, -y, SUMMARY_WIDTH - 118, 21)
+        -- Leave enough room for the remembered-bank label and its icon while
+        -- preserving a separate, right-aligned value column.
+        createLabel(detailSummary, text, "GameFontHighlight", 12, -y, 118, 21):SetTextColor(1, 1, 1)
+        local label = createLabel(detailSummary, value, "GameFontHighlight", 132, -y, SUMMARY_WIDTH - 138, 21)
         label:SetTextColor(1, 1, 1)
         label:SetJustifyH("RIGHT")
     end
@@ -1313,7 +1315,12 @@ local function openCurrentTooltipItem(button)
     local tooltip = ItemRefTooltip and ItemRefTooltip:IsShown() and ItemRefTooltip or GameTooltip
     if not tooltip or not tooltip:IsShown() then return end
     local itemID = tooltipItem(tooltip)
-    if itemID then NS.ShowComponentUtilityDetail(itemID) end
+    if itemID then
+        local record = NS.GetMerchantReputationRecord and NS.GetMerchantReputationRecord(itemID)
+        if record and record.category == "crates" and NS.NavigateToMerchantReputationItem and
+            NS.NavigateToMerchantReputationItem(itemID) then return end
+        NS.ShowComponentUtilityDetail(itemID)
+    end
 end
 
 local function installTooltipHook(tooltip)

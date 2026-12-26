@@ -21,7 +21,7 @@ local function newObject()
     function object:SetTextColor(...) self.textColor = { ... } end
     function object:SetJustifyH() end
     function object:SetJustifyV() end
-    function object:SetWordWrap() end
+    function object:SetWordWrap(value) self.wordWrap = value end
     function object:SetColorTexture() end
     function object:SetVertexColor(...) self.vertexColor = { ... } end
     function object:SetStatusBarTexture(value) self.statusBarTexture = value end
@@ -304,6 +304,12 @@ end
 assert(requiredLevelRows == 1, "the delivery panel does not repeat the required-level line")
 assert(view.itemTooltipRowPool[1]:GetHeight() > 20,
     "long native-item detail lines expand vertically instead of being clipped to a fixed row")
+assert(view.itemTooltipRowPool[1].Name.wordWrap == true and view.itemTooltipRowPool[1].Name.width > 0,
+    "long reward names wrap inside their measured item row")
+for _, label in ipairs(view.detailLabels) do
+    assert(label.wordWrap == true and label.width > 0,
+        "delivery and reward labels wrap within the measured detail pane")
+end
 view.itemTooltipRowPool[1].scripts.OnEnter(view.itemTooltipRowPool[1])
 assert(GameTooltip.itemID == 900 and GameTooltip:GetOwner() == view.itemTooltipRowPool[1],
     "reward rows use the native item tooltip so other compatible addons can enrich them")
@@ -490,6 +496,9 @@ view:SetEntries({ {
         resourcePlan = { crafts = { [2770] = 2 }, bought = { [2771] = 1 } } },
 } }, { [248776] = 1 }, {})
 view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.rows[1].Count.text:find("[1]", 1, true),
+    "the crate row displays the number already filled and possessed, not a preparation potential (got " ..
+    tostring(view.rows[1].Count.text) .. "; category " .. tostring(view.rows[1].record.category) .. ")")
 assert(view.detailContent:GetHeight() > 0 and view.detailLabels[1].text:find("Déjà remplie", 1, true),
     "sealed crates show their filled state independently of unknown delivery eligibility and without fill components")
 assert(view.detailLabels[2].text:find("représentant commercial de votre faction", 1, true),
@@ -500,6 +509,8 @@ assert(detailContains("Éligibilité :") and detailContains("Conditions non éta
     "filled state and turn-in eligibility are shown separately")
 assert(detailContains("représentant commercial de votre faction"),
     "the faction-neutral recipient is shown without inventing a faction-specific NPC")
+assert(view:NavigateToItem(248776) and view.selectedItemID == 248776,
+    "an Alt-click destination can select a possessed crate in the merchant tab")
 
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,

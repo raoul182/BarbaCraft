@@ -80,6 +80,19 @@ local individuallyVerified = {
         },
         alternativeMode = "one_bundle",
     },
+    [248703] = {
+        source = "Tooltip observé en jeu sur Forever 1.60.1.71619; Foreverhead spell 1247447 liste l'objet 248703 et les trois lots d'ingots (source 1.60.1.71542)",
+        confidence = "current_build_item_tooltip_cross_checked",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Caisse détournée : lingots d'apprenti, tooltip Forever observé en jeu : 20 Barres de cuivre OU 20 Barres d'étain OU 10 Barres de bronze; recoupé par Foreverhead spell 1247447",
+        requirements = { { alternatives = {
+            { { itemID = 2840, quantity = 20 } }, -- Copper Bar
+            { { itemID = 3576, quantity = 20 } }, -- Tin Bar
+            { { itemID = 2841, quantity = 10 } }, -- Bronze Bar
+        } } },
+        alternativeMode = "one_bundle",
+    },
     [248684] = {
         source = "Forever client tooltip reported in game and cross-checked with ForeverDB and Wowhead",
         confidence = "item_tooltip",
@@ -95,8 +108,15 @@ local individuallyVerified = {
     [248765] = {
         source = "Forever item tooltip, Sealed Apprentice Crate",
         confidence = "item_tooltip",
+        variant = "sealed_crate",
+        deliveryMode = "sealed_crate",
+        filledState = "sealed",
+        filledStateVerified = true,
+        deliveryRestrictionsVerified = false,
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         requirementsVerified = false,
+        deliveryRecipient = "Représentant commercial de votre faction",
+        verification = "Infobulle de l'objet identifiant une caisse scellée et son représentant; conditions et récompenses non confirmées",
     },
     [248775] = {
         source = "ForeverChanges Forever item record 1.60.1.71542; apprentice sealed crate and recipient tooltip confirmed in-game on dev.17",

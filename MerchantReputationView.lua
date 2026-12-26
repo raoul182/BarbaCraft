@@ -206,6 +206,7 @@ local function detailLabel(view, index, text, template, y, sectionHeading)
     label:ClearAllPoints()
     label:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", 28, y)
     label:SetWidth(math.max(1, view.detailContent:GetWidth() - 40))
+    label:SetHeight(0)
     if sectionHeading and not label.Divider then
         label.Divider = view.detailContent:CreateTexture(nil, "ARTWORK")
         label.Divider:SetAtlas("Options_HorizontalDivider")
@@ -281,7 +282,7 @@ local function itemTooltipRow(view, index)
     row.Name:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     row.Name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     row.Name:SetWordWrap(true)
-    row.Name:SetHeight(36)
+    row.Name:SetHeight(0)
     row.Name:SetJustifyV("TOP")
     row:SetScript("OnEnter", function(button)
         showNativeItemTooltip(button, button.itemID)
@@ -325,12 +326,14 @@ local function renderRequirementRows(view, record, startY, sections)
                         C_Item.RequestLoadItemDataByID(item.itemID)
                     end
                     local quantity = type(item.quantity) == "number" and item.quantity > 1 and (" × " .. item.quantity) or ""
+                    row.Name:SetHeight(0)
                     row.Name:SetText((item.prefix and (item.prefix .. " : ") or "") .. name .. quantity)
-                    local rowHeight = math.max(20, row.Name.GetStringHeight and row.Name:GetStringHeight() or 20)
-                    row:SetHeight(rowHeight)
                     row:ClearAllPoints()
                     row:SetPoint("TOPLEFT", view.detailContent, "TOPLEFT", 36, y)
                     row:SetPoint("RIGHT", view.detailContent, "RIGHT", -18, 0)
+                    row.Name:SetWidth(math.max(1, view.detailContent:GetWidth() - 58))
+                    local rowHeight = math.max(20, row.Name.GetStringHeight and row.Name:GetStringHeight() or 20)
+                    row:SetHeight(rowHeight)
                     y = y - rowHeight - 3
                 end
             end
@@ -473,7 +476,12 @@ local function rowButton(view, index)
         local entry, record = button.entry, button.record
         if not record then return end
         local lines = {}
-        if entry and entry.preparationCount and entry.preparationCount > 0 then
+        local sealed = record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and
+            record.filledStateVerified == true
+        if sealed and entry and type(entry.ownedKnown) == "number" then
+            lines[#lines + 1] = { text = ("Déjà remplie — %d possédée(s) dans les sources vérifiées."):format(entry.ownedKnown),
+                r = 0.4, g = 1, b = 0.55, wrap = true }
+        elseif entry and entry.preparationCount and entry.preparationCount > 0 then
             lines[#lines + 1] = { text = ("Préparations confirmées par le stock : %d"):format(entry.preparationCount), r = 1, g = 1, b = 1, wrap = true }
         end
         if entry and entry.delivery and entry.delivery.deliveryRestrictionsUnknown then
@@ -852,7 +860,9 @@ function View:RefreshList()
                     row.listOffset = -y
                     if self.selected == record then self.selectedEntry = entry end
                     local shortName = listDisplayName(name ~= "" and name or ("Objet " .. tostring(record.itemID)), recordCategory)
-                    local count = entry.preparationCount
+                    local sealed = record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and
+                        record.filledStateVerified == true
+                    local count = sealed and entry.ownedKnown or entry.preparationCount
                     local suffix = type(count) == "number" and count > 0 and (" [%d]"):format(count) or ""
                     row.fullName = name ~= "" and name or shortName
                     row.Count:SetText(suffix)
@@ -1060,13 +1070,14 @@ function View:NavigateToItem(itemID)
     if type(itemID) ~= "number" or itemID <= 0 then return false end
     local entry
     for _, candidate in ipairs(self.entries or {}) do
-        if candidate.record and candidate.record.itemID == itemID and candidate.record.category == "orders" then
+        if candidate.record and candidate.record.itemID == itemID and
+            (candidate.record.category == "orders" or candidate.record.category == "crates") then
             entry = candidate
             break
         end
     end
     if not entry then return false end
-    self.collapsed.orders = false
+    self.collapsed[entry.record.category] = false
     if self.search and self.search.SetText and self.search:GetText() ~= "" then self.search:SetText("") end
     if self.selectedItemID ~= itemID then self.detailScroll:SetVerticalScroll(0) end
     self.selectedItemID = itemID

@@ -324,7 +324,7 @@ assert(markers.transmog:IsShown() and markers.transmog.art.atlas == "native-tran
 assert(markers.transmog.point[2] == row and markers.crate.point[2] == markers.transmog and
     row.__BarbaCraftIndicatorReserve == 126, "transmog sits at the far right after the demand markers")
 markers.transmog.scripts.OnEnter(markers.transmog)
-assert(tooltip.lines[2][1] == "Apparence non débloquée pour votre compte." and not markers.transmog.clicks)
+assert(tooltip.lines[2][1] == "Apparence manquante dans votre collection" and not markers.transmog.clicks)
 namespace.RefreshRecipeDemandIndicators(row, 3)
 assert(not markers.transmog:IsShown() and not tooltip.visible, "recycled collected recipe hides the marker and tooltip")
 print("TestRecipeIndicators.lua: all assertions passed")

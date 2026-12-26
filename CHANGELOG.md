@@ -1,5 +1,14 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.21
+
+- Collection d’apparences activée par défaut uniquement sur Forever 1.60.1.71619; l’état d’apparence prime sur l’état de source, afin de ne pas signaler comme manquants des objets partageant une apparence acquise. Contrôle du Lua Taint encore requis en jeu.
+- Caisses scellées affichées comme déjà remplies avec le nombre possédé; leurs composants et préparations ne sont pas calculés. Ajout des trois alternatives de la caisse « Lingots d’apprenti » (20 cuivre, 20 étain ou 10 bronze), d’après le tooltip observé en jeu et recoupé avec Foreverhead.
+- Eau de source ajoutée à la liste blanche comme fourniture ordinaire à stock illimité, avec prix de référence variable; fiole vide conservée.
+- Indexeur de métiers : identifiants de recettes dédupliqués, résultat d’enregistrement contrôlé, compte rendu séparant recettes apprises et fiches conservées. Les changements d’onglet n’impriment plus de diagnostics; la commande de scan manuel garde son relevé.
+- Page marchande : libellés repliables avec hauteur dynamique; résumé Alt + clic élargi pour le libellé de banque mémorisée. Banque mémorisée et isolation du tracker préservées.
+- 29 suites Lua réussies sous Lua 5.1. Le rendu exact et le contrôle de taint demandent toujours une validation en jeu.
+
 # 0.5.0-alpha13-dev.20
 
 - Bois simple 4470 : fourniture ordinaire non limitante; prix non affirmé. Pour un potentiel illimité, les achats affichés correspondent à une fabrication.

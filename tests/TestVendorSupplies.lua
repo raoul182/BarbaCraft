@@ -11,6 +11,15 @@ local function equal(actual, expected, message)
     assert(actual == expected, (message or "values differ") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
 end
 
+local springWater = namespace.GetVendorSupply(159)
+assert(springWater and springWater.stock == "unlimited" and springWater.ordinary == true and
+    springWater.priceVaries == true and springWater.priceCopper == 25,
+    "Forever build 71619 spring-water vendor data is whitelisted with a variable reference price")
+equal(namespace.GetVendorSupplierText(springWater, 5), "un fournisseur de cuisine",
+    "spring water keeps its actual cooking supplier category")
+assert(namespace.GetVendorSupply(3371) and namespace.GetVendorSupply(3371).stock == "unlimited",
+    "the already confirmed Empty Vial remains an ordinary unlimited supply")
+
 local materials = {
     { quantity = 4, itemIDs = { 4234 } }, -- Light Leather, not vendor-supplied
     { quantity = 2, itemIDs = { 2320 } }, -- Coarse Thread, unlimited vendor supply

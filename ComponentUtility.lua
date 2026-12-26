@@ -698,7 +698,7 @@ end
 
 function NS.GetComponentUtilityScanStatus()
     local snapshot = NS.GetComponentUtilitySnapshot()
-    local seen, seenRecipes, recipes = {}, {}, 0
+    local seen, seenRecipes, recipes, learnedRecipes = {}, {}, 0, 0
     for rawID, profession in pairs(snapshot.professions or {}) do
         if profession.complete then
             local stableID = canonicalProfessionID(rawID)
@@ -706,12 +706,17 @@ function NS.GetComponentUtilityScanStatus()
             for _, recipe in ipairs(profession.recipes or {}) do
                 if stableID and validPositiveInteger(recipe.recipeID) then
                     local key = tostring(stableID) .. ":" .. tostring(recipe.recipeID)
-                    if not seenRecipes[key] then seenRecipes[key] = true; recipes = recipes + 1 end
+                    if not seenRecipes[key] then
+                        seenRecipes[key] = true
+                        recipes = recipes + 1
+                        if recipe.learned == true then learnedRecipes = learnedRecipes + 1 end
+                    end
                 end
             end
         end
     end
     local count = 0
     for _ in pairs(seen) do count = count + 1 end
-    return { professions = count, recipes = recipes, build = snapshot.build, stale = snapshot.stale }
+    return { professions = count, recipes = recipes, learnedRecipes = learnedRecipes,
+        build = snapshot.build, stale = snapshot.stale }
 end

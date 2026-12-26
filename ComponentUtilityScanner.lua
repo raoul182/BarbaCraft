@@ -4,7 +4,7 @@ local scanner = CreateFrame("Frame")
 local active
 local scanGeneration = 0
 local batchSize = 32
-local scanStartPending, forcePending
+local scanStartPending, forcePending, diagnosticPending
 local scheduleGeneration = 0
 
 local function valueName(enumTable, value)
@@ -123,46 +123,62 @@ local function stepScan(generation)
 
     local expectedCount = #active.ids
     local good = expectedCount > 0 and active.failures == 0 and #active.recipes == expectedCount
-    if good then
-        NS.StoreComponentUtilityProfession(active.professionID, active.name, active.skill, active.recipes, true, active.skillCap)
-    end
+    local stored = good and NS.StoreComponentUtilityProfession(active.professionID, active.name,
+        active.skill, active.recipes, true, active.skillCap) == true or false
     if NS.InvalidateComponentUtilityIndex then NS.InvalidateComponentUtilityIndex() end
     if NS.RefreshOpenComponentUtilityDetail then NS.RefreshOpenComponentUtilityDetail() end
-    if good then
+    if active.diagnostic and stored then
         local status = NS.GetComponentUtilityScanStatus()
-        print(("BarbaCraft : %s — %d recettes indexées pour ce build (%d professions, %d recettes en tout).")
-            :format(active.name or "Profession", expectedCount, status.professions, status.recipes))
-    else
+        print(("BarbaCraft : %s — %d recettes observées, %d apprises; relevé enregistré (%d métiers, %d recettes enregistrées).")
+            :format(active.name or "Profession", expectedCount, status.learnedRecipes or 0,
+                status.professions, status.recipes))
+    elseif active.diagnostic then
         print(("BarbaCraft : index %s incomplet (%d/%d recettes lisibles); aucune conclusion de revente ne sera tirée.")
             :format(active.name or "de la profession", #active.recipes, expectedCount))
+        if good and not stored then
+            print("BarbaCraft : le relevé complet n'a pas été enregistré; l'ancien relevé est conservé.")
+        end
     end
     active = nil
 end
 
-local function beginScan(force)
+local function beginScan(force, diagnostic)
     if not C_TradeSkillUI or type(C_TradeSkillUI.GetAllRecipeIDs) ~= "function" then return false end
     local professionID, name, skill, skillCap, icon = currentProfession()
     if not professionID then return false end
     local ok, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
     if not ok or type(recipeIDs) ~= "table" or #recipeIDs == 0 then return false end
     local recipes = NS.GetComponentUtilitySnapshot().professions[professionID]
-    local validCount = 0
+    local uniqueIDs, seenIDs = {}, {}
     for _, recipeID in ipairs(recipeIDs) do
-        if type(recipeID) == "number" and recipeID > 0 then validCount = validCount + 1 end
+        if type(recipeID) ~= "number" or recipeID <= 0 or recipeID ~= math.floor(recipeID) then return false end
+        if not seenIDs[recipeID] then
+            seenIDs[recipeID] = true
+            uniqueIDs[#uniqueIDs + 1] = recipeID
+        end
     end
-    if validCount ~= #recipeIDs then return false end
-    if not force and recipes and recipes.complete and #recipes.recipes == #recipeIDs then return false end
+    if #uniqueIDs == 0 then return false end
+    if not force and recipes and recipes.complete and #recipes.recipes == #uniqueIDs then
+        local same = true
+        local storedIDs = {}
+        for _, record in ipairs(recipes.recipes) do storedIDs[record.recipeID] = true end
+        for _, recipeID in ipairs(uniqueIDs) do
+            if not storedIDs[recipeID] then same = false; break end
+        end
+        if same then return false end
+    end
     scanGeneration = scanGeneration + 1
     active = {
         professionID = professionID, name = name, skill = skill, skillCap = skillCap, icon = icon,
-        ids = recipeIDs, index = 1, recipes = {}, failures = 0,
+        ids = uniqueIDs, index = 1, recipes = {}, failures = 0, diagnostic = diagnostic == true,
     }
     stepScan(scanGeneration)
     return true
 end
 
-local function scheduleScan(force)
+local function scheduleScan(force, diagnostic)
     forcePending = forcePending or force == true
+    diagnosticPending = diagnosticPending or diagnostic == true
     if scanStartPending then return end
     scanStartPending = true
     scheduleGeneration = scheduleGeneration + 1
@@ -171,8 +187,10 @@ local function scheduleScan(force)
         if generation ~= scheduleGeneration then return end
         scanStartPending = false
         local shouldForce = forcePending
+        local shouldDiagnose = diagnosticPending
         forcePending = false
-        if not active then beginScan(shouldForce) end
+        diagnosticPending = false
+        if not active then beginScan(shouldForce, shouldDiagnose) end
     end
     if C_Timer and type(C_Timer.After) == "function" then C_Timer.After(0, run) else run() end
 end
@@ -188,12 +206,11 @@ scanner:SetScript("OnEvent", function(_, event)
         scanGeneration = scanGeneration + 1
         active = nil
         scheduleGeneration = scheduleGeneration + 1
-        scanStartPending, forcePending = false, false
+        scanStartPending, forcePending, diagnosticPending = false, false, false
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or
         event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED" then
-        local force = event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" or
-            event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED"
-        scheduleScan(force)
+        local force = event == "SKILL_LINES_CHANGED" or event == "NEW_RECIPE_LEARNED"
+        scheduleScan(force, false)
     end
 end)
 
@@ -203,10 +220,10 @@ SlashCmdList.BCUTILITY = function(command)
     local status = NS.GetComponentUtilityScanStatus and NS.GetComponentUtilityScanStatus() or { professions = 0, recipes = 0 }
     command = type(command) == "string" and command:lower():match("^%s*(.-)%s*$") or ""
     if command == "status" or command == "" then
-        print(("BarbaCraft : index du build %s — %d professions, %d recettes. Ouvrez une fenêtre de métier pour indexer ses recettes connues et non apprises.")
-            :format(status.build or "inconnu", status.professions, status.recipes))
+        print(("BarbaCraft : index du build %s — %d métiers, %d recettes enregistrées (%d apprises). Ouvrez une fenêtre de métier pour compléter le relevé.")
+            :format(status.build or "inconnu", status.professions, status.recipes, status.learnedRecipes or 0))
     elseif command == "scan" then
-        if not beginScan(true) then print("BarbaCraft : ouvrez d’abord la fenêtre d’une profession prise en charge.") end
+        if not beginScan(true, true) then print("BarbaCraft : ouvrez d’abord la fenêtre d’une profession prise en charge.") end
     else
         print("BarbaCraft : commandes disponibles : /bcutility status | scan.")
     end

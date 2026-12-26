@@ -1,7 +1,8 @@
 local _, NS = ...
 
--- Experimental, session-only and off by default. Collection state is read
--- from the client, never inferred from a character's armour type or item name.
+-- Enabled by default only on the Forever build whose account collection API
+-- behavior was confirmed in game. Collection state is never inferred from a
+-- character's armour type, item name or visual similarity.
 local enabled, driver = false, nil
 local cache, pending = {}, {}
 local cacheSize = 0
@@ -39,10 +40,13 @@ local function evaluate(itemInfo)
     for _, key in ipairs(flags) do
         if not readable(info[key]) or type(info[key]) ~= "boolean" then return nil end
     end
-    -- A collected visual through a different item is sufficient. A temporary
-    -- or contradictory source is not grounds to advertise an unlock.
+    -- Appearance ownership is the account-level answer. A different source
+    -- can unlock the same visual, so its individual collected bit is secondary.
+    if info.appearanceIsCollected then return "collected" end
+    -- A collected source also suppresses a false missing marker if Forever
+    -- returns an older or partially refreshed appearance bit.
     for _, key in ipairs(flags) do
-        if info[key] then return "collected" end
+        if key ~= "appearanceIsCollected" and info[key] then return "collected" end
     end
     if not readable(info.sourceIsKnown) or info.sourceIsKnown ~= true then return nil end
     local hasItemData, canCollect = api.AccountCanCollectSource(sourceID)
@@ -127,7 +131,8 @@ function NS.SetTransmogExperimentalEnabled(value)
     return true
 end
 
--- Deliberate opt-in for real-client testing only; no persisted setting.
+-- A manual switch remains available for diagnosis; no enabled setting is
+-- persisted in character SavedVariables.
 if type(SlashCmdList) == "table" then
     SLASH_BARBACRAFTTRANSMOG1 = "/barbacrafttransmog"
     SlashCmdList.BARBACRAFTTRANSMOG = function(message)
@@ -145,3 +150,7 @@ if type(SlashCmdList) == "table" then
         end
     end
 end
+
+-- The 71619 account-wide behavior was confirmed on characters of both
+-- factions. Other builds remain disabled until independently verified.
+if compatible() then NS.SetTransmogExperimentalEnabled(true) end

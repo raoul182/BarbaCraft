@@ -188,4 +188,21 @@ assert(ProfessionsFrame.title == "Travail du cuir" and ProfessionsFrame.portrait
 callbacks["Professions.ProfessionSelected"].callback()
 assert(tabButton.shown, "native profession selection keeps the BarbaCraft tab available")
 
+local sealedRecord = { itemID = 248777, category = "crates", verified = true,
+    deliveryMode = "sealed_crate", filledState = "sealed", filledStateVerified = true,
+    requirementsVerified = false, deliveryRestrictionsVerified = false }
+local preparationCalls = 0
+namespace.GetMerchantReputationRecords = function() return { sealedRecord } end
+namespace.GetCarriedItemCounts = function() return { [248777] = 2 } end
+namespace.GetVerifiedBankItemCounts = function() return { [248777] = 1 } end
+namespace.GetMerchantPreparationCount = function() preparationCalls = preparationCalls + 1; return nil, "unknown" end
+namespace.EvaluateMerchantRequirementsWithCrafting = function(record, owned, bags, bank)
+    return { state = "unknown", filledState = record.filledState, ownedCount = owned,
+        bagCount = bags[record.itemID], bankCount = bank[record.itemID] }
+end
+local sealedEntries = namespace.BuildMerchantReputationOwnedEntries(
+    namespace.GetCarriedItemCounts(), namespace.GetVerifiedBankItemCounts())
+assert(#sealedEntries == 1 and sealedEntries[1].ownedKnown == 3 and preparationCalls == 0,
+    "confirmed sealed crates retain their possessed count without requesting a fill-preparation calculation")
+
 print("TestMerchantReputationLifecycle.lua: all assertions passed")

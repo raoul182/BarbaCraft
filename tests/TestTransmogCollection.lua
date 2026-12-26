@@ -37,16 +37,21 @@ C_TradeSkillUI = { GetRecipeOutputItemData = function(recipeID)
 end }
 C_Item = { RequestLoadItemDataByID = function() requests = requests + 1 end }
 assert(loadfile("TransmogCollection.lua"))("BarbaCraft", NS)
-assert(NS.GetRecipeAppearanceState(10, 1) == nil and reads == 0 and not frame)
+assert(frame and registered.TRANSMOG_COLLECTION_UPDATED and registered.TRANSMOG_COLLECTION_SOURCE_ADDED,
+    "the verified Forever build enables the account collection observer on login")
+assert(NS.GetRecipeAppearanceState(10, 1) == "missing" and reads == 1,
+    "the verified build is enabled by default without an opt-in command")
 assert(NS.SetTransmogExperimentalEnabled(true) and registered.TRANSMOG_COLLECTION_UPDATED and
     registered.TRANSMOG_COLLECTION_SOURCE_ADDED and registered.GET_ITEM_INFO_RECEIVED)
+reads = 0
 assert(NS.GetRecipeAppearanceState(10, 1) == "missing" and NS.GetTransmogMarkerAtlas())
 assert(NS.GetRecipeAppearanceState(10, 1) == "missing" and reads == 1, "resolved link is cached")
 assert(NS.GetRecipeAppearanceState(99, 1) == nil, "wrong output variant must not be used")
 info.appearanceIsCollected = true
+info.sourceIsCollected = false
 frame.handler(frame, "TRANSMOG_COLLECTION_SOURCE_ADDED", 202)
 assert(NS.GetRecipeAppearanceState(10, 1) == "collected" and NS.GetRecipeAppearanceState(11, 2) == "collected",
-    "two sources sharing a collected appearance do not advertise a new appearance")
+    "a collected shared appearance suppresses the marker even when this item's source is not collected")
 resetInfo(); info.sourceIsCollectedConditional = true
 frame.handler(frame, "TRANSMOG_COLLECTION_UPDATED")
 assert(NS.GetRecipeAppearanceState(10, 1) == "collected", "conditional source suppresses marker")
@@ -73,4 +78,8 @@ assert(NS.SetTransmogExperimentalEnabled(false) and next(registered) == nil)
 assert(NS.GetRecipeAppearanceState(10, 1) == nil and NS.GetTransmogMarkerAtlas() == nil)
 GetBuildInfo = function() return "1.60.1", "71620" end
 assert(not NS.SetTransmogExperimentalEnabled(true), "unverified build does not enable")
+local unsupportedNS = {}
+assert(loadfile("TransmogCollection.lua"))("BarbaCraft", unsupportedNS)
+assert(not registered.TRANSMOG_COLLECTION_UPDATED and unsupportedNS.GetRecipeAppearanceState(10, 1) == nil,
+    "an unverified client build remains disabled by default")
 print("TestTransmogCollection.lua: all assertions passed")
