@@ -47,6 +47,21 @@ records[248549] = {
     verification = "Range candidate; this individual item ID and state need validation",
     source = "Forever 1.60.1 item data; Wowhead Forever cross-check",
 }
+-- Sealed commission envelopes are known item identities, but their contents
+-- are intentionally unknown until the player opens one in the inventory.
+for _, itemID in ipairs({ 262888, 262889, 262890 }) do
+    records[itemID] = {
+        itemID = itemID,
+        category = "orders",
+        variant = "sealed_commission_envelope",
+        verified = false,
+        candidate = true,
+        sealedEnvelope = true,
+        source = "Identifiant et désignation fournis dans le brief dev.22; non recoupés dans les sources locales du build",
+        requirementsVerified = false,
+        deliveryRestrictionsVerified = false,
+    }
+end
 
 local individuallyVerified = {
     [248682] = {
@@ -80,17 +95,56 @@ local individuallyVerified = {
         },
         alternativeMode = "one_bundle",
     },
+    [248703] = {
+        source = "Tooltip observé en jeu sur Forever 1.60.1.71619; Foreverhead spell 1247447 liste l'objet 248703 et les trois lots d'ingots (source 1.60.1.71542)",
+        confidence = "current_build_item_tooltip_cross_checked",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Caisse détournée : lingots d'apprenti, tooltip Forever observé en jeu : 20 Barres de cuivre OU 20 Barres d'étain OU 10 Barres de bronze; recoupé par Foreverhead spell 1247447",
+        requirements = { { alternatives = {
+            { { itemID = 2840, quantity = 20 } }, -- Copper Bar
+            { { itemID = 3576, quantity = 20 } }, -- Tin Bar
+            { { itemID = 2841, quantity = 10 } }, -- Bronze Bar
+        } } },
+        alternativeMode = "one_bundle",
+    },
+    [248684] = {
+        source = "Forever client tooltip reported in game and cross-checked with ForeverDB and Wowhead",
+        confidence = "item_tooltip",
+        requiredLevel = 10,
+        requirementsVerified = true,
+        requirementSource = "Forever tooltip: 40 Linen Cloth OR 20 Light Leather",
+        alternativeMode = "one_bundle",
+        requirements = { { alternatives = {
+            { { itemID = 2589, quantity = 40 } },
+            { { itemID = 2318, quantity = 20 } },
+        } } },
+    },
     [248765] = {
         source = "Forever item tooltip, Sealed Apprentice Crate",
         confidence = "item_tooltip",
+        variant = "sealed_crate",
+        deliveryMode = "sealed_crate",
+        filledState = "sealed",
+        filledStateVerified = true,
+        deliveryRestrictionsVerified = false,
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         requirementsVerified = false,
+        deliveryRecipient = "Représentant commercial de votre faction",
+        verification = "Infobulle de l'objet identifiant une caisse scellée et son représentant; conditions et récompenses non confirmées",
     },
     [248775] = {
-        source = "ForeverChanges client item record 1.60.1.71346",
-        confidence = "exact_build_client_data",
+        source = "ForeverChanges Forever item record 1.60.1.71542; apprentice sealed crate and recipient tooltip confirmed in-game on dev.17",
+        confidence = "current_build_item_record_and_in_game_tooltip",
+        variant = "sealed_crate",
+        deliveryMode = "sealed_crate",
+        filledState = "sealed",
+        filledStateVerified = true,
+        deliveryRestrictionsVerified = false,
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         requirementsVerified = false,
+        deliveryRecipient = "Représentant commercial de votre faction",
+        verification = "Caisse d'apprenti scellée et texte du destinataire confirmés; conditions et récompenses non confirmées",
     },
     [264011] = {
         source = "Forever quest record 94004; requirement and turn-in NPC checked against build 1.60.1.71346",
@@ -115,6 +169,24 @@ local individuallyVerified = {
         requirementSource = "Quête Forever 94004 : 1 Commission d'artisan et 1 Élixir de force d'ogre (objet 3391)",
         requirements = { { alternatives = { { { itemID = 3391, quantity = 1 } } } } },
     },
+    [264127] = {
+        source = "BarbaCraft commission index 264127 → 7929 and Forever quest 94327 (QuestieDB build 71346)",
+        confidence = "forever_quest_item_cross_checked",
+        requiredLevel = 35,
+        requirementsVerified = true,
+        requirements = { { alternatives = { { { itemID = 7929, quantity = 1 } } } } },
+        requestedRecipe = { professionID = 164, recipeID = 9957 },
+        questID = 94327,
+        questFaction = "both",
+        deliveryRestrictionsVerified = false,
+        completionStatusUnknown = true,
+        reputationStatusUnknown = true,
+        deliveryMode = "crafted_order",
+        itemMustBeInBags = true,
+        deliveryNPC = "Ugkragg",
+        deliveryLocation = "Steppes ardentes, Forteresse Rochenoire (38,4 ; 35,4)",
+        accessNote = "Accès selon la faction et conditions de remise à confirmer.",
+    },
     [264038] = {
         source = "WoW Forever item/quest 264038/94238 cross-checked against Forever-specific item and recipe records; one-time writ status from Blizzard's December 8, 2026 hotfix",
         confidence = "forever_item_quest_and_recipe_cross_checked",
@@ -130,7 +202,7 @@ local individuallyVerified = {
         completionStatusUnknown = true,
         deliveryMode = "crafted_order",
         deliveryRestrictionsVerified = false,
-        faction = "Both factions",
+        faction = "Les deux factions",
         verification = "Writ, quest ID, requested crafted product, minimum level and one-time writ policy identified; exact-build component recipe quantities, reward and delivery NPC/location are not included",
     },
     [264025] = {
@@ -147,8 +219,8 @@ local individuallyVerified = {
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
         deliveryNPC = "Ziz Fizziks",
-        deliveryLocation = "Stonetalon Mountains (59, 62.6)",
-        faction = "Azeroth Commerce Authority / Durotar Supply and Logistics (both factions)",
+        deliveryLocation = "Serres-Rocheuses (59, 62,6)",
+        faction = "Administration commerciale d’Azeroth / Transports logistiques Durotar (les deux factions)",
         -- Exact item/quest sources disagree after the December 8 hotfix.
         -- Hide the individual reputation until this quest is rechecked in build 71346.
         reputation = nil,
@@ -161,6 +233,7 @@ local individuallyVerified = {
         requiredLevel = 20,
         requirementsVerified = true,
         requirementSource = "Quête Forever 94296 : 1 Commission d'artisan et 1 Épaulières en cuir sauvage (objet 8210)",
+        requestedRecipe = { professionID = 165, recipeID = 10529 },
         requirements = { { alternatives = { { { itemID = 8210, quantity = 1 } } } } },
         questID = 94296,
         completionStatusUnknown = true,
@@ -168,7 +241,7 @@ local individuallyVerified = {
         deliveryRestrictionsVerified = false,
         deliveryMode = "crafted_order",
         itemMustBeInBags = true,
-        deliveryNPC = "Scout Raroul",
+        deliveryNPC = "Éclaireur Raroul",
         deliveryLocation = "Féralas, 72.4, 52.4",
         faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
         reputation = nil,
@@ -180,6 +253,7 @@ local individuallyVerified = {
         requiredLevel = 20,
         requirementsVerified = true,
         requirementSource = "Quête Forever 94309 : 1 Commission d'artisan et 1 Ceinture de l'étoile (objet 4329)",
+        requestedRecipe = { professionID = 197, recipeID = 3864 }, -- output 4329 in RecipeCatalog
         requirements = { { alternatives = { { { itemID = 4329, quantity = 1 } } } } },
         questID = 94309,
         completionStatusUnknown = true,
@@ -338,7 +412,7 @@ local individuallyVerified = {
         alternativeMode = "one_bundle",
     },
     [248776] = {
-        source = "Forever item data and quest 91900, build 1.60.1.71346",
+        source = "Forever item data and quest 91900; filled state and recipient instruction independently confirmed by the user in-game on dev.17",
         confidence = "exact_build_client_data",
         variant = "sealed_crate",
         deliveryMode = "sealed_crate",
@@ -346,28 +420,24 @@ local individuallyVerified = {
         filledStateVerified = true,
         questID = 91900,
         deliveryRestrictionsVerified = false,
-        requiredLevel = 1,
         requirementsVerified = false,
-        deliveryNPC = "Marcy Fournier (Alliance) / Dokimi (Horde)",
-        deliveryLocation = "Les Carmines, 9.8, 71.0 / Les Tarides, 50.2, 29.4",
+        deliveryRecipient = "Représentant commercial de votre faction",
         faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
-        verification = "Scellée : quête et PNJ identifiés; la récompense exacte de cette variante reste inconnue",
+        verification = "État rempli et instruction de remise au représentant de faction confirmés en jeu; conditions et récompenses non confirmées",
     },
     [248777] = {
-        source = "Forever item 248777; name and sealed state verified in the Forever item record; Alliance delivery NPC independently observed in game by the user",
-        confidence = "forever_item_and_in_game_observation",
+        source = "Forever item record 1.60.1.71542; expert sealed crate and recipient tooltip confirmed in-game on dev.17",
+        confidence = "current_build_item_record_and_in_game_tooltip",
         variant = "sealed_crate",
         deliveryMode = "sealed_crate",
         filledState = "sealed",
         filledStateVerified = true,
         deliveryRestrictionsVerified = false,
-        requiredLevel = 1,
         requirementsVerified = false,
-        deliveryNPC = "Marcy Fournier (Alliance)",
-        deliveryLocation = "Les Carmines (observé en jeu)",
+        deliveryRecipient = "Représentant commercial de votre faction",
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
-        verification = "Caisse d'expert scellée : état rempli établi; éligibilité et récompenses individuelles inconnues",
+        verification = "État rempli et instruction de remise au représentant de faction confirmés en jeu; conditions et récompenses non confirmées",
     },
 }
 for itemID, facts in pairs(individuallyVerified) do

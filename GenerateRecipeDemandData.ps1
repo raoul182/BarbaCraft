@@ -14,11 +14,21 @@ $classicObjectives = @($objectives | Where-Object {
     $_.itemID -is [long] -and $_.itemID -gt 0
 })
 $classicItemIDs = @($classicObjectives.itemID | Sort-Object -Unique)
+$questObjectivesByItem = @{}
+foreach ($group in ($classicObjectives | Group-Object itemID)) {
+    $questObjectivesByItem[[int]$group.Name] = @($group.Group | Sort-Object questID | ForEach-Object {
+        [pscustomobject]@{
+            questID = [int]$_.questID
+            amount = if ($_.amount -is [long] -or $_.amount -is [int]) { [int]$_.amount } else { $null }
+        }
+    })
+}
 if (-not @($classicObjectives | Where-Object { $_.itemID -eq 3719 -and $_.questID -eq 565 -and $_.amount -eq 1 }).Count) {
     throw 'The verified item 3719 / quest 565 relation is missing from the public input.'
 }
 
 $directByCommission = @{}
+$commissionRequests = [System.Collections.Generic.List[object]]::new()
 foreach ($group in (@($objectives | Where-Object {
     $_.kind -eq 'commission' -and $_.sourceBuild -eq $build
 }) | Group-Object questID)) {
@@ -26,6 +36,12 @@ foreach ($group in (@($objectives | Where-Object {
     $productItems = @($group.Group | Where-Object { $_.itemID -lt 264011 -or $_.itemID -gt 264160 })
     if ($group.Count -eq 2 -and $writItems.Count -eq 1 -and $productItems.Count -eq 1 -and $productItems[0].amount -gt 0) {
         $directByCommission[[int]$writItems[0].itemID] = [int]$productItems[0].itemID
+        $commissionRequests.Add([pscustomobject]@{
+            commissionItemID = [int]$writItems[0].itemID
+            productItemID = [int]$productItems[0].itemID
+            quantity = [int]$productItems[0].amount
+            confidence = 'direct'
+        })
     }
 }
 
@@ -38,6 +54,12 @@ foreach ($link in $partialLinks) {
         $link.productItemID -le 0 -or $link.recipeSpellID -le 0) { throw 'A partial commission link failed validation.' }
     if (-not $commissionMap.ContainsKey([int]$link.commissionItemID)) {
         $commissionMap[[int]$link.commissionItemID] = [int]$link.productItemID
+        $commissionRequests.Add([pscustomobject]@{
+            commissionItemID = [int]$link.commissionItemID
+            productItemID = [int]$link.productItemID
+            quantity = $null
+            confidence = 'partial'
+        })
     }
 }
 
@@ -56,8 +78,26 @@ $lines.Add('    build = "1.60.1.71346",')
 $lines.Add('    classicQuestItems = {')
 foreach ($itemID in $classicItemIDs) { $lines.Add(('        [{0}] = true,' -f $itemID)) }
 $lines.Add('    },')
+$lines.Add('    questObjectives = {')
+foreach ($itemID in ($questObjectivesByItem.Keys | Sort-Object)) {
+    $records = @($questObjectivesByItem[$itemID] | ForEach-Object {
+        $amount = if ($_.amount -ne $null) { [string]$_.amount } else { 'nil' }
+        ('{{ questID = {0}, amount = {1} }}' -f $_.questID, $amount)
+    })
+    $lines.Add(('        [{0}] = {{ {1} }},' -f $itemID, ($records -join ', ')))
+}
+$lines.Add('    },')
 $lines.Add('    commissions = {')
 foreach ($id in ($commissionMap.Keys | Sort-Object)) { $lines.Add(('        [{0}] = {1},' -f $id, $commissionMap[[int]$id])) }
+$lines.Add('    },')
+$lines.Add('    commissionRequestsByProduct = {')
+foreach ($group in ($commissionRequests | Group-Object productItemID | Sort-Object { [int]$_.Name })) {
+    $records = @($group.Group | Sort-Object commissionItemID | ForEach-Object {
+        $quantity = if ($_.quantity -ne $null) { [string]$_.quantity } else { 'nil' }
+        ('{{ commissionItemID = {0}, quantity = {1}, confidence = "{2}" }}' -f $_.commissionItemID, $quantity, $_.confidence)
+    })
+    $lines.Add(('        [{0}] = {{ {1} }},' -f $group.Name, ($records -join ', ')))
+}
 $lines.Add('    },')
 $lines.Add('}')
 $lines.Add('')

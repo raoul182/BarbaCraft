@@ -13,7 +13,9 @@ Le catalogue ne contient que les fournitures où ces critères sont documentés.
 - Les données de vendeurs sont consultées dans le catalogue [WoW Forever Vendors](https://wow-forever.gg/vendors/). Sa mise à jour actuelle couvre les observations en jeu des builds 1.60.1.69913 à 1.60.1.71346; elle indique les vendeurs, leurs prix et leurs stocks observés.
 - Pour les composants dont la donnée existe, les pages ForeverDB donnent les vendeurs, les prix observés, le build client de provenance et distinguent les données vues dans Forever des listes Classic. Exemples : [Bobine de fil grossier, ID 2320](https://foreverdb.net/fr/item/2320-coarse-thread), [Fine Thread, ID 2321](https://foreverdb.net/item/2321-fine-thread), [Rune Thread, ID 14341](https://foreverdb.net/item/14341-rune-thread), [Weak Flux, ID 2880](https://foreverdb.net/item/2880-weak-flux).
 - Ces sites sont des sources communautaires alimentées par des observations de joueurs; elles ne constituent pas une garantie officielle Blizzard et ne couvrent que les vendeurs visités. Les prix intégrés sont des références d'un vendeur ordinaire observé, pas un devis garanti au personnage. WoW Forever Vendors précise que les stocks affichés sont ceux vus lors de la dernière visite et que les prix correspondent au personnage qui a ouvert le marchand.
-- Le catalogue a été consulté le 9 décembre 2026. Aucune API de marchand n'est interrogée par l'addon. Toute entrée incertaine doit être retirée de la liste blanche jusqu'à vérification.
+- Catalogue consulté le 26 décembre 2026. L'eau de source (objet 159) est affichée par Endgame Tools à partir du client 1.60.1.71619 chez des vendeurs ordinaires de cuisine, à 23 ou 25 cuivre; WarcraftForever Wiki indique un stock illimité. L'addon retient 25 cuivre comme prix de référence variable.
+- La fiole vide (objet 3371) est vendue en lot de cinq à stock illimité dans Forever Wiki; BarbaCraft conserve le prix unitaire de référence de 4 cuivre issu du relevé vendeur existant.
+- Aucune API de marchand n'est interrogée par l'addon. Toute entrée incertaine doit être retirée de la liste blanche jusqu'à vérification.
 
 ## Catalogue intégré
 
@@ -49,6 +51,7 @@ Les prix ci-dessous sont des prix de référence unitaires en cuivre, convertis 
 | 2692 | Hot Spices | cuisine, marchand généraliste | 40 c, variable |
 | 3713 | Soothing Spices | cuisine, marchand généraliste | 1 s 60 c, variable |
 | 10284 | Simple Flour | cuisine, marchand généraliste | 2 s, variable |
+| 159 | Refreshing Spring Water (Eau de source) | cuisine | 25 c, variable |
 | 3371 | Empty Vial | alchimie, marchand généraliste | 4 c par unité; lot de 5 à 20 c, variable |
 | 3372 | Leaded Vial | alchimie, marchand généraliste | 40 c par unité; lot de 5 à 2 s, variable |
 | 8925 | Crystal Vial | alchimie, marchand généraliste | 5 s par unité; lot de 5 à 25 s, variable |
@@ -59,7 +62,7 @@ Les prix ci-dessous sont des prix de référence unitaires en cuivre, convertis 
 - **Rough Blasting Powder** et **Coarse Blasting Powder** : les observations Forever consultées indiquent des stocks limités; aucun contournement du compteur de possession.
 - **Tout objet visible uniquement chez Reagent Bot, Repair Bot, Vendor-Tron, ou un fournisseur particulier/conditionnel** : exclu tant qu'un fournisseur ordinaire accessible à stock illimité n'est pas lui-même confirmé.
 - **Objets vendus contre réputation, monnaie spéciale, objet d'échange, quête ou déblocage** : exclus. Le cas d'un composant également vendu par un fournisseur ordinaire ne peut être retenu que sur la preuve indépendante de ce vendeur ordinaire.
-- **Composants de pêche, d'enchantement et de premiers soins sans fournisseur ordinaire de métier confirmé dans les relevés examinés** : non ajoutés. Un composant consommé par l'un de ces métiers peut apparaître avec sa véritable catégorie de vendeur, par exemple alchimie ou marchand généraliste; il ne reçoit pas une catégorie déduite de l'usage.
+- **Composants de pêche et d'enchantement sans fournisseur ordinaire de métier confirmé dans les relevés examinés** : non ajoutés. Une eau consommée par le Secourisme n'est classée que sur les vendeurs de cuisine réellement identifiés; la catégorie n'est pas déduite du métier consommateur.
 
 La page WoW Forever comporte des erreurs de vendeurs signalées par des joueurs pour certains composants, par exemple Crystal Vial. L'entrée 8925 n'est retenue que sur les observations d'un fournisseur d'alchimie et de marchands généralistes; aucun vendeur contesté n'est utilisé comme preuve.
 

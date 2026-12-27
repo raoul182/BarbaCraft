@@ -1,0 +1,118 @@
+{
+  "version": "0.5.0-alpha13-dev.16",
+  "archiveSha256": "EB373607C34CD04B381EA75E2FBB3575F662EF3C4049C0A54977EA8C3E9D6870",
+  "files": [
+    {
+      "path": "BarbaCraft/Bank.lua",
+      "sha256": "93D8C60F74B75D8E48E614E8EF2A60004BE831D533CF395AF23000E3C6EDF41D"
+    },
+    {
+      "path": "BarbaCraft/BarbaCraft.toc",
+      "sha256": "2FA8E85E8DEDE26C916EFD7BB678D57B3A507FB0BFAE35E73F1AEE5FD0DB663E"
+    },
+    {
+      "path": "BarbaCraft/ComponentDetails.lua",
+      "sha256": "726B862D8C6AA42DC1928BD0C8C7F6C4978FBA09A520565803BCB938EC61D7BF"
+    },
+    {
+      "path": "BarbaCraft/ComponentUtility.lua",
+      "sha256": "5D2BCA3DF72B3BE295E0497FEDBD3DC79D4BFA567A33282322F2A598F96BFD1A"
+    },
+    {
+      "path": "BarbaCraft/ComponentUtilityPresentation.lua",
+      "sha256": "20C6A57B1EC91DD3D5C3A4070AF1AD351E6949C243344454885F8C539509AA8F"
+    },
+    {
+      "path": "BarbaCraft/ComponentUtilityScanner.lua",
+      "sha256": "51E9D37309CE05054E8537484D9CCF75C676B1A4EBDB72790DAD02A73C0BD65D"
+    },
+    {
+      "path": "BarbaCraft/Core.lua",
+      "sha256": "5FCA9134DFB98FB3C48C50963727A796F96C5905EEDD8210DCF1118C51337FC7"
+    },
+    {
+      "path": "BarbaCraft/CraftingStations.lua",
+      "sha256": "84C52C07B32D1AE437434DD6B4AA69212E6B2F909FDA45E1C606DB89A7E4B495"
+    },
+    {
+      "path": "BarbaCraft/Data/Fonts/Barlow-Italic.ttf",
+      "sha256": "70CF45C354AF39E55082FD506E748CC6A0A1812949875F99DED3F76BF691E4CA"
+    },
+    {
+      "path": "BarbaCraft/Data/Fonts/Barlow-OFL.txt",
+      "sha256": "186D750EB496A4C17A76385F82BE6AEA2AC1CF2DE074A811D63786CF374EA73F"
+    },
+    {
+      "path": "BarbaCraft/Data/LIBPROFESSIONDB-LICENSE.txt",
+      "sha256": "0333C25C451F6F0D12BC9BBD38D996FC80A44F5BA05900FE50D045B4769A0A15"
+    },
+    {
+      "path": "BarbaCraft/Data/RecipeCatalog.lua",
+      "sha256": "4A22C8112AB0D9DAB9AD064AC93DA2A03FFADF034EA76F78B27215616AEA23D7"
+    },
+    {
+      "path": "BarbaCraft/DirectRecipeDemands.lua",
+      "sha256": "0344D1346DE81877FD4280D3A4CBF7CCC01B4D7D438190C889C05E89233E675A"
+    },
+    {
+      "path": "BarbaCraft/Inventory.lua",
+      "sha256": "476546AD1740CFF2708C1797B66C9506193A23725C7799D97D102DB55F713BBB"
+    },
+    {
+      "path": "BarbaCraft/MerchantMarkers.lua",
+      "sha256": "0580A31E067B1DFB833D352221172043F1803FDF155AD48F388E5C3EF213DA94"
+    },
+    {
+      "path": "BarbaCraft/MerchantReputation.lua",
+      "sha256": "E33498F9D2EEE18FD45DA771B63BC2937AED194DD0F54080EF239D44399713DD"
+    },
+    {
+      "path": "BarbaCraft/MerchantReputationCollector.lua",
+      "sha256": "710C53DB36EF2E423FCBC52380924D8ADDB8E2056B0B41C18B95AFF12EA946E1"
+    },
+    {
+      "path": "BarbaCraft/MerchantReputationCrafting.lua",
+      "sha256": "B1924AD645B81016DE5A9FBAC560090BDE490362F61597EB7220373406703757"
+    },
+    {
+      "path": "BarbaCraft/MerchantReputationData.lua",
+      "sha256": "E76DA28C4FCE41FFF488F481BF40A09C700C2878263024D166E5BB8E04844FA6"
+    },
+    {
+      "path": "BarbaCraft/MerchantReputationPlanner.lua",
+      "sha256": "700259C96CA44F3A46B833BDFD1ED4B380A21B0E2184EBFF7F5EE8F92028553B"
+    },
+    {
+      "path": "BarbaCraft/MerchantReputationView.lua",
+      "sha256": "0DCA51F99353955B6F71399339FE61928903DD64B33279BAFF136448F9523BBB"
+    },
+    {
+      "path": "BarbaCraft/RecipeIndicators.lua",
+      "sha256": "C23C1131789E90F3A5572047022AA976C440C19997E163B982822F354C7C3E7F"
+    },
+    {
+      "path": "BarbaCraft/RecipeRows.lua",
+      "sha256": "22BF5DD79A44EE8DD9F9918CE0AD67E45BD8EAABA887A6F410639B28A9FCC9F1"
+    },
+    {
+      "path": "BarbaCraft/Recipes.lua",
+      "sha256": "245513875453AAE93391D0D5AEA3956C4D7F92841662B8E57F240EBEA26B21B5"
+    },
+    {
+      "path": "BarbaCraft/RecipeSources.lua",
+      "sha256": "645961B5DCA6FD4B4E34652AD5C2F7B37DFB2CB3A9F181EBAA75D2C5C6E442CF"
+    },
+    {
+      "path": "BarbaCraft/RecipeTracker.lua",
+      "sha256": "3F0C8053DFE4BF1AB65F994D967167B87684212A0694C8747ECE7DDC4F0D89F8"
+    },
+    {
+      "path": "BarbaCraft/VendorSupplies.lua",
+      "sha256": "DDD2FB307A424C332A2308771C85D0588306ED67E5830715449FE393FF52AF5F"
+    },
+    {
+      "path": "BarbaCraft/VerifiedRecipeDemands.lua",
+      "sha256": "FD3FCFC4FD46EDFB2F22E45B70E10D3C0312790DF3663ACCCA94EE8D464F5BE3"
+    }
+  ]
+}

@@ -2,6 +2,38 @@ local _, NS = ...
 
 local LABEL_PADDING = 10
 
+local function updateUnlearnedDecoration(row)
+    local learned = row and row.learned
+    if type(learned) ~= "boolean" and row and type(row.GetElementData) == "function" then
+        local ok, elementData = pcall(row.GetElementData, row)
+        local recipeInfo = ok and elementData and elementData.data and elementData.data.recipeInfo
+        if recipeInfo and type(recipeInfo.learned) == "boolean" then learned = recipeInfo.learned end
+    end
+    if not row or type(row.CreateTexture) ~= "function" then return false end
+    if not row.__BarbaCraftStrikeLine then
+        local ok, line = pcall(row.CreateTexture, row, nil, "OVERLAY")
+        if ok and line then
+            row.__BarbaCraftStrikeLine = line
+            if line.SetColorTexture then line:SetColorTexture(0.52, 0.52, 0.52, 0.9) end
+            if line.SetHeight then line:SetHeight(1) end
+        end
+    end
+    local line = row.__BarbaCraftStrikeLine
+    if not line then return false end
+    if learned ~= false or not row.Label then
+        if line.Hide then line:Hide() end
+        return true
+    end
+    local textWidth = row.Label.GetStringWidth and row.Label:GetStringWidth() or 0
+    local labelWidth = row.Label.GetWidth and row.Label:GetWidth() or textWidth
+    local width = math.max(1, math.min(textWidth > 0 and textWidth or labelWidth, labelWidth))
+    if line.ClearAllPoints then line:ClearAllPoints() end
+    if line.SetPoint then line:SetPoint("LEFT", row.Label, "LEFT", 0, 0) end
+    if line.SetWidth then line:SetWidth(width) end
+    if line.Show then line:Show() end
+    return true
+end
+
 local function getRecipeID(row)
     if type(row.GetElementData) ~= "function" then return nil end
     local ok, elementData = pcall(row.GetElementData, row)
@@ -19,7 +51,7 @@ local function getRecipeID(row)
     return type(recipeID) == "number" and recipeID > 0 and recipeID or nil
 end
 
-local function setPotentialCount(row, count)
+local function setPotentialCount(row, count, estimated)
     if not row.Count then return end
     if count == NS.UNBOUNDED_CRAFTS then
         row.Count:SetText(" [∞] ")
@@ -28,7 +60,7 @@ local function setPotentialCount(row, count)
         if count == 0 then
             row.Count:Hide()
         else
-            row.Count:SetFormattedText(" [%d] ", count)
+            row.Count:SetFormattedText(estimated and " [~%d] " or " [%d] ", count)
             row.Count:Show()
         end
     else
@@ -58,6 +90,7 @@ local function layoutRow(row)
     local naturalWidth = label:GetStringWidth() or maximumLabelWidth
     if naturalWidth < 1 then naturalWidth = maximumLabelWidth end
     row.Label:SetWidth(math.min(maximumLabelWidth, naturalWidth))
+    updateUnlearnedDecoration(row)
     if NS.LayoutRecipeDemandIndicators then
         pcall(NS.LayoutRecipeDemandIndicators, row)
     end
@@ -87,7 +120,19 @@ function NS.RefreshRecipeRow(row, itemCounts)
     local materialPlan = NS.GetRecipeMaterialPlan and NS.GetRecipeMaterialPlan(recipeID)
     local carriedItems = itemCounts or NS.GetCarriedItemCounts()
     if materialPlan ~= nil and carriedItems ~= nil then
-        local carriedCount = NS.CountCraftsFromPlan(materialPlan, carriedItems)
+        -- The broad material planner supports alternatives and can compute
+        -- allocations the native count does not expose. Compare to Blizzard
+        -- only for the strict one-item-per-slot plan; unsupported/ambiguous
+        -- schematics keep the native count without a misleading mismatch.
+        local exactPlan = NS.GetBagRecipePlan and NS.GetBagRecipePlan(recipeID)
+        local carriedCount
+        if exactPlan and NS.CountCraftsFromItems then
+            carriedCount = NS.CountCraftsFromItems(exactPlan, carriedItems)
+        elseif type(NS.GetBagRecipePlan) ~= "function" then
+            -- Compatibility for the isolated presentation harness; production
+            -- loads Recipes.lua before this module and always takes the strict path.
+            carriedCount = NS.CountCraftsFromPlan(materialPlan, carriedItems)
+        end
         if carriedCount ~= nil then
             local nativeCount = NS.GetNativeCraftableCount(recipeID)
             if nativeCount == carriedCount then
@@ -101,7 +146,11 @@ function NS.RefreshRecipeRow(row, itemCounts)
                     return
                 elseif type(potential) == "number" and potential >= 0 then
                     if combinedCount ~= nil then potential = math.max(combinedCount, potential) end
-                    setPotentialCount(row, potential)
+                    local bankStatus = NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus()
+                    local bagPotential = NS.CountCraftsWithVendorSupplies(materialPlan, carriedItems)
+                    local estimated = bankStatus and bankStatus.state == "remembered" and
+                        type(bagPotential) == "number" and potential > bagPotential
+                    setPotentialCount(row, potential, estimated)
                     layoutRow(row)
                     return
                 end
@@ -123,7 +172,8 @@ function NS.RefreshRecipeRow(row, itemCounts)
                     end
                     return
                 end
-                NS.ReportIssue("count-disagreement", "Le calcul des sacs ne correspond pas au compteur natif")
+                NS.ReportIssue("count-disagreement", ("Écart de comptage pour la recette %d : BarbaCraft %d, client %d")
+                    :format(recipeID, carriedCount, nativeCount))
             end
         end
     end
@@ -134,16 +184,16 @@ function NS.RefreshRecipeRow(row, itemCounts)
 end
 
 function NS.RefreshVisibleRows(refreshNative)
-    if not NS.HooksInstalled then NS.TryInstallHooks() end
     local frame = ProfessionsFrame
-    local recipeList = frame and frame.CraftingPage and frame.CraftingPage.RecipeList
+    if not frame or not frame:IsVisible() then return end
+    if not NS.HooksInstalled then NS.TryInstallHooks() end
+    local recipeList = frame.CraftingPage and frame.CraftingPage.RecipeList
     local scrollBox = recipeList and recipeList.ScrollBox
     if not scrollBox or type(scrollBox.ForEachFrame) ~= "function" then return end
 
     if not scrollBox.__BarbaCraftScrollHooked and type(scrollBox.HookScript) == "function" then
-        scrollBox.__BarbaCraftScrollHooked = true
         local lastScan = 0
-        local updateHookOK = pcall(scrollBox.HookScript, scrollBox, "OnUpdate", function(box)
+        local callOK, hookInstalled = pcall(scrollBox.HookScript, scrollBox, "OnUpdate", function(box)
             local updateOK = pcall(function()
                 local now = GetTime and GetTime() or 0
                 if now - lastScan < 0.25 then return end
@@ -159,8 +209,9 @@ function NS.RefreshVisibleRows(refreshNative)
             end)
             if not updateOK and NS.ReportIssue then NS.ReportIssue("scrollbox-scan", "Le suivi des lignes visibles a échoué") end
         end)
-        if not updateHookOK then
-            scrollBox.__BarbaCraftScrollHooked = nil
+        if callOK and hookInstalled == true then
+            scrollBox.__BarbaCraftScrollHooked = true
+        else
             if NS.ReportIssue then NS.ReportIssue("scrollbox-hook", "Le suivi du défilement natif n'a pas pu être installé") end
         end
     end

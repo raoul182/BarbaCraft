@@ -4,6 +4,11 @@ local _, NS = ...
 -- one observed supplier/character; discounts can change it. Bundle prices are
 -- retained separately where they do not produce a whole-copper unit price.
 NS.VendorSupplyCatalog = {
+    -- Forever player-recorded suppliers and unlimited vendor reference:
+    -- https://zephras.com/forever/enUS/item/4470/
+    -- https://forevergoldcraft.com/items/4470-simple-wood
+    -- Sources disagree on price; do not promise a fixed price.
+    [4470] = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "marchand généraliste", general = true } }, source = "https://forevergoldcraft.com/items/4470-simple-wood", priceVaries = true },
     [2320]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "couture", professionID = 7 }, { label = "travail du cuir", professionID = 2 }, { label = "marchand généraliste", general = true } }, priceCopper = 10, source = "wow-forever.gg/vendors/", priceVaries = true },
     [2321]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "couture", professionID = 7 }, { label = "travail du cuir", professionID = 2 }, { label = "marchand généraliste", general = true } }, priceCopper = 100, source = "wow-forever.gg/vendors/", priceVaries = true },
     [4291]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "couture", professionID = 7 }, { label = "travail du cuir", professionID = 2 }, { label = "marchand généraliste", general = true } }, priceCopper = 500, source = "wow-forever.gg/vendors/", priceVaries = true },
@@ -32,13 +37,17 @@ NS.VendorSupplyCatalog = {
     [2692]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "cuisine", professionID = 5 }, { label = "marchand généraliste", general = true } }, priceCopper = 40, source = "wow-forever.gg/vendors/", priceVaries = true },
     [3713]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "cuisine", professionID = 5 }, { label = "marchand généraliste", general = true } }, priceCopper = 160, source = "wow-forever.gg/vendors/", priceVaries = true },
     [10284] = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "cuisine", professionID = 5 }, { label = "marchand généraliste", general = true } }, priceCopper = 200, source = "wow-forever.gg/vendors/", priceVaries = true },
-    [3371]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "alchimie", professionID = 3 }, { label = "marchand généraliste", general = true } }, priceCopper = 4, lotSize = 5, lotPriceCopper = 20, source = "wow-forever.gg/vendors/", priceVaries = true },
+    [3371]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "alchimie", professionID = 3 }, { label = "marchand généraliste", general = true } }, priceCopper = 4, lotSize = 5, lotPriceCopper = 20, source = "ForeverWiki: https://foreverwiki.net/w/Empty_Vial/; Forever vendor reference", priceVaries = true },
+    -- Item 159 is shown in Forever build 71619 at ordinary cooking vendors.
+    -- Prices observed are 23c and 25c; the Forever Wiki explicitly reports
+    -- unlimited stock. Keep 25c as a reference and disclose the variation.
+    [159]   = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "cuisine", professionID = 5 } }, priceCopper = 25, source = "Endgame Tools Forever build 1.60.1.71619: https://endgametools.com/en/wow-forever/items/159; Forever Wiki: https://warcraftforever.wiki/wiki/Refreshing_Spring_Water", priceVaries = true },
     [3372]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "alchimie", professionID = 3 }, { label = "marchand généraliste", general = true } }, priceCopper = 40, lotSize = 5, lotPriceCopper = 200, source = "wow-forever.gg/vendors/", priceVaries = true },
     [8925]  = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "alchimie", professionID = 3 }, { label = "marchand généraliste", general = true } }, priceCopper = 500, lotSize = 5, lotPriceCopper = 2500, source = "wow-forever.gg/vendors/", priceVaries = true },
     [18256] = { stock = "unlimited", ordinary = true, verified = true, categories = { { label = "alchimie", professionID = 3 } }, priceCopper = 5400, lotSize = 5, lotPriceCopper = 27000, source = "wow-forever.gg/vendors/", priceVaries = true },
 }
 
-NS.VendorSupplyCatalogCheckedOn = "2026-12-09"
+NS.VendorSupplyCatalogCheckedOn = "2026-12-26"
 NS.VendorSupplyCatalogSource = "https://wow-forever.gg/vendors/"
 
 function NS.GetVendorSupply(itemID)

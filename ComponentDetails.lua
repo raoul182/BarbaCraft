@@ -158,9 +158,14 @@ local function showIndicatorTooltip(indicator)
     elseif data.source == "bank" then
         GameTooltip:SetText("Banque", 1, 0.82, 0)
         GameTooltip:AddLine(("%s : %d en banque."):format(name, data.count), 1, 1, 1, true)
+        local bankStatus = NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus()
+        if bankStatus and bankStatus.state == "remembered" then
+            GameTooltip:AddLine("Selon le relevé mémorisé du " ..
+                (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(bankStatus.verifiedAt) or "date inconnue") .. ".", 0.8, 0.8, 0.8, true)
+        end
     elseif data.source == "vendor" then
         GameTooltip:SetText("Fournisseur", 1, 0.82, 0)
-        GameTooltip:AddLine(("%s : %d à acheter."):format(name, data.count), 1, 1, 1, true)
+        GameTooltip:AddLine(("%s : %d à acheter%s."):format(name, data.count, data.oneCraft and " pour une fabrication" or ""), 1, 1, 1, true)
         local supply = NS.GetVendorSupply and NS.GetVendorSupply(data.itemID)
         if supply then
             local unitPrice = formatReferencePrice(supply.priceCopper)
@@ -560,7 +565,10 @@ function NS.RefreshComponentDetails(form)
         crafts = math.max(crafts, ownedCrafts)
     end
     local purchaseNeeds
-    if type(crafts) == "number" and crafts >= 0 and NS.GetVendorPurchaseNeeds then
+    local oneCraft = crafts ~= nil and crafts == NS.UNBOUNDED_CRAFTS
+    if oneCraft and NS.GetVendorPurchaseNeeds then
+        purchaseNeeds = NS.GetVendorPurchaseNeeds(plan, combined, 1)
+    elseif type(crafts) == "number" and crafts >= 0 and NS.GetVendorPurchaseNeeds then
         purchaseNeeds = NS.GetVendorPurchaseNeeds(plan, combined, crafts)
     end
 
@@ -605,6 +613,7 @@ function NS.RefreshComponentDetails(form)
                 local entries = NS.GetComponentDisplayEntries and NS.GetComponentDisplayEntries(itemID, bags, bank, purchaseNeeds)
                 for _, entry in ipairs(entries or {}) do
                     if entry.source == "vendor" then
+                        entry.oneCraft = oneCraft
                         displayIndicator(slot, form, entry, layout)
                         vendorDisplayed[itemID] = true
                         hasIndicator = true

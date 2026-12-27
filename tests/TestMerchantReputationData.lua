@@ -8,24 +8,45 @@ assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", namespace)
 local data = namespace.MerchantReputationData
 assert(data.verifiedForBuild == "1.60.1.71346")
 assert(data.catalogVerified == false and data.hasUnverifiedCandidates == true)
-assert(#namespace.GetMerchantReputationRecords() == 196,
-    "candidate index includes 30 typed crates, 15 sealed crate variants, 150 writs and one generic crate")
+assert(#namespace.GetMerchantReputationRecords() == 199,
+    "candidate index includes the 196 prior records and three sealed commission envelopes")
 local verified, candidates = namespace.GetMerchantReputationVerificationCounts()
-assert(verified == 22 and candidates == 174,
+assert(verified == 25 and candidates == 174,
     "individual validation counts are kept separate from range-only candidates")
+for _, itemID in ipairs({ 262888, 262889, 262890 }) do
+    local envelope = namespace.GetMerchantReputationRecord(itemID)
+    assert(envelope and envelope.sealedEnvelope and envelope.candidate == true and envelope.verified == false and envelope.requirementsVerified == false and
+        envelope.deliveryRestrictionsVerified == false,
+        "sealed envelopes are recognized without guessing their hidden commission contents")
+end
 local heavyLeatherBallWrit = namespace.GetMerchantReputationRecord(264038)
 assert(heavyLeatherBallWrit and heavyLeatherBallWrit.verified and heavyLeatherBallWrit.questID == 94238 and
     heavyLeatherBallWrit.requirements[1].alternatives[1][1].itemID == 18662,
     "the Heavy Leather Ball writ is linked only to its individually cross-checked output item and quest")
+for _, itemID in ipairs({ 248765, 248775, 248776, 248777 }) do
+    local sealed = namespace.GetMerchantReputationRecord(itemID)
+    assert(sealed and sealed.verified and sealed.variant == "sealed_crate" and sealed.deliveryMode == "sealed_crate" and
+        sealed.filledState == "sealed" and sealed.filledStateVerified == true and
+        sealed.deliveryRecipient == "Représentant commercial de votre faction" and
+        sealed.requirementsVerified == false and sealed.deliveryRestrictionsVerified == false,
+        "both confirmed sealed crate IDs retain only the verified filled state and faction-neutral recipient")
+    assert(sealed.deliveryNPC == nil and sealed.deliveryLocation == nil and sealed.reputation == nil and
+        sealed.individualRewards == nil, "unverified recipients, locations, conditions, and rewards are not asserted")
+end
 
 for itemID = 248682, 248699 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates" and record.variant == "unfilled_waylaid")
-    local individuallyChecked = itemID == 248682 or itemID == 248683 or itemID == 248686 or
+    local individuallyChecked = itemID == 248682 or itemID == 248683 or itemID == 248684 or itemID == 248686 or
         itemID == 248687 or itemID == 248688 or itemID == 248689 or itemID == 248690 or
         itemID == 248691 or itemID == 248692 or itemID == 248694
     if not individuallyChecked then assert(record.candidate == true and record.verified == false) end
 end
+local apprentice = namespace.GetMerchantReputationRecord(248684)
+local bundles = apprentice.requirements[1].alternatives
+assert(apprentice.requiredLevel == 10 and apprentice.requirementsVerified and not apprentice.deliveryRestrictionsVerified)
+assert(#bundles == 2 and bundles[1][1].itemID == 2589 and bundles[1][1].quantity == 40 and
+    bundles[2][1].itemID == 2318 and bundles[2][1].quantity == 20)
 for itemID = 248702, 248713 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates" and record.variant == "unfilled_waylaid")
@@ -36,16 +57,12 @@ assert(namespace.GetMerchantReputationRecord(248700) == nil and namespace.GetMer
 for itemID = 248765, 248779 do
     local record = namespace.GetMerchantReputationRecord(itemID)
     assert(record and record.category == "crates")
-    if itemID == 248776 or itemID == 248777 then
+    if itemID == 248765 or itemID == 248775 or itemID == 248776 or itemID == 248777 then
         assert(record.verified and record.variant == "sealed_crate" and record.deliveryMode == "sealed_crate")
         assert(record.filledState == "sealed" and record.filledStateVerified == true)
         assert(record.requirementsVerified == false and record.deliveryRestrictionsVerified == false)
         assert(record.requirements == nil and record.individualRewards == nil,
             "sealed identification does not infer extra fill materials or rewards")
-    elseif itemID == 248765 or itemID == 248775 then
-        assert(record.verified and record.variant == "sealed_variant_unverified" and
-            record.filledStateVerified ~= true and record.deliveryMode == nil,
-            "existing item identity alone does not promote a crate's sealed state")
     else
         assert(itemID == 248766 or itemID == 248767 or itemID == 248768 or itemID == 248769 or
             itemID == 248770 or itemID == 248771 or itemID == 248772 or itemID == 248773 or
@@ -78,6 +95,11 @@ for itemID = 264011, 264160 do
         assert(record.verified and record.questID == 94309 and record.requirementsVerified)
     elseif itemID == 264038 then
         assert(record.verified and record.questID == 94238 and record.requirementsVerified)
+    elseif itemID == 264127 then
+        local product = record.requirements[1].alternatives[1][1]
+        assert(record.verified and record.questID == 94327 and product.itemID == 7929 and product.quantity == 1)
+        assert(record.requestedRecipe.recipeID == 9957 and record.deliveryNPC == "Ugkragg" and
+            record.reputation == nil and record.deliveryRestrictionsVerified == false)
     else
         assert(record.requirements == nil and record.questID == nil and record.deliveryCap == nil,
             "unverified writ details remain unknown")
@@ -88,9 +110,10 @@ assert(ogreWrit.requirements[1].alternatives[1][1].itemID == 3391,
     "the Ogre Strength writ requests item 3391, not Greater Agility item 9187")
 local shouldersWrit = namespace.GetMerchantReputationRecord(264096)
 assert(shouldersWrit.verified and shouldersWrit.questID == 94296 and shouldersWrit.requirements[1].alternatives[1][1].itemID == 8210)
-assert(shouldersWrit.reputation == nil and shouldersWrit.deliveryNPC == "Scout Raroul",
+assert(shouldersWrit.reputation == nil and shouldersWrit.deliveryNPC == "Éclaireur Raroul",
     "conflicting quest and post-hotfix rank rewards are not shown as verified")
 local beltWrit = namespace.GetMerchantReputationRecord(264109)
+assert(beltWrit.requestedRecipe.professionID == 197 and beltWrit.requestedRecipe.recipeID == 3864)
 assert(beltWrit.verified and beltWrit.questID == 94309 and beltWrit.requirements[1].alternatives[1][1].itemID == 4329)
 assert(beltWrit.reputation == 225 and beltWrit.deliveryNPC == "Mylentha Riverbend")
 assert(loadfile("MerchantReputationPlanner.lua"))("BarbaCraft", namespace)
@@ -109,6 +132,15 @@ assert(herbs.requirements[1].alternatives[1][1].itemID == 2447 and herbs.require
 local ore = namespace.GetMerchantReputationRecord(248683)
 assert(ore.verified and ore.requirementsVerified and #ore.requirements[1].alternatives == 2)
 assert(ore.requirements[1].alternatives[1][1].itemID == 2770 and ore.requirements[1].alternatives[2][1].itemID == 2771)
+local apprenticeIngots = namespace.GetMerchantReputationRecord(248703)
+assert(apprenticeIngots.verified and apprenticeIngots.requirementsVerified and
+    #apprenticeIngots.requirements[1].alternatives == 3 and apprenticeIngots.alternativeMode == "one_bundle",
+    "the apprentice ingot crate has three mutually exclusive, verified fill bundles")
+local ingotAlternatives = apprenticeIngots.requirements[1].alternatives
+assert(ingotAlternatives[1][1].itemID == 2840 and ingotAlternatives[1][1].quantity == 20 and
+    ingotAlternatives[2][1].itemID == 3576 and ingotAlternatives[2][1].quantity == 20 and
+    ingotAlternatives[3][1].itemID == 2841 and ingotAlternatives[3][1].quantity == 10,
+    "apprentice ingot alternatives preserve copper, tin and bronze bar quantities")
 for _, itemID in ipairs({ 248686, 248687, 248688, 248689, 248690, 248691, 248692, 248694, 248706, 248708, 248709 }) do
     local crate = namespace.GetMerchantReputationRecord(itemID)
     assert(crate.verified and crate.requirementsVerified and #crate.requirements[1].alternatives > 1,

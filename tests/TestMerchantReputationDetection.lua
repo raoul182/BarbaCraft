@@ -21,6 +21,7 @@ CreateFrame = function()
     return frame
 end
 
+assert(loadfile("MerchantCategories.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputation.lua"))("BarbaCraft", namespace)
 local eventSet = {}
 for _, event in ipairs(drivers[1].events) do eventSet[event] = true end
