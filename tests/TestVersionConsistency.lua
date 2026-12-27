@@ -12,8 +12,8 @@ local coreVersion = assert(core:match('NS%.Version%s*=%s*"([^"]+)"'), "Core vers
 
 assert(tocVersion == coreVersion,
     "BarbaCraft.toc and Core.lua must declare the same version")
-assert(tocVersion == "0.5.0-alpha13-dev.22",
-    "the dev.22 package must keep the requested version")
+assert(tocVersion == "0.5.0-alpha13-dev.22.1",
+    "the packaging correction must keep the corrective version")
 for line in toc:gmatch("[^\r\n]+") do
     local relative = line:match("^([^#].*)$")
     if relative then

@@ -1,5 +1,9 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.22.1
+
+- Correctif d’empaquetage uniquement : l’archive inclut maintenant `BarbaCraft.toc`, tous ses fichiers référencés et les ressources requises. Le test obligatoire du paquet vérifie la structure, les versions et les empreintes; aucune fonctionnalité de l’addon ne change.
+
 # 0.5.0-alpha13-dev.22
 
 - Les cases natives Blizzard « techniques connues » et « techniques non apprises » restent les seules cases du menu Filtrer. BarbaCraft mémorise leurs états par personnage, métier et onglet natif; sans préférence, le défaut Forever affiche les deux ensembles.

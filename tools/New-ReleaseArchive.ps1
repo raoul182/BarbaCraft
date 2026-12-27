@@ -11,9 +11,9 @@ $coreVersion = [regex]::Match($core, 'NS\.Version\s*=\s*"([^"]+)"').Groups[1].Va
 if ([string]::IsNullOrWhiteSpace($tocVersion) -or $tocVersion -ne $coreVersion) {
     throw "Version mismatch: TOC='$tocVersion', Core='$coreVersion'."
 }
-if ($tocVersion -notmatch '^0\.5\.0-alpha13-dev\.\d+$') { throw "Unexpected development version '$tocVersion'." }
+if ($tocVersion -notmatch '^0\.5\.0-alpha13-dev\.\d+(?:\.\d+)?$') { throw "Unexpected development version '$tocVersion'." }
 
-$files = @()
+$files = @('BarbaCraft.toc')
 foreach ($line in ($toc -split "`r?`n")) {
     $item = $line.Trim()
     if ($item -and -not $item.StartsWith('##') -and -not $item.StartsWith('#')) { $files += $item.Replace('/', '\') }
@@ -34,7 +34,7 @@ $archiveName = "BarbaCraft_$tocVersion.zip"
 $archivePath = Join-Path $dist $archiveName
 $manifestPath = Join-Path $dist "BarbaCraft_$tocVersion.sha256.json"
 if ((Test-Path -LiteralPath $archivePath) -or (Test-Path -LiteralPath $manifestPath)) {
-    throw "Refusing to overwrite an existing dev.22 archive or manifest."
+    throw "Refusing to overwrite an existing archive or manifest for '$tocVersion'."
 }
 
 Add-Type -AssemblyName System.IO.Compression
@@ -72,8 +72,14 @@ $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -En
 $check = [System.IO.Compression.ZipFile]::OpenRead($archivePath)
 try {
     if ($check.Entries.Count -ne $files.Count) { throw "Archive entry count mismatch: $($check.Entries.Count) != $($files.Count)." }
+    $entryNames = @{}
     foreach ($entry in $check.Entries) {
         if (-not $entry.FullName.StartsWith('BarbaCraft/', [System.StringComparison]::Ordinal)) { throw "Unexpected ZIP root: $($entry.FullName)" }
+        $entryNames[$entry.FullName] = $true
+    }
+    foreach ($relative in $files) {
+        $entryName = 'BarbaCraft/' + $relative.Replace('\', '/')
+        if (-not $entryNames.ContainsKey($entryName)) { throw "Required package entry is missing: $entryName" }
     }
 } finally { $check.Dispose() }
 
