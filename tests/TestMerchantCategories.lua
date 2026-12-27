@@ -15,6 +15,12 @@ assert(namespace.GetMerchantReputationDisplayCategory(order, { displayCategory =
 assert(namespace.GetMerchantReputationDisplayCategory(order, { displayCategory = "orders_deliver",
     delivery = { state = "unknown", immediateCount = 1 } }) == "orders_prepare",
     "unconfirmed eligibility never appears as ready to deliver")
+assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", namespace)
+for _, itemID in ipairs({ 248765, 248775, 248776, 248777 }) do
+    local sealedRecord = namespace.GetMerchantReputationRecord(itemID)
+    assert(sealedRecord and namespace.GetMerchantReputationDisplayCategory(sealedRecord, {}) == "crates_deliver",
+        "every individually confirmed sealed crate variant is routed to delivery, never fill")
+end
 
 function CreateFrame()
     local frame = {}

@@ -296,6 +296,8 @@ local function initialize()
 
     if not campfireTabButton then
         campfireTabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplateWrapper")
+        campfireTabButton.iconTexture = "Interface/Icons/Spell_Fire_Fire"
+        if campfireTabButton.Icon then campfireTabButton.Icon:SetTexture(campfireTabButton.iconTexture) end
         campfireTabButton:SetChecked(false)
         campfireTabButton.tooltipText = "Feu de camp"
         campfireTabButton.OnClick = function(button)

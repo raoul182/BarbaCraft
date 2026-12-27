@@ -1,5 +1,13 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.23
+
+- Deux options d’apprentissage ajoutées au menu Filtrer natif après son assemblage Camelot; préférences enregistrées par personnage, métier, ligne et onglet, et réappliquées après le reset de fournisseur de données.
+- Onglet Feu de camp étendu à 38 entrées candidates réparties sur les douze métiers; les rangs documentés sont triés du plus avancé au plus élémentaire. Le catalogue numérique de recettes reste issu de Forever 1.60.1.71346 et demande confirmation dans le client 71619.
+- Correction de l’icône latérale du Feu de camp et du texte de provenance dupliqué. Les états appris, non appris et inconnus restent distincts.
+- Catégories marchandes vides masquées et en-têtes à hauteur adaptée. Quatre identifiants de caisses scellées confirmés sont livrables sans calcul de remplissage; récupération en banque indiquée quand vérifiée.
+- La Ceinture de l’étoile différencie une recette explicitement non apprise d’une réponse API indisponible. 32 suites Lua et contrôles d’empaquetage réussis; tests en jeu et Lua Taint restent à confirmer.
+
 # 0.5.0-alpha13-dev.22.1
 
 - Correctif d’empaquetage uniquement : l’archive inclut maintenant `BarbaCraft.toc`, tous ses fichiers référencés et les ressources requises. Le test obligatoire du paquet vérifie la structure, les versions et les empreintes; aucune fonctionnalité de l’addon ne change.

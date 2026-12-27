@@ -4,6 +4,7 @@ local MAX_BRANCHES = 256
 local MAX_DEPTH = 24
 local recipesByOutput = {}
 local observedRecipeIDs = {}
+local recipeObservationState = {}
 local solveItem
 
 local function validInteger(value, minimum)
@@ -254,6 +255,9 @@ function NS.GetMerchantPreparationCount(record, ownedCount, bags, bank)
     if proven > 0 then return proven end
     if type(record.requestedRecipe) == "table" and validInteger(record.requestedRecipe.recipeID, 1) and
         not observedRecipeIDs[record.requestedRecipe.recipeID] then
+        local state = recipeObservationState[record.requestedRecipe.recipeID]
+        if state == "unlearned" then return nil, "recipe_unlearned" end
+        if state == "unavailable" then return nil, "recipe_data_unavailable" end
         return nil, "recipe_knowledge"
     end
     return nil, "components"
@@ -271,20 +275,31 @@ function NS.RegisterMerchantKnownRecipe(recipe)
     list[#list + 1] = recipe
     recipesByOutput[recipe.outputItemID] = list
     observedRecipeIDs[recipe.recipeID] = true
+    recipeObservationState[recipe.recipeID] = "learned"
     return true
 end
 
 -- Learn only from recipe rows actually exposed by the client, and only when
 -- every required field is present. This catalog is intentionally incomplete.
 function NS.ObserveMerchantRecipe(recipeID)
-    if not validInteger(recipeID, 1) or observedRecipeIDs[recipeID] or not C_TradeSkillUI or
-        type(C_TradeSkillUI.GetRecipeInfo) ~= "function" or type(C_TradeSkillUI.GetRecipeSchematic) ~= "function" then return false end
+    if not validInteger(recipeID, 1) or observedRecipeIDs[recipeID] then return false end
+    if not C_TradeSkillUI or type(C_TradeSkillUI.GetRecipeInfo) ~= "function" or
+        type(C_TradeSkillUI.GetRecipeSchematic) ~= "function" then
+        recipeObservationState[recipeID] = "unavailable"
+        return false
+    end
     local infoOK, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
     if not infoOK then
+        recipeObservationState[recipeID] = "unavailable"
         if NS.ReportIssue then NS.ReportIssue("merchant-recipe-info", "Les informations d'une recette observée sont indisponibles") end
         return false
     end
-    if type(info) ~= "table" or (info.learned ~= true and info.isLearned ~= true) then return false end
+    if type(info) ~= "table" then recipeObservationState[recipeID] = "unavailable"; return false end
+    local learned = info.learned
+    if learned == nil then learned = info.isLearned end
+    if learned == false then recipeObservationState[recipeID] = "unlearned"; return false end
+    if learned ~= true then recipeObservationState[recipeID] = "indeterminate"; return false end
+    recipeObservationState[recipeID] = "unavailable"
     local schematicOK, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
     if not schematicOK then
         if NS.ReportIssue then NS.ReportIssue("merchant-recipe-schematic", "Le schéma d'une recette observée est indisponible") end
@@ -310,6 +325,10 @@ function NS.ObserveMerchantRecipe(recipeID)
         requirements = requirements, learned = true, verified = true,
         provenance = "observed learned Forever profession recipe row and complete schematic",
     })
+end
+
+function NS.GetMerchantRecipeObservationState(recipeID)
+    return recipeObservationState[recipeID]
 end
 
 function NS.GetObservedMerchantRecipeCount()

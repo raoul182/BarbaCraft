@@ -200,4 +200,27 @@ assert(namespace.RegisterMerchantKnownRecipe({
     },
 }))
 assert(preparations(belt, 1, beltStock, {}) == 1)
+local isolated = {}
+assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", isolated)
+C_TradeSkillUI = {
+    GetRecipeInfo = function(recipeID)
+        if recipeID == 3864 then return { learned = false } end
+        return nil
+    end,
+    GetRecipeSchematic = function() return {} end,
+}
+assert(loadfile("MerchantReputationCrafting.lua"))("BarbaCraft", isolated)
+local isolatedBelt = isolated.GetMerchantReputationRecord(264109)
+assert(not isolated.ObserveMerchantRecipe(3864), "an explicit Forever learned=false result is retained as unlearned")
+local beltUnlearnedCount, beltUnlearnedReason = isolated.GetMerchantPreparationCount(isolatedBelt, 1, beltStock, {})
+assert(beltUnlearnedCount == nil and beltUnlearnedReason == "recipe_unlearned" and
+    isolated.GetMerchantRecipeObservationState(3864) == "unlearned",
+    "the Star Belt distinguishes an explicitly unlearned recipe from unavailable recipe data")
+C_TradeSkillUI = {
+    GetRecipeInfo = function() error("temporary API failure") end,
+    GetRecipeSchematic = function() return {} end,
+}
+assert(not isolated.ObserveMerchantRecipe(3865) and
+    isolated.GetMerchantRecipeObservationState(3865) == "unavailable",
+    "a failed recipe API observation is not mislabeled as unlearned")
 print("TestMerchantReputationCrafting.lua: all assertions passed")

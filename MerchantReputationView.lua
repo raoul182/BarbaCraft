@@ -52,7 +52,13 @@ local function unknownPreparationLabel(entry)
         return "indéterminées (composants requis non confirmés)"
     end
     if entry.preparationReason == "recipe_knowledge" then
-        return "indéterminées (recette non confirmée comme apprise dans le client)"
+        return "non vérifiables (recette non observée dans le client)"
+    end
+    if entry.preparationReason == "recipe_unlearned" then
+        return "aucune (recette non apprise)"
+    end
+    if entry.preparationReason == "recipe_data_unavailable" then
+        return "non vérifiables (données de recette indisponibles)"
     end
     if entry.preparationReason == "components" then
         return "indéterminées (composants ou fabrication intermédiaire non confirmés)"
@@ -831,39 +837,52 @@ function View:RefreshList()
         { key = "orders_deliver", label = "Commissions d’artisan à livrer" },
     }
     for _, category in ipairs(categories) do
+        local matchingEntries = {}
+        for _, entry in ipairs(self.entries or {}) do
+            local record = entry.record
+            local name = entry.name or (record and NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or (record and record.name) or ""
+            if displayCategory(entry) == category.key and string.find(string.lower(name), query, 1, true) then
+                matchingEntries[#matchingEntries + 1] = entry
+            end
+        end
         local header = self.headers[category.key]
-        if not header then
-            header = CreateFrame("Button", nil, self.listContent, "ProfessionsRecipeListCategoryTemplate")
-            self.headers[category.key] = trackBlock(self, header)
-            -- The native category also reserves a skill-rank bar. These
-            -- merchant groups have no profession rank, so retain its native
-            -- frame and interaction styling but keep that unrelated bar hidden.
-            if header.RankBar then header.RankBar:Hide() end
-            header:SetScript("OnClick", function()
-                self.collapsed[category.key] = not self.collapsed[category.key]
-                self:RefreshList()
-            end)
+        if #matchingEntries == 0 then
+            if header then header:Hide() end
         else
-            trackBlock(self, header)
-        end
-        header:Show()
-        header:ClearAllPoints()
-        header:SetHeight(25)
-        header:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 0, y)
-        header:SetPoint("RIGHT", self.listContent, "RIGHT", 0, 0)
-        header.ButtonText:SetText(category.label)
-        if header.SetTitleColor and NORMAL_FONT_COLOR then
-            header:SetTitleColor(false, NORMAL_FONT_COLOR)
-        end
-        header.CollapseButton:UpdateCollapsedState(self.collapsed[category.key])
-        y = y - 26
+            if not header then
+                header = CreateFrame("Button", nil, self.listContent, "ProfessionsRecipeListCategoryTemplate")
+                self.headers[category.key] = trackBlock(self, header)
+                -- The native category also reserves a skill-rank bar. These
+                -- merchant groups have no profession rank, so retain its native
+                -- frame and interaction styling but keep that unrelated bar hidden.
+                if header.RankBar then header.RankBar:Hide() end
+                header:SetScript("OnClick", function()
+                    self.collapsed[category.key] = not self.collapsed[category.key]
+                    self:RefreshList()
+                end)
+            else
+                trackBlock(self, header)
+            end
+            header:Show()
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 0, y)
+            header:SetPoint("RIGHT", self.listContent, "RIGHT", 0, 0)
+            header.ButtonText:SetText(category.label)
+            if header.ButtonText.SetWordWrap then header.ButtonText:SetWordWrap(true) end
+            if header.ButtonText.SetWidth then header.ButtonText:SetWidth(math.max(1, self.listContent:GetWidth() - 34)) end
+            local titleHeight = header.ButtonText.GetStringHeight and header.ButtonText:GetStringHeight() or 18
+            local headerHeight = math.max(25, titleHeight + 8)
+            header:SetHeight(headerHeight)
+            if header.SetTitleColor and NORMAL_FONT_COLOR then
+                header:SetTitleColor(false, NORMAL_FONT_COLOR)
+            end
+            header.CollapseButton:UpdateCollapsedState(self.collapsed[category.key])
+            y = y - headerHeight - 1
 
-        if not self.collapsed[category.key] then
-            for _, entry in ipairs(self.entries or {}) do
-                local record = entry.record
-                local recordCategory = displayCategory(entry)
-                local name = entry.name or (record and NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or (record and record.name) or ""
-                if recordCategory == category.key and string.find(string.lower(name), query, 1, true) then
+            if not self.collapsed[category.key] then
+                for _, entry in ipairs(matchingEntries) do
+                    local record = entry.record
+                    local name = entry.name or (record and NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or (record and record.name) or ""
                     local row = rowButton(self, #self.rows + 1)
                     self.rows[#self.rows + 1] = row
                     row:ClearAllPoints()
@@ -980,7 +999,7 @@ function View:RefreshDetails()
                 if entry.deliveryFromBank then lines[#lines + 1] = "À récupérer en banque" end
             elseif record.deliveryMode ~= "sealed_crate" then
                 local count = entry.preparationCount
-                local observed = count == nil and "inconnues" or tostring(count)
+                local observed = count == nil and unknownPreparationLabel(entry) or tostring(count)
                 if count and count > 0 and (entry.bankUnknown or entry.bagsUnknown or isOrder and count < entry.ownedKnown) then
                     observed = "au moins " .. observed
                 end
@@ -999,9 +1018,13 @@ function View:RefreshDetails()
                 analysisNotes[#analysisNotes + 1] = "Le contenu des sacs n’est pas actualisé."
             end
             if record.deliveryMode == "sealed_crate" then
-                local eligibility = record.deliveryRestrictionsVerified == true and delivery.state or "unknown"
-                deliveryLines[#deliveryLines + 1] = "Éligibilité : " ..
-                    ((COLOR[eligibility] or COLOR.unknown) .. (STATE_LABEL[eligibility] or STATE_LABEL.unknown) .. "|r")
+                -- A verified sealed crate is already filled. Its fill requirements
+                -- are intentionally not rendered as preparation or eligibility data.
+                if selectedEntry and type(selectedEntry.bankCount) == "number" and selectedEntry.bankCount > 0 and
+                    (selectedEntry.bagCount or 0) < (selectedEntry.ownedKnown or 0) then
+                    lines[#lines + 1] = "À récupérer en banque : " .. tostring(math.min(selectedEntry.bankCount,
+                        (selectedEntry.ownedKnown or 0) - (selectedEntry.bagCount or 0)))
+                end
             elseif delivery.state ~= "unknown" or not isOrder then
                 deliveryLines[#deliveryLines + 1] = (COLOR[delivery.state] or COLOR.unknown) ..
                     (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"

@@ -239,14 +239,33 @@ view:Show()
 assert(view.frame.shown, "the BarbaCraft page appears")
 view:Hide()
 assert(not view.frame.shown, "the BarbaCraft page hides")
+assert(#view.rows == 0 and view.detailBody.text:find("Banque non vérifiée.", 1, true),
+    "unknown bank stock appears on the right while categories are empty")
+assert(not (view.headers.orders_prepare and view.headers.orders_prepare:IsShown()) and
+    not (view.headers.orders_deliver and view.headers.orders_deliver:IsShown()) and
+    not (view.headers.crates_fill and view.headers.crates_fill:IsShown()) and
+    not (view.headers.crates_deliver and view.headers.crates_deliver:IsShown()),
+    "empty merchant categories remain hidden")
+view:SetEntries({
+    { record = { itemID = 601, name = "Caisse à remplir", category = "crates", verified = true }, name = "Caisse à remplir", ownedKnown = 1,
+        displayCategory = "crates_fill", delivery = { state = "unknown" } },
+    { record = { itemID = 602, name = "Caisse scellée", category = "crates", verified = true, deliveryMode = "sealed_crate", filledState = "sealed", filledStateVerified = true }, name = "Caisse scellée", ownedKnown = 1,
+        displayCategory = "crates_deliver", delivery = { state = "immediate", immediateCount = 1 } },
+    { record = { itemID = 603, name = "Commission à réaliser", category = "orders", verified = true }, name = "Commission à réaliser", ownedKnown = 1,
+        displayCategory = "orders_prepare", delivery = { state = "unknown" } },
+    { record = { itemID = 604, name = "Commission à livrer", category = "orders", verified = true }, name = "Commission à livrer", ownedKnown = 1,
+        displayCategory = "orders_deliver", delivery = { state = "immediate", immediateCount = 1 } },
+}, {}, {})
 assert(view.headers.orders_prepare and view.headers.orders_deliver and view.headers.crates_fill and view.headers.crates_deliver,
-    "the four requested collapsible merchant categories are created")
+    "the four requested collapsible merchant categories are created when they have entries")
 assert(view.headers.crates_fill.ButtonText.text == "Caisses détournées à remplir" and
     view.headers.crates_deliver.ButtonText.text == "Caisses scellées à livrer" and
     view.headers.orders_prepare.ButtonText.text == "Commissions d’artisan à réaliser" and
     view.headers.orders_deliver.ButtonText.text == "Commissions d’artisan à livrer",
     "merchant categories use the requested exact order and labels")
-assert(#view.rows == 0 and view.detailBody.text:find("Banque non vérifiée.", 1, true), "unknown bank stock appears on the right")
+assert(#view.rows == 4 and view.headers.orders_prepare:IsShown() and view.headers.orders_deliver:IsShown() and
+    view.headers.crates_fill:IsShown() and view.headers.crates_deliver:IsShown(),
+    "all nonempty merchant categories remain visible")
 view:SetEntries({}, {}, {})
 assert(#view.rows == 0 and not view.detailBody.text:find("Banque non vérifiée.", 1, true),
     "confirmed empty categories need no placeholder")
@@ -255,12 +274,27 @@ assert(view.headers.orders_prepare.template == "ProfessionsRecipeListCategoryTem
     view.headers.orders_prepare.titleColor == NORMAL_FONT_COLOR and view.headers.orders_prepare.CollapseButton.collapsed == false and
     not view.headers.orders_prepare.RankBar.shown,
     "merchant categories reuse the native profession category visual and neutral title color")
+assert(view.headers.orders_prepare:GetHeight() >= 25 and view.headers.orders_prepare.ButtonText.wordWrap == true,
+    "merchant category headers support wrapped titles and allocate their measured height")
 assert(view.detailHeader.points[1][4] == 28 and view.detailHeader.points[1][5] == -33 and
     view.detailTitle.points[1][1] == "TOPLEFT" and view.detailTitle.points[1][4] == 14 and
     view.detailTitle.points[1][5] == 0 and #view.detailTitle.points == 2,
     "detail icon and output title follow native schematic-form anchors and use the available width")
 assert(view.detailBody.text:find("Choisissez une commission ou une caisse", 1, true),
     "the empty detail pane gives a short player-facing prompt")
+local beltRecord = { itemID = 4329, name = "Ceinture de l’étoile", category = "orders", verified = true,
+    requirementsVerified = true, requirements = { { alternatives = { { { itemID = 3864, quantity = 1 } } } } },
+    requestedRecipe = { recipeID = 3864 } }
+view:SetEntries({ { record = beltRecord, name = beltRecord.name, ownedKnown = 1,
+    preparationReason = "recipe_unlearned", delivery = { state = "unknown" } } }, { [4329] = 1 }, {})
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.detailBody.text:find("Préparations possibles : aucune %(recette non apprise%)"),
+    "an explicitly unlearned Star Belt recipe gets a short and distinct player-facing explanation")
+view:SetEntries({ { record = beltRecord, name = beltRecord.name, ownedKnown = 1,
+    preparationReason = "recipe_data_unavailable", delivery = { state = "unknown" } } }, { [4329] = 1 }, {})
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.detailBody.text:find("non vérifiables %(données de recette indisponibles%)"),
+    "an unavailable recipe response is not described as an unlearned recipe")
 local envelope = { itemID = 262888, name = "Commission de compagnon scellée", category = "orders", sealedEnvelope = true }
 view:SetEntries({ { record = envelope, name = envelope.name, ownedKnown = 1,
     displayCategory = "orders_prepare", delivery = { state = "unknown" } } }, { [262888] = 1 }, {})
@@ -389,9 +423,11 @@ assert(view.selectedItemID == 248777 and view.selectedEntry == nil,
 view:SetEntries({}, {}, {})
 assert(view.selectedItemID == nil and view.selected == nil and view.selectedEntry == nil,
     "the final item copy clears selection after both inventory sources prove zero")
+local preservedListOffset = view.scroll:GetVerticalScroll()
 view:SetEntries({ movedBackEntry }, { [123] = 0 }, { [123] = 1 })
 local detailMaximum = math.max(0, view.detailContent:GetHeight() - view.detailScroll:GetHeight())
-assert(view.scroll:GetVerticalScroll() == 12 and view.detailScroll:GetVerticalScroll() == math.min(9, detailMaximum),
+assert(view.scroll:GetVerticalScroll() == math.min(preservedListOffset, math.max(0, view.listContent:GetHeight() - view.scroll:GetHeight())) and
+    view.detailScroll:GetVerticalScroll() == math.min(9, detailMaximum),
     "inventory refresh retains scroll offsets and clamps a shortened detail pane to its valid range")
 view.rows[1].scripts.OnEnter(view.rows[1])
 assert(GameTooltip.itemID == 123 and GameTooltip:GetOwner() == view.rows[1],
@@ -400,6 +436,9 @@ assert(view.rows[1].Count.text:find("[1]", 1, true), "a proved material count ap
 view.search:SetText("aucun résultat")
 view:RefreshList()
 assert(view.selected == nil and view.selectedEntry == nil, "filtering out a selected record clears stale selection")
+assert(not view.headers.orders_prepare:IsShown() and not view.headers.orders_deliver:IsShown() and
+    not view.headers.crates_fill:IsShown() and not view.headers.crates_deliver:IsShown(),
+    "search results with no entries hide all category headers")
 assert(view.detailTitle.text == "Détails", "detail pane returns to its neutral state after filtering")
 view.search:SetText("")
 local accentedRecord = { itemID = 126, name = "Commission d'artisan : élixir de test", category = "orders", verified = true }
@@ -517,12 +556,21 @@ assert(view.detailLabels[2].text:find("représentant commercial de votre faction
     "sealed crate details name the faction trade representative as recipient")
 assert(#view.componentRows == 0 and not view.itemTooltipRowPool[1].shown,
     "sealed crates suppress both requirement rows and optional crafting plans")
-assert(detailContains("Éligibilité :") and detailContains("Conditions non établies"),
-    "filled state and turn-in eligibility are shown separately")
+assert(not detailContains("Éligibilité :") and not detailContains("Conditions non établies") and
+    not view.detailBody.text:find("Préparations possibles", 1, true),
+    "verified sealed crates suppress unknown eligibility and preparation diagnostics")
 assert(detailContains("représentant commercial de votre faction"),
     "the faction-neutral recipient is shown without inventing a faction-specific NPC")
 assert(view:NavigateToItem(248776) and view.selectedItemID == 248776,
     "an Alt-click destination can select a possessed crate in the merchant tab")
+local bankSealed = { record = sealed, name = sealed.name, ownedKnown = 2, bagCount = 1, bankCount = 1,
+    delivery = { state = "immediate", immediateCount = 1 } }
+view:SetEntries({ bankSealed }, { [248776] = 1 }, { [248776] = 1 })
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.detailBody.text:find("À récupérer en banque : 1", 1, true),
+    "sealed crate detail shows only the verified number that must be retrieved from the bank")
+assert(not detailContains("Composants nécessaires") and not detailContains("alternatives de remplissage"),
+    "bank retrieval does not reintroduce crate fill requirements")
 
 view:SetEntries({ {
     record = record, name = record.name, ownedKnown = 2, ownedUncertain = true,
