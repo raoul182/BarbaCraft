@@ -2,6 +2,7 @@ local _, NS = ...
 
 local driver = CreateFrame("Frame")
 local tabButton
+local campfireTabButton
 local hookedFrames = setmetatable({}, { __mode = "k" })
 local lifecycleCallbacksInstalled = false
 local MERCHANT_FAVOR_CURRENCY_ID = 3402
@@ -51,6 +52,54 @@ local function getCounts()
     local bags = NS.GetCarriedItemCounts and NS.GetCarriedItemCounts() or nil
     local bank = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts() or nil
     return bags, bank
+end
+
+function NS.AllocateMerchantDeliveryStock(entries, bags, bank)
+    local remaining = {}
+    local ordered = {}
+    for _, entry in ipairs(entries or {}) do ordered[#ordered + 1] = entry end
+    table.sort(ordered, function(a, b)
+        local left = a.record and a.record.itemID or 0
+        local right = b.record and b.record.itemID or 0
+        return left < right
+    end)
+    for _, entry in ipairs(ordered) do
+        local record = entry.record
+        if record and record.category == "orders" and record.sealedEnvelope ~= true and
+            record.requirementsVerified == true and record.deliveryRestrictionsVerified == true and
+            type(record.requirements) == "table" and #record.requirements == 1 then
+            local group = record.requirements[1]
+            local alternatives = group and group.alternatives
+            local bundle = type(alternatives) == "table" and #alternatives == 1 and alternatives[1] or nil
+            local component = type(bundle) == "table" and #bundle == 1 and bundle[1] or nil
+            if type(component) == "table" and type(component.itemID) == "number" and
+                type(component.quantity) == "number" and component.quantity > 0 then
+                local itemID = component.itemID
+                if remaining[itemID] == nil then
+                    remaining[itemID] = (type(bags) == "table" and (bags[itemID] or 0) or 0) +
+                        (type(bank) == "table" and (bank[itemID] or 0) or 0)
+                end
+                local availableOrders = math.floor(remaining[itemID] / component.quantity)
+                local count = math.min(availableOrders, record.deliveryCap or availableOrders)
+                if entry.delivery and entry.delivery.state == "immediate" and count > 0 then
+                    entry.delivery.immediateCount = math.min(entry.delivery.immediateCount or count, count)
+                    entry.displayCategory = "orders_deliver"
+                    local requiredNow = component.quantity * entry.delivery.immediateCount
+                    local inBags = type(bags) == "table" and (bags[itemID] or 0) or 0
+                    local inBank = type(bank) == "table" and (bank[itemID] or 0) or 0
+                    entry.deliveryFromBank = inBags < requiredNow and inBags + inBank >= requiredNow
+                    remaining[itemID] = remaining[itemID] - entry.delivery.immediateCount * component.quantity
+                else
+                    entry.displayCategory = "orders_prepare"
+                end
+            else
+                entry.displayCategory = "orders_prepare"
+            end
+        elseif record and record.category == "orders" then
+            entry.displayCategory = "orders_prepare"
+        end
+    end
+    return entries
 end
 
 function NS.BuildMerchantReputationOwnedEntries(bags, bank)
@@ -110,6 +159,14 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
             end
         end
     end
+    -- Reserve immediately deliverable inventory across commissions in a
+    -- stable item-ID order. This prevents one stack from making two different
+    -- commission rows look ready at the same time.
+    NS.AllocateMerchantDeliveryStock(entries, bags, bank)
+    for _, entry in ipairs(entries) do
+        local record = entry.record
+        entry.displayCategory = NS.GetMerchantReputationDisplayCategory(record, entry)
+    end
     return entries
 end
 
@@ -147,7 +204,7 @@ local function queueRefresh(delay)
 end
 
 local function updateTabAnchor(frame)
-    if not tabButton or not frame or type(frame.rightProfessionTabs) ~= "table" then return end
+    if not frame or type(frame.rightProfessionTabs) ~= "table" then return end
     local anchor = frame.ProfessionsOverviewTab
     for _, professionTab in ipairs(frame.rightProfessionTabs) do
         if professionTab and professionTab.IsShown and professionTab:IsShown() then
@@ -155,9 +212,17 @@ local function updateTabAnchor(frame)
         end
     end
     if not anchor then return end
-    tabButton:ClearAllPoints()
-    tabButton:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-    tabButton:Show()
+    if campfireTabButton then
+        campfireTabButton:ClearAllPoints()
+        campfireTabButton:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+        campfireTabButton:Show()
+        anchor = campfireTabButton
+    end
+    if tabButton then
+        tabButton:ClearAllPoints()
+        tabButton:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+        tabButton:Show()
+    end
 end
 
 local function restoreNativeHeader(frame)
@@ -183,6 +248,15 @@ end
 
 local function hidePage(restoreCraftingPage)
     local frame = ProfessionsFrame
+    local campfire = NS.CampfireView
+    if campfire and campfire:IsShown() then
+        campfire:Hide()
+        if restoreCraftingPage and frame and frame.CraftingPage and
+            not (frame.BookPage and frame.BookPage:IsShown()) and frame.selectedSkillLine then
+            frame.CraftingPage:Show()
+        end
+        restoreNativeHeader(frame)
+    end
     local view = NS.MerchantReputationView
     if view and view:IsShown() then
         view:Hide()
@@ -218,6 +292,29 @@ local function initialize()
 
     local panel = view.Create(frame)
     if not panel then return false end
+    if NS.CampfireView and NS.CampfireView.Create then NS.CampfireView.Create(frame) end
+
+    if not campfireTabButton then
+        campfireTabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplateWrapper")
+        campfireTabButton:SetChecked(false)
+        campfireTabButton.tooltipText = "Feu de camp"
+        campfireTabButton.OnClick = function(button)
+            if button.IsEnabled and not button:IsEnabled() then return end
+            if frame.BookPage and frame.BookPage.IsShown and frame.BookPage:IsShown() then frame.BookPage:Hide() end
+            if frame.CraftingPage and frame.CraftingPage.IsShown then frame.CraftingPage:Hide() end
+            if view:IsShown() then view:Hide() end
+            if frame.ProfessionsOverviewTab and frame.ProfessionsOverviewTab.SetChecked then
+                frame.ProfessionsOverviewTab:SetChecked(false)
+            end
+            for _, professionTab in ipairs(frame.rightProfessionTabs or {}) do
+                if professionTab.SetChecked then professionTab:SetChecked(false) end
+            end
+            if frame.SetTitle then frame:SetTitle("Feu de camp") end
+            if frame.SetPortraitToAsset then frame:SetPortraitToAsset("Interface\\Icons\\Spell_Fire_Fire") end
+            NS.CampfireView:Show()
+        end
+        if NS.CampfireView then NS.CampfireView:SetTabButton(campfireTabButton) end
+    end
 
     if not tabButton then
         tabButton = CreateFrame("Frame", nil, frame, "ProfessionsFrameRightTabTemplateWrapper")
@@ -228,6 +325,7 @@ local function initialize()
             if button.IsEnabled and not button:IsEnabled() then return end
             if frame.BookPage and frame.BookPage.IsShown and frame.BookPage:IsShown() then frame.BookPage:Hide() end
             if frame.CraftingPage and frame.CraftingPage.IsShown then frame.CraftingPage:Hide() end
+            if NS.CampfireView and NS.CampfireView:IsShown() then NS.CampfireView:Hide() end
             if frame.ProfessionsOverviewTab and frame.ProfessionsOverviewTab.SetChecked then
                 frame.ProfessionsOverviewTab:SetChecked(false)
             end
@@ -329,6 +427,10 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
         event == "SKILL_LINES_CHANGED" or event == "PLAYER_LOGIN" or event == "UNIT_FACTION" or
         event == "ADDON_LOADED") then
         syncMerchantHeader(frame)
+    end
+    if NS.CampfireView and NS.CampfireView:IsShown() then
+        syncMerchantHeader(frame)
+        if NS.CampfireView.Refresh then NS.CampfireView:Refresh() end
     end
     if NS.MerchantReputationView and NS.MerchantReputationView:IsShown() then
         syncMerchantHeader(frame)

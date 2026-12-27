@@ -32,7 +32,17 @@ local function makeRow()
         return { data = { recipeInfo = { recipeID = 123 } } }
     end
     function row:GetWidth() return 300 end
-    function row:CreateTexture() error("recipe rows must not create BarbaCraft source icons") end
+    function row:CreateTexture()
+        local texture = { shown = false }
+        function texture:SetColorTexture(...) self.color = { ... } end
+        function texture:SetHeight(value) self.height = value end
+        function texture:ClearAllPoints() self.points = {} end
+        function texture:SetPoint(...) self.points = { ... } end
+        function texture:SetWidth(value) self.width = value end
+        function texture:Show() self.shown = true end
+        function texture:Hide() self.shown = false end
+        return texture
+    end
     function row:SetCraftableCount()
         self.Count:SetText(" [?] ")
         self.Count:Show()
@@ -45,6 +55,13 @@ namespace.RefreshRecipeRow(row, { [4234] = 3 })
 assert(row.Count.visible, "recipe potential count is shown")
 assert(row.Count.text == " [3] ", "list displays only the total potential craft count")
 assert(row.__BarbaCraftSourceSlots == nil, "list no longer creates BarbaCraft bag/bank/vendor icons")
+row.learned = false
+namespace.RefreshRecipeRow(row, nil, false)
+assert(row.__BarbaCraftStrikeLine and row.__BarbaCraftStrikeLine.shown,
+    "known-unlearned recipe rows receive a horizontal strike line")
+row.learned = true
+namespace.RefreshRecipeRow(row, nil, false)
+assert(not row.__BarbaCraftStrikeLine.shown, "row recycling hides the line for a learned recipe")
 
 namespace.GetBankSnapshotStatus = function() return { state = "remembered", verifiedAt = 1700000000 } end
 namespace.GetCarriedItemCounts = function() return { [4234] = 1 } end

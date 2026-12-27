@@ -47,6 +47,21 @@ records[248549] = {
     verification = "Range candidate; this individual item ID and state need validation",
     source = "Forever 1.60.1 item data; Wowhead Forever cross-check",
 }
+-- Sealed commission envelopes are known item identities, but their contents
+-- are intentionally unknown until the player opens one in the inventory.
+for _, itemID in ipairs({ 262888, 262889, 262890 }) do
+    records[itemID] = {
+        itemID = itemID,
+        category = "orders",
+        variant = "sealed_commission_envelope",
+        verified = false,
+        candidate = true,
+        sealedEnvelope = true,
+        source = "Identifiant et désignation fournis dans le brief dev.22; non recoupés dans les sources locales du build",
+        requirementsVerified = false,
+        deliveryRestrictionsVerified = false,
+    }
+end
 
 local individuallyVerified = {
     [248682] = {

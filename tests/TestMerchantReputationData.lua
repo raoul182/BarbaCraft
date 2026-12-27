@@ -8,11 +8,17 @@ assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", namespace)
 local data = namespace.MerchantReputationData
 assert(data.verifiedForBuild == "1.60.1.71346")
 assert(data.catalogVerified == false and data.hasUnverifiedCandidates == true)
-assert(#namespace.GetMerchantReputationRecords() == 196,
-    "candidate index includes 30 typed crates, 15 sealed crate variants, 150 writs and one generic crate")
+assert(#namespace.GetMerchantReputationRecords() == 199,
+    "candidate index includes the 196 prior records and three sealed commission envelopes")
 local verified, candidates = namespace.GetMerchantReputationVerificationCounts()
-assert(verified == 25 and candidates == 171,
+assert(verified == 25 and candidates == 174,
     "individual validation counts are kept separate from range-only candidates")
+for _, itemID in ipairs({ 262888, 262889, 262890 }) do
+    local envelope = namespace.GetMerchantReputationRecord(itemID)
+    assert(envelope and envelope.sealedEnvelope and envelope.candidate == true and envelope.verified == false and envelope.requirementsVerified == false and
+        envelope.deliveryRestrictionsVerified == false,
+        "sealed envelopes are recognized without guessing their hidden commission contents")
+end
 local heavyLeatherBallWrit = namespace.GetMerchantReputationRecord(264038)
 assert(heavyLeatherBallWrit and heavyLeatherBallWrit.verified and heavyLeatherBallWrit.questID == 94238 and
     heavyLeatherBallWrit.requirements[1].alternatives[1][1].itemID == 18662,

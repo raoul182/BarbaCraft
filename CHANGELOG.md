@@ -1,5 +1,14 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.22
+
+- Les cases natives Blizzard « techniques connues » et « techniques non apprises » restent les seules cases du menu Filtrer. BarbaCraft mémorise leurs états par personnage, métier et onglet natif; sans préférence, le défaut Forever affiche les deux ensembles.
+- Les recettes non apprises conservent les catégories, l’ordre, la sélection et le texte de provenance fournis par Forever. Une ligne grise est barrée sans remplacer le nom natif; l’état indéterminé n’est jamais présenté comme non appris.
+- Ajout de l’onglet Feu de camp avec navigation volontaire vers la recette native, filtres connus/non appris propres à l’onglet, compteurs et composants existants. La liste est partielle : 13 candidats du catalogue numérique 1.60.1.71346, validés à l’affichage contre les informations de recette du client; aucune chaîne d’amélioration non confirmée n’est affirmée.
+- Réorganisation de l’onglet marchand dans l’ordre demandé : caisses à remplir, caisses scellées à livrer, commissions à réaliser, commissions à livrer. Une pile d’objets ne peut pas rendre plusieurs commissions prêtes simultanément; les objets présents uniquement en banque sont signalés comme à récupérer.
+- Les enveloppes 262888, 262889 et 262890 sont des candidats fournis par le brief, affichés avec une instruction d’ouverture manuelle uniquement lorsqu’ils sont possédés. Leur contenu et leurs conditions restent inconnus; aucune ouverture automatique n’est faite.
+- Banque mémorisée, fournitures, transmogrification expérimentale et surveillance du taint sont conservées. 32 suites Lua réussies; interface, filtres, transferts, fabrication et absence de taint restent à valider dans Forever.
+
 # 0.5.0-alpha13-dev.21
 
 - Collection d’apparences activée par défaut uniquement sur Forever 1.60.1.71619; l’état d’apparence prime sur l’état de source, afin de ne pas signaler comme manquants des objets partageant une apparence acquise. Contrôle du Lua Taint encore requis en jeu.

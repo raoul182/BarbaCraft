@@ -128,6 +128,17 @@ local function listDisplayName(name, category)
     return capitalizeFrenchInitial(name)
 end
 
+local function displayCategory(entry)
+    if type(entry) == "table" and type(entry.displayCategory) == "string" then return entry.displayCategory end
+    local record = type(entry) == "table" and entry.record
+    if not record then return nil end
+    if record.category == "orders" then return record.sealedEnvelope and "orders_prepare" or "orders_prepare" end
+    if record.category == "crates" then
+        return record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and "crates_deliver" or "crates_fill"
+    end
+    return nil
+end
+
 local function createLabel(parent, template, text)
     local label = parent:CreateFontString(nil, "ARTWORK", template or "GameFontNormal")
     label:SetText(text or "")
@@ -302,7 +313,7 @@ local function refreshScroll(scroll, content, offset)
     scroll.bar:SetShown(viewportHeight > 0 and range > 0)
 end
 
-local function renderRequirementRows(view, record, startY, sections)
+local function renderRequirementRows(view, record, startY, sections, suppressRequirements)
     local y, rowIndex, labelIndex = startY, 0, 0
     local function addLabel(text, template, sectionHeading)
         labelIndex = labelIndex + 1
@@ -353,6 +364,7 @@ local function renderRequirementRows(view, record, startY, sections)
         finish()
         return
     end
+    if suppressRequirements then finish(); return end
     if record.requirementsVerified ~= true or type(record.requirements) ~= "table" then
         if record.category == "orders" then
             addLabel("Objet demandé", "GameFontNormal")
@@ -705,7 +717,7 @@ function View.Create(professionsFrame)
     View.detailLabelPool = {}
     View.detailLabels = {}
     View.headers = {}
-    View.collapsed = { orders = false, crates = false }
+    View.collapsed = { crates_fill = false, crates_deliver = false, orders_prepare = false, orders_deliver = false }
     View.entries = {}
     return frame
 end
@@ -813,8 +825,10 @@ function View:RefreshList()
     local y = -5
     local query = self.search and string.lower(self.search:GetText() or "") or ""
     local categories = {
-        { key = "orders", label = "Commissions d'artisans" },
-        { key = "crates", label = "Caisses détournées" },
+        { key = "crates_fill", label = "Caisses détournées à remplir" },
+        { key = "crates_deliver", label = "Caisses scellées à livrer" },
+        { key = "orders_prepare", label = "Commissions d’artisan à réaliser" },
+        { key = "orders_deliver", label = "Commissions d’artisan à livrer" },
     }
     for _, category in ipairs(categories) do
         local header = self.headers[category.key]
@@ -847,7 +861,7 @@ function View:RefreshList()
         if not self.collapsed[category.key] then
             for _, entry in ipairs(self.entries or {}) do
                 local record = entry.record
-                local recordCategory = record and record.category
+                local recordCategory = displayCategory(entry)
                 local name = entry.name or (record and NS.GetMerchantReputationItemName and NS.GetMerchantReputationItemName(record.itemID, record)) or (record and record.name) or ""
                 if recordCategory == category.key and string.find(string.lower(name), query, 1, true) then
                     local row = rowButton(self, #self.rows + 1)
@@ -859,10 +873,10 @@ function View:RefreshList()
                     row.entry = entry
                     row.listOffset = -y
                     if self.selected == record then self.selectedEntry = entry end
-                    local shortName = listDisplayName(name ~= "" and name or ("Objet " .. tostring(record.itemID)), recordCategory)
+                    local shortName = listDisplayName(name ~= "" and name or ("Objet " .. tostring(record.itemID)), record.category)
                     local sealed = record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and
                         record.filledStateVerified == true
-                    local count = sealed and entry.ownedKnown or entry.preparationCount
+                    local count = (sealed or record.sealedEnvelope) and entry.ownedKnown or entry.preparationCount
                     local suffix = type(count) == "number" and count > 0 and (" [%d]"):format(count) or ""
                     row.fullName = name ~= "" and name or shortName
                     row.Count:SetText(suffix)
@@ -936,21 +950,37 @@ function View:RefreshDetails()
     self.detailTitle:SetHeight(math.max(18, titleHeight))
     self.detailHeader.record = record
 
+    if record.sealedEnvelope then
+        self.detailBody:SetText("Ouvrez cette enveloppe dans vos sacs pour découvrir la commission.")
+        self.detailBody:SetHeight(32)
+        self.detailContent:SetHeight(112 + self.detailHeader:GetHeight())
+        self.openEnvelopeItemID = record.itemID
+        return
+    end
+
     local isOrder = record.category == "orders"
     local lines, analysisNotes = {}, {}
     local deliveryLines, rewardLines = {}, {}
+    local selectedEntry = self.selectedEntry
+    local readyToDeliver = displayCategory(selectedEntry) == "orders_deliver"
 
     for _, entry in ipairs(self.entries or {}) do
         if entry.record == record then
             lines[#lines + 1] = "Possédé : " .. tostring(entry.ownedKnown or "?") .. (entry.ownedUncertain and " minimum" or "")
-            if self.bankStatus and self.bankStatus.state == "remembered" and self.bankCounts ~= nil then
-                lines[#lines + 1] = "Banque mémorisée : " ..
-                    (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(self.bankStatus.verifiedAt) or "date inconnue") .. "."
-            end
             local delivery = entry.delivery or { state = "unknown" }
-            if record.deliveryMode ~= "sealed_crate" then
+            if readyToDeliver then
+                local group = type(record.requirements) == "table" and record.requirements[1]
+                local alternatives = group and group.alternatives
+                local bundle = type(alternatives) == "table" and #alternatives == 1 and alternatives[1]
+                local component = type(bundle) == "table" and #bundle == 1 and bundle[1]
+                if component then
+                    lines[#lines + 1] = "Objet à livrer : " .. displayName(component.itemID) .. " × " .. tostring(component.quantity)
+                end
+                lines[#lines + 1] = "À livrer : " .. tostring(delivery.immediateCount or 0)
+                if entry.deliveryFromBank then lines[#lines + 1] = "À récupérer en banque" end
+            elseif record.deliveryMode ~= "sealed_crate" then
                 local count = entry.preparationCount
-                local observed = count == nil and unknownPreparationLabel(entry) or tostring(count)
+                local observed = count == nil and "inconnues" or tostring(count)
                 if count and count > 0 and (entry.bankUnknown or entry.bagsUnknown or isOrder and count < entry.ownedKnown) then
                     observed = "au moins " .. observed
                 end
@@ -997,10 +1027,9 @@ function View:RefreshDetails()
     if record.reputationStatusUnknown then
         analysisNotes[#analysisNotes + 1] = "Gain de réputation inconnu : les sources consultées ne concordent pas."
     end
-    local selectedEntry = self.selectedEntry
     local resourcePlan = selectedEntry and selectedEntry.delivery and selectedEntry.delivery.resourcePlan
     local itemSections = {}
-    if resourcePlan and record.deliveryMode ~= "sealed_crate" then
+    if resourcePlan and record.deliveryMode ~= "sealed_crate" and not readyToDeliver then
         local purchases, crafts = {}, {}
         local purchaseCost, costKnown = 0, true
         for itemID, quantity in pairs(resourcePlan.bought or {}) do
@@ -1042,14 +1071,8 @@ function View:RefreshDetails()
     if record.deliveryNPC then deliveryLines[#deliveryLines + 1] = "Destinataire indiqué : " .. tostring(record.deliveryNPC) end
     if record.deliveryLocation then deliveryLines[#deliveryLines + 1] = "Lieu : " .. tostring(record.deliveryLocation) end
     if isOrder then
-        if not record.reputation then rewardLines[#rewardLines + 1] = "Gain de réputation inconnu" end
-        if not individualRewards and #(individualRewardItems or {}) == 0 and not multiDeliveryRewards and
-            #(multiDeliveryRewardItems or {}) == 0 then rewardLines[#rewardLines + 1] = "Récompenses non confirmées" end
-        if not record.deliveryNPC then deliveryLines[#deliveryLines + 1] = "Destinataire non confirmé" end
-        if not record.deliveryLocation then deliveryLines[#deliveryLines + 1] = "Lieu de livraison non confirmé" end
         if record.itemMustBeInBags then deliveryLines[#deliveryLines + 1] = "La commission doit être dans les sacs." end
-        if record.accessNote then deliveryLines[#deliveryLines + 1] = record.accessNote
-        elseif record.deliveryRestrictionsVerified ~= true then deliveryLines[#deliveryLines + 1] = "Conditions de livraison à confirmer." end
+        if record.accessNote then deliveryLines[#deliveryLines + 1] = record.accessNote end
     end
     local sections = itemSections
     if #deliveryLines > 0 then sections[#sections + 1] = { title = "Livraison", lines = deliveryLines } end
@@ -1063,7 +1086,7 @@ function View:RefreshDetails()
     self.detailBody:SetText(table.concat(lines, "\n"))
     local bodyHeight = self.detailBody.GetStringHeight and self.detailBody:GetStringHeight() or (#lines * 14)
     self.detailBody:SetHeight(math.max(18, bodyHeight))
-    renderRequirementRows(self, record, -45 - self.detailHeader:GetHeight() - self.detailBody:GetHeight(), sections)
+    renderRequirementRows(self, record, -45 - self.detailHeader:GetHeight() - self.detailBody:GetHeight(), sections, readyToDeliver)
 end
 
 function View:NavigateToItem(itemID)
@@ -1077,7 +1100,7 @@ function View:NavigateToItem(itemID)
         end
     end
     if not entry then return false end
-    self.collapsed[entry.record.category] = false
+            self.collapsed[displayCategory(entry) or entry.record.category] = false
     if self.search and self.search.SetText and self.search:GetText() ~= "" then self.search:SetText("") end
     if self.selectedItemID ~= itemID then self.detailScroll:SetVerticalScroll(0) end
     self.selectedItemID = itemID

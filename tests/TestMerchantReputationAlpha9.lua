@@ -31,6 +31,7 @@ CreateFrame = function()
     drivers[#drivers + 1] = frame
     return frame
 end
+assert(loadfile("MerchantCategories.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputation.lua"))("BarbaCraft", namespace)
 local apprenticeEntries = namespace.BuildMerchantReputationOwnedEntries(
     { [248684] = 2, [2589] = 40 }, { [2318] = 20 })

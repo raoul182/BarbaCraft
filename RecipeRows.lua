@@ -2,6 +2,38 @@ local _, NS = ...
 
 local LABEL_PADDING = 10
 
+local function updateUnlearnedDecoration(row)
+    local learned = row and row.learned
+    if type(learned) ~= "boolean" and row and type(row.GetElementData) == "function" then
+        local ok, elementData = pcall(row.GetElementData, row)
+        local recipeInfo = ok and elementData and elementData.data and elementData.data.recipeInfo
+        if recipeInfo and type(recipeInfo.learned) == "boolean" then learned = recipeInfo.learned end
+    end
+    if not row or type(row.CreateTexture) ~= "function" then return false end
+    if not row.__BarbaCraftStrikeLine then
+        local ok, line = pcall(row.CreateTexture, row, nil, "OVERLAY")
+        if ok and line then
+            row.__BarbaCraftStrikeLine = line
+            if line.SetColorTexture then line:SetColorTexture(0.52, 0.52, 0.52, 0.9) end
+            if line.SetHeight then line:SetHeight(1) end
+        end
+    end
+    local line = row.__BarbaCraftStrikeLine
+    if not line then return false end
+    if learned ~= false or not row.Label then
+        if line.Hide then line:Hide() end
+        return true
+    end
+    local textWidth = row.Label.GetStringWidth and row.Label:GetStringWidth() or 0
+    local labelWidth = row.Label.GetWidth and row.Label:GetWidth() or textWidth
+    local width = math.max(1, math.min(textWidth > 0 and textWidth or labelWidth, labelWidth))
+    if line.ClearAllPoints then line:ClearAllPoints() end
+    if line.SetPoint then line:SetPoint("LEFT", row.Label, "LEFT", 0, 0) end
+    if line.SetWidth then line:SetWidth(width) end
+    if line.Show then line:Show() end
+    return true
+end
+
 local function getRecipeID(row)
     if type(row.GetElementData) ~= "function" then return nil end
     local ok, elementData = pcall(row.GetElementData, row)
@@ -58,6 +90,7 @@ local function layoutRow(row)
     local naturalWidth = label:GetStringWidth() or maximumLabelWidth
     if naturalWidth < 1 then naturalWidth = maximumLabelWidth end
     row.Label:SetWidth(math.min(maximumLabelWidth, naturalWidth))
+    updateUnlearnedDecoration(row)
     if NS.LayoutRecipeDemandIndicators then
         pcall(NS.LayoutRecipeDemandIndicators, row)
     end

@@ -239,17 +239,21 @@ view:Show()
 assert(view.frame.shown, "the BarbaCraft page appears")
 view:Hide()
 assert(not view.frame.shown, "the BarbaCraft page hides")
-assert(view.headers.orders and view.headers.crates, "both collapsible categories are created")
-assert(view.headers.orders.ButtonText.text:find("Commissions d'artisans", 1, true), "commission category uses the requested player-facing label")
-assert(view.headers.crates.ButtonText.text:find("Caisses détournées", 1, true), "crate category identifies the diverted crates")
+assert(view.headers.orders_prepare and view.headers.orders_deliver and view.headers.crates_fill and view.headers.crates_deliver,
+    "the four requested collapsible merchant categories are created")
+assert(view.headers.crates_fill.ButtonText.text == "Caisses détournées à remplir" and
+    view.headers.crates_deliver.ButtonText.text == "Caisses scellées à livrer" and
+    view.headers.orders_prepare.ButtonText.text == "Commissions d’artisan à réaliser" and
+    view.headers.orders_deliver.ButtonText.text == "Commissions d’artisan à livrer",
+    "merchant categories use the requested exact order and labels")
 assert(#view.rows == 0 and view.detailBody.text:find("Banque non vérifiée.", 1, true), "unknown bank stock appears on the right")
 view:SetEntries({}, {}, {})
 assert(#view.rows == 0 and not view.detailBody.text:find("Banque non vérifiée.", 1, true),
     "confirmed empty categories need no placeholder")
-assert(view.headers.orders.template == "ProfessionsRecipeListCategoryTemplate" and
-    view.headers.orders.ButtonText.font == "Game15Font_Shadow" and
-    view.headers.orders.titleColor == NORMAL_FONT_COLOR and view.headers.orders.CollapseButton.collapsed == false and
-    not view.headers.orders.RankBar.shown,
+assert(view.headers.orders_prepare.template == "ProfessionsRecipeListCategoryTemplate" and
+    view.headers.orders_prepare.ButtonText.font == "Game15Font_Shadow" and
+    view.headers.orders_prepare.titleColor == NORMAL_FONT_COLOR and view.headers.orders_prepare.CollapseButton.collapsed == false and
+    not view.headers.orders_prepare.RankBar.shown,
     "merchant categories reuse the native profession category visual and neutral title color")
 assert(view.detailHeader.points[1][4] == 28 and view.detailHeader.points[1][5] == -33 and
     view.detailTitle.points[1][1] == "TOPLEFT" and view.detailTitle.points[1][4] == 14 and
@@ -257,6 +261,14 @@ assert(view.detailHeader.points[1][4] == 28 and view.detailHeader.points[1][5] =
     "detail icon and output title follow native schematic-form anchors and use the available width")
 assert(view.detailBody.text:find("Choisissez une commission ou une caisse", 1, true),
     "the empty detail pane gives a short player-facing prompt")
+local envelope = { itemID = 262888, name = "Commission de compagnon scellée", category = "orders", sealedEnvelope = true }
+view:SetEntries({ { record = envelope, name = envelope.name, ownedKnown = 1,
+    displayCategory = "orders_prepare", delivery = { state = "unknown" } } }, { [262888] = 1 }, {})
+assert(view.rows[1].Name.text == "Companion scellée" or view.rows[1].Name.text:find("scellée", 1, true),
+    "a sealed envelope is listed as an item to open without fabricating its hidden order")
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(view.detailBody.text == "Ouvrez cette enveloppe dans vos sacs pour découvrir la commission." and #view.componentRows == 0,
+    "sealed-envelope details give one concise manual-open instruction and no guessed components")
 local record = {
     itemID = 123, name = "Commission d'artisan : Commande test", icon = 1,
     category = "orders", verified = true, requiredLevel = 10,
@@ -398,7 +410,7 @@ view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "unknown" } } }, { [123] = 1 }, {})
 view.search:SetText("Commande test")
 assert(view:NavigateToItem(123), "an owned commission can be opened directly from the component detail window")
-assert(view.selectedItemID == 123 and view.collapsed.orders == false and view.search:GetText() == "",
+assert(view.selectedItemID == 123 and view.collapsed.orders_prepare == false and view.search:GetText() == "",
     "direct commission navigation clears filters, expands orders, and selects the requested item ID")
 assert(view.rows[1] and view.rows[1].record.itemID == 123,
     "direct commission navigation leaves the selected item visible in the list")
@@ -463,9 +475,9 @@ view:RefreshDetails()
 assert(#view.componentRows == 2 and view.componentRows[1].points[1][4] < view.componentRows[2].points[1][4],
     "wide detail panes place independent component rectangles in two columns")
 
-view.headers.orders.scripts.OnClick(view.headers.orders)
+view.headers.orders_prepare.scripts.OnClick(view.headers.orders_prepare)
 assert(view.selected == nil, "collapsing the selected category clears the stale detail selection")
-view.headers.orders.scripts.OnClick(view.headers.orders)
+view.headers.orders_prepare.scripts.OnClick(view.headers.orders_prepare)
 
 local candidate = { itemID = 124, name = "Caisse detournee : Caisse candidate", icon = 1, category = "crates", candidate = true }
 view:SetEntries({ {
