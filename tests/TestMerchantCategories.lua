@@ -18,11 +18,11 @@ assert(count({ category = "crates", requirementsVerified = true },
     { ownedKnown = 3, preparationCount = 3, delivery = { state = "immediate", immediateCount = 3 } }) == nil,
     "materials that could fill an unfilled crate are not described as already-filled crates")
 assert(count(order, { ownedKnown = 3, preparationCount = 3,
-    delivery = { state = "immediate", immediateCount = 2 } }) == 2,
-    "a commission counter reflects only requested objects currently ready")
+    materialReadyCount = 2, delivery = { state = "unknown" } }) == 2,
+    "the commission counter reflects verified requested items on hand, independently of delivery eligibility")
 assert(count(order, { ownedKnown = 3, preparationCount = 3,
-    delivery = { state = "unknown", immediateCount = 2 } }) == nil,
-    "unknown delivery readiness never produces a commission badge")
+    delivery = { state = "immediate", immediateCount = 2 } }) == nil,
+    "a delivery state alone cannot create a material-preparation badge")
 assert(count({ category = "orders", sealedEnvelope = true }, { ownedKnown = 4,
     delivery = { state = "immediate", immediateCount = 4 } }) == nil,
     "an unopened sealed envelope is not mistaken for a ready commission")
@@ -51,6 +51,7 @@ local function commission(itemID)
             requirements = { { alternatives = { { { itemID = 900, quantity = 1 } } } } },
         },
         ownedKnown = 1,
+        materialDemand = { itemID = 900, quantity = 1 },
         delivery = { state = "immediate", immediateCount = 1 },
     }
 end

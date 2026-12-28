@@ -2,10 +2,20 @@
 
 ## Version actuelle
 
-- Développement : `0.5.0-alpha13-dev.24.1`.
-- Branche corrective : `codex-alpha13-dev24.1`, issue du commit publié dev.24 `ec06898277e54fba932bbf3ec7202aca4236d5c3`.
+- Développement : `0.5.0-alpha13-dev.24.2`.
+- Branche corrective : `codex-alpha13-dev24.2`, issue du commit publié dev.24.1 `5269bfcba22bf99e093d2b0133a7bbf3b85d72c6`.
 - Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
-- La dev.24.1 n’est pas installée; la dev.24 reste la version active sur cet ordinateur.
+- La dev.24.2 n’est pas installée; la dev.24.1 reste la version active sur cet ordinateur.
+
+## Travail de la dev.24.2
+
+- Catalogue : les 30 caisses typées 248682–248699 et 248702–248713 sont désormais individuellement vérifiées avec niveaux, lots exclusifs, IDs et quantités. Le lot exact des 15 entrées manquantes est renseigné; les alternatives restent des bundles « OU ».
+- Caisse remplie : tous les IDs scellés 248765–248779 sont traités comme déjà remplis, y compris les variantes communes, inhabituelles, rares et élite. La caisse d'expert peut donc être reconnue quelle que soit sa qualité. Aucune condition de livraison, récompense ou quantité de favor supplémentaire n'est inventée.
+- Correspondance caisse vide → caisse scellée : le rang est conservé et les trois IDs de qualité scellée correspondants sont exposés comme variantes possibles; les sources disponibles ne prouvent pas quelle qualité exacte est générée pour chaque utilisation.
+- Chiffres du catalogue marchand : 199 fiches indexées, 51 vérifiées, 148 candidates; 30/30 caisses vides ont un lot complet. Les 150 relations directes commission→objet sont résolues; 149 aboutissent à une recette unique et une reste ambiguë. La qualité de sortie des caisses n'est pas affirmée.
+- Commissions : le résolveur direct vérifié fournit une demande effective aux calculs de préparation et d'affichage. Les quantités prêtes sont comptées séparément de l'éligibilité, plafonnées au stock de commandes et allouées sans double compte. Les enveloppes non ouvertes restent exclues.
+- Titre : le code Blizzard Forever confirme que `TRADE_SKILL_NAME_UPDATE` lance `ProfessionsMixin:Refresh()`, qui réécrit le titre/portrait. Un post-hook sur `Refresh` resynchronise le header une fois après le cycle natif, seulement pendant l'affichage marchand, sans ticker.
+- Les catégories marchandes demeurent Caisses détournées et Commissions d'artisanat; les calculs bancaires, les autres fonctions et les protections de taint de la base dev.24.1 sont conservés.
 
 ## Travail de la dev.24
 
@@ -19,13 +29,21 @@
 
 ## Validation
 
-- Les 33 suites Lua passent sous LuaJIT compatible Lua 5.1, y compris les tests de résolution sur les données réellement distribuées.
-- Le ZIP local contient 30 fichiers et passe le contrôle du manifeste SHA-256; le TOC, ses 26 références, ses 3 ressources et les versions sont cohérents.
-- La présence des lignes non apprises, les composants visibles dans l’onglet marchand, la stabilité des clics et l’absence de Lua Taint doivent être vérifiées sur Forever. Les tests automatisés ne prouvent pas l’absence de taint client.
+- Les 34 suites Lua passent sous LuaJIT compatible Lua 5.1, dont la couverture complète des 30 caisses et des 15 variantes scellées.
+- Le paquet complet contient 30 fichiers : TOC, ses 26 références et les 3 ressources requises; manifeste SHA-256 et versions sont cohérents.
+- La stabilité réelle du titre, les compteurs en jeu, les noms français en client et l’absence de Lua Taint restent à valider sur Forever. Les tests automatisés ne prouvent pas l’absence de taint client.
 
 - Archive dev.24.1: `dist/BarbaCraft_0.5.0-alpha13-dev.24.1.zip`, SHA-256 `7DA51882264069572E08761DE44D853EFB1E300EC6FA291F392FF3E5E361D0C1`; package local vérifié. Branche `codex-alpha13-dev24.1`, tag `0.5.0-alpha13-dev.24.1` et préversion GitHub publiés avec ZIP et manifeste.
 
 ## Historique
+
+### Dev.24.2
+
+- Ajout de 15 fiches de caisses et validation explicite de tous les résultats scellés.
+- Les préparations et compteurs de commissions utilisent désormais la relation directe vérifiée à la demande; l'éligibilité de remise reste une dimension séparée et l'allocation empêche le double compte.
+- Le post-hook de `ProfessionsMixin:Refresh` corrige l'écrasement natif du titre/portrait après `TRADE_SKILL_NAME_UPDATE` sans rafraîchissement périodique.
+- Ajout de tests de couverture, d'alternatives, de quantités, de caisses scellées, d'allocation de stock et de stabilité du titre.
+- Détails des IDs, sources, lots, variantes scellées et limites : [`docs/ALPHA13_DEV24_2_NOTES.md`](docs/ALPHA13_DEV24_2_NOTES.md).
 
 ### Dev.24.1
 

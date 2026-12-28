@@ -53,7 +53,8 @@ EventRegistry = {
     end,
 }
 hooksecurefunc = function(target, method, callback)
-    target.__postHook = callback
+    target.__postHooks = target.__postHooks or {}
+    target.__postHooks[method] = callback
 end
 TRADE_SKILL_TITLE = "Professions"
 TRADE_SKILLS = "Professions"
@@ -103,6 +104,11 @@ ProfessionsFrame = {
     SetTitleFormatted = function(self, value) self.title = value end,
     SetPortraitToAsset = function(self, value) self.portrait = value end,
     RightTabSelected = function() end,
+    Refresh = function(self)
+        self:SetTitle(self.professionInfo.professionName)
+        self:SetPortraitToAsset(C_TradeSkillUI.GetTradeSkillTexture(self.professionInfo.professionID))
+        if self.__postHooks and self.__postHooks.Refresh then self.__postHooks.Refresh(self) end
+    end,
 }
 
 callbacks["ProfessionsFrame.Show"].callback()
@@ -180,6 +186,9 @@ assert(ProfessionsFrame.title == "Travail du cuir" and ProfessionsFrame.portrait
 createdFrames[1].scripts.OnEvent(createdFrames[1], "TRADE_SKILL_LIST_UPDATE")
 assert(ProfessionsFrame.title == "Travail du cuir" and ProfessionsFrame.portrait == "profession-icon-165",
     "profession list refreshes do not rewrite the native title or portrait")
+ProfessionsFrame:Refresh()
+assert(ProfessionsFrame.title == "Réputation des marchands" and ProfessionsFrame.portrait == favorIcon,
+    "a native profession Refresh can rewrite the header, then the one-shot post-hook restores the selected merchant identity")
 tabButton.OnClick(tabButton)
 assert(ProfessionsFrame.title == "Réputation des marchands" and ProfessionsFrame.portrait == favorIcon,
     "selecting the merchant page changes its title and portrait at the actual page transition")
@@ -187,7 +196,7 @@ assert(not overview.checked and not professionTabs[1].checked, "native side tabs
 
 ProfessionsFrame.selectedSkillLine = 165
 namespace.MerchantReputationView.shown = true
-ProfessionsFrame.__postHook(ProfessionsFrame)
+ProfessionsFrame.__postHooks.RightTabSelected(ProfessionsFrame)
 assertNativeTabIcon(false)
 assert(not namespace.MerchantReputationView.shown and craftPage.shown,
     "selecting a profession restores the native crafting page")

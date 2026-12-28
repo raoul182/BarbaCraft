@@ -13,6 +13,22 @@
 ## Validation
 
 Les 32 suites Lua passent, ainsi que le test obligatoire de structure du paquet, les contrôles de syntaxe Lua 5.1 et `git diff --check`. Les interactions de menu, la persistance après reload, les noms de recettes, la navigation et les dimensions restent à confirmer sur le client Forever 1.60.1.71619. L’absence de Lua Taint n’est pas déclarée avant ce test.
+# BarbaCraft 0.5.0-alpha13-dev.24.2
+
+## Correctifs
+
+- Complète les 30 caisses Forever avec leurs alternatives exclusives et leurs quantités. La correspondance avec le rang scellé est conservée; la qualité exacte du résultat reste inconnue quand elle n'est pas établie.
+- Reconnaît les 15 variantes scellées comme déjà remplies et sans composants à afficher, avec la destination confirmée « représentant commercial de votre faction ».
+- Fait utiliser aux calculs de commissions la même relation numérique vérifiée que l'affichage des composants. Les objets demandés disponibles alimentent un compteur matériel distinct de l'éligibilité à la livraison; aucune enveloppe non ouverte n'est comptée.
+- Corrige la remise à jour du titre par le `Refresh()` natif après `TRADE_SKILL_NAME_UPDATE`, avec un unique post-hook conditionnel et sans polling.
+- Raccourcit les indications d'incertitude sans confondre stock, préparation et livraison.
+
+## Validation
+
+34 suites Lua, syntaxe Lua 5.1, structure de paquet, cohérence TOC/Core et empreintes SHA-256 vérifiés. L'affichage réel et l'absence de Lua Taint restent à valider en jeu.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.24.1
 
 ## Correctifs

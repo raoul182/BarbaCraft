@@ -4,6 +4,9 @@ C_Item = {
     GetItemIconByID = function() return "icon" end,
 }
 assert(loadfile("MerchantReputationData.lua"))("BarbaCraft", namespace)
+assert(loadfile("VerifiedRecipeDemands.lua"))("BarbaCraft", namespace)
+assert(loadfile("DirectRecipeDemands.lua"))("BarbaCraft", namespace)
+assert(loadfile("Data/RecipeCatalog.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputationPlanner.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputationCrafting.lua"))("BarbaCraft", namespace)
 
@@ -33,6 +36,24 @@ CreateFrame = function()
 end
 assert(loadfile("MerchantCategories.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputation.lua"))("BarbaCraft", namespace)
+local availableCommissionEntries = namespace.BuildMerchantReputationOwnedEntries(
+    { [264092] = 1, [8174] = 1 }, {})
+local chapeauOrder
+for _, entry in ipairs(availableCommissionEntries) do
+    if entry.record.itemID == 264092 then chapeauOrder = entry; break end
+end
+assert(chapeauOrder and chapeauOrder.materialDemand.itemID == 8174 and chapeauOrder.materialDemand.quantity == 1 and
+    chapeauOrder.preparationCount == 1 and chapeauOrder.materialReadyCount == 1 and
+    namespace.GetMerchantReputationReadyCount(chapeauOrder.record, chapeauOrder) == 1,
+    "the verified 264092 → 8174 → 10490 chain supplies both preparation and material-ready count from the same demand")
+local bankCommissionEntries = namespace.BuildMerchantReputationOwnedEntries(
+    { [264092] = 1 }, { [8174] = 1 })
+local bankChapeauOrder
+for _, entry in ipairs(bankCommissionEntries) do
+    if entry.record.itemID == 264092 then bankChapeauOrder = entry; break end
+end
+assert(bankChapeauOrder and bankChapeauOrder.materialReadyCount == 1 and bankChapeauOrder.materialReadyFromBank == true,
+    "verified-bank requested items count as physically prepared but remain flagged for retrieval")
 local apprenticeEntries = namespace.BuildMerchantReputationOwnedEntries(
     { [248684] = 2, [2589] = 40 }, { [2318] = 20 })
 assert(#apprenticeEntries == 1 and apprenticeEntries[1].preparationCount == 2 and
@@ -75,9 +96,10 @@ assert(bankOnlySealed and bankOnlySealed.bagsUnknown and bankOnlySealed.ownedKno
     "verified-bank possession contributes to material potential while unknown bags prevent an eligibility claim")
 
 local uncertainVariant = ownedEntry(248769, 2, {})
-assert(uncertainVariant and uncertainVariant.record.filledStateVerified ~= true and
-    uncertainVariant.delivery.materialPotentialCount == nil and uncertainVariant.delivery.state == "unknown",
-    "a candidate with unverified sealed status is not treated as a filled crate")
+assert(uncertainVariant and uncertainVariant.record.filledStateVerified == true and
+    uncertainVariant.record.sealedRank == "Elite" and uncertainVariant.preparationCount == nil and
+    namespace.GetMerchantReputationReadyCount(uncertainVariant.record, uncertainVariant) == 2,
+    "the formerly ambiguous elite sealed variant is recognized as filled without fill preparation")
 
 local getLocalizedName = C_Item.GetItemNameByID
 C_Item.GetItemNameByID = function() return "Caisse d’apprenti scellée" end

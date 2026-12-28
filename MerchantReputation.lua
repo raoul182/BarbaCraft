@@ -55,6 +55,7 @@ end
 
 function NS.AllocateMerchantDeliveryStock(entries, bags, bank)
     local remaining = {}
+    local remainingBags = {}
     local ordered = {}
     for _, entry in ipairs(entries or {}) do ordered[#ordered + 1] = entry end
     table.sort(ordered, function(a, b)
@@ -65,21 +66,27 @@ function NS.AllocateMerchantDeliveryStock(entries, bags, bank)
     for _, entry in ipairs(ordered) do
         local record = entry.record
         if record and record.category == "orders" and record.sealedEnvelope ~= true and
-            record.requirementsVerified == true and record.deliveryRestrictionsVerified == true and
-            type(record.requirements) == "table" and #record.requirements == 1 then
-            local group = record.requirements[1]
-            local alternatives = group and group.alternatives
-            local bundle = type(alternatives) == "table" and #alternatives == 1 and alternatives[1] or nil
-            local component = type(bundle) == "table" and #bundle == 1 and bundle[1] or nil
+            type(entry.materialDemand) == "table" then
+            local component = entry.materialDemand
             if type(component) == "table" and type(component.itemID) == "number" and
                 type(component.quantity) == "number" and component.quantity > 0 then
                 local itemID = component.itemID
                 if remaining[itemID] == nil then
                     remaining[itemID] = (type(bags) == "table" and (bags[itemID] or 0) or 0) +
                         (type(bank) == "table" and (bank[itemID] or 0) or 0)
+                    remainingBags[itemID] = type(bags) == "table" and (bags[itemID] or 0) or 0
                 end
                 local availableOrders = math.floor(remaining[itemID] / component.quantity)
-                local count = math.min(availableOrders, record.deliveryCap or availableOrders)
+                local count = math.min(availableOrders, entry.ownedKnown or 0, record.deliveryCap or availableOrders)
+                if count > 0 then
+                    entry.materialReadyCount = count
+                    local totalRequired = count * component.quantity
+                    entry.materialReadyFromBank = remainingBags[itemID] < totalRequired
+                    remainingBags[itemID] = math.max(0, remainingBags[itemID] - totalRequired)
+                    remaining[itemID] = remaining[itemID] - totalRequired
+                else
+                    entry.materialReadyCount = nil
+                end
                 if entry.delivery and entry.delivery.state == "immediate" then
                     if count > 0 then
                         entry.delivery.immediateCount = math.min(entry.delivery.immediateCount or count, count)
@@ -109,12 +116,31 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
         -- enters the list only when ownership in at least one source is proven.
         if known > 0 then
             local preparationCount, preparationReason
+            local demand, demandState
+            if record.category == "orders" and record.sealedEnvelope ~= true and NS.ResolveMerchantRequestedRecipe then
+                demand, demandState = NS.ResolveMerchantRequestedRecipe(record)
+                if type(demand) == "table" and demandState == "verified" and demand.recipeID and
+                    NS.ObserveMerchantRecipe then
+                    NS.ObserveMerchantRecipe(demand.recipeID)
+                end
+            end
             -- Only query the explicitly identified recipe of an owned order.
             -- The observer accepts a complete live schematic and learned=true;
             -- an unavailable API response never becomes a known recipe.
             if record.category == "orders" and record.verified == true and record.requirementsVerified == true and
                 record.requestedRecipe and NS.ObserveMerchantRecipe then
                 NS.ObserveMerchantRecipe(record.requestedRecipe.recipeID)
+            end
+            local materialDemand
+            if type(demand) == "table" and demandState == "verified" then
+                materialDemand = { itemID = demand.itemID, quantity = demand.quantity }
+            elseif record.category == "orders" and record.requirementsVerified == true and
+                type(record.requirements) == "table" and #record.requirements == 1 then
+                local alternatives = record.requirements[1].alternatives
+                local bundle = type(alternatives) == "table" and #alternatives == 1 and alternatives[1] or nil
+                if type(bundle) == "table" and #bundle == 1 then
+                    materialDemand = { itemID = bundle[1].itemID, quantity = bundle[1].quantity }
+                end
             end
             local sealed = record.deliveryMode == "sealed_crate" and
                 record.filledState == "sealed" and record.filledStateVerified == true
@@ -132,6 +158,8 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
                 bankCount = bankCount,
                 preparationCount = preparationCount,
                 preparationReason = preparationReason,
+                materialDemand = materialDemand,
+                demandResolution = demandState,
                 delivery = NS.EvaluateMerchantDelivery(record, {
                     ownedCount = known,
                     deliveryCap = record.deliveryCap,
@@ -148,7 +176,7 @@ function NS.BuildMerchantReputationOwnedEntries(bags, bank)
             if sealed and
                 NS.EvaluateMerchantRequirementsWithCrafting then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirementsWithCrafting(record, known, bags, bank)
-            elseif record.requirementsVerified == true and NS.EvaluateMerchantRequirementsWithCrafting then
+            elseif (record.requirementsVerified == true or materialDemand ~= nil) and NS.EvaluateMerchantRequirementsWithCrafting then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirementsWithCrafting(record, known, bags, bank)
             elseif record.requirementsVerified == true and NS.EvaluateMerchantRequirements then
                 entries[#entries].delivery = NS.EvaluateMerchantRequirements(record, known, bags, bank)
@@ -254,6 +282,17 @@ local function installNativeSelectionListeners(frame)
     -- Post-hook only: the native method and tab collection are left untouched.
     if type(frame.RightTabSelected) == "function" and type(hooksecurefunc) == "function" then
         hooksecurefunc(frame, "RightTabSelected", function() hidePage(true) end)
+    end
+
+    -- In Forever's ProfessionsMixin, TRADE_SKILL_NAME_UPDATE calls Refresh(),
+    -- which writes the native profession title and portrait. A list rebuild
+    -- can also reach the same method through SetProfessionInfo(). Reapply the
+    -- merchant identity once after that native refresh, only while our page is
+    -- visible. This is an event-driven post-hook, not a polling loop.
+    if type(frame.Refresh) == "function" and type(hooksecurefunc) == "function" then
+        hooksecurefunc(frame, "Refresh", function()
+            syncMerchantHeader(frame)
+        end)
     end
 
     -- Blizzard emits this after its own named page tab changes.

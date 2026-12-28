@@ -216,15 +216,16 @@ for recipeID = 11, 13 do
     local conversionRow = makeRow()
     namespace.RefreshRecipeDemandIndicators(conversionRow, recipeID)
     local demand = namespace.GetRecipeDemandIndicators(recipeID)
-    local hasCrate = recipeID == 11 or recipeID == 12
+    local hasCrate = true
     assert(demand.quest and demand.commission and demand.crate == hasCrate and
         conversionRow.__BarbaCraftIndicatorReserve == (hasCrate and 21 or 0),
-        "base leather recipes keep their indexed relations and show only crate markers")
+        "verified light, medium, and heavy leather remain marked when they directly fill a crate")
 end
 namespace.RefreshRecipeDemandIndicators(rawMaterialRow, 7)
 namespace.LayoutRecipeDemandIndicators(rawMaterialRow)
-assert(namespace.GetRecipeDemandIndicators(7).quest and rawMaterialRow.__BarbaCraftIndicatorReserve == 0,
-    "transformed leather stays in the demand index while its profession-list marker is suppressed")
+assert(namespace.GetRecipeDemandIndicators(7).quest and namespace.GetRecipeDemandIndicators(7).crate and
+    rawMaterialRow.__BarbaCraftIndicatorReserve > 0,
+    "transformed leather quest demand stays indexed while its verified direct crate marker remains visible")
 local craftedReagentRow = makeRow()
 namespace.RefreshRecipeDemandIndicators(craftedReagentRow, 8)
 namespace.LayoutRecipeDemandIndicators(craftedReagentRow)

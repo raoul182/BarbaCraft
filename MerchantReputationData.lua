@@ -130,7 +130,7 @@ local individuallyVerified = {
         deliveryRestrictionsVerified = false,
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         requirementsVerified = false,
-        deliveryRecipient = "Représentant commercial de votre faction",
+        deliveryRecipient = "représentant commercial de votre faction",
         verification = "Infobulle de l'objet identifiant une caisse scellée et son représentant; conditions et récompenses non confirmées",
     },
     [248775] = {
@@ -143,7 +143,7 @@ local individuallyVerified = {
         deliveryRestrictionsVerified = false,
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         requirementsVerified = false,
-        deliveryRecipient = "Représentant commercial de votre faction",
+        deliveryRecipient = "représentant commercial de votre faction",
         verification = "Caisse d'apprenti scellée et texte du destinataire confirmés; conditions et récompenses non confirmées",
     },
     [264011] = {
@@ -421,7 +421,7 @@ local individuallyVerified = {
         questID = 91900,
         deliveryRestrictionsVerified = false,
         requirementsVerified = false,
-        deliveryRecipient = "Représentant commercial de votre faction",
+        deliveryRecipient = "représentant commercial de votre faction",
         faction = "Administration commerciale d'Azeroth / Transports logistiques Durotar (selon faction)",
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         verification = "État rempli et instruction de remise au représentant de faction confirmés en jeu; conditions et récompenses non confirmées",
@@ -435,11 +435,109 @@ local individuallyVerified = {
         filledStateVerified = true,
         deliveryRestrictionsVerified = false,
         requirementsVerified = false,
-        deliveryRecipient = "Représentant commercial de votre faction",
+        deliveryRecipient = "représentant commercial de votre faction",
         tooltipText = "Deliver the completed crate to your faction's trade representative.",
         verification = "État rempli et instruction de remise au représentant de faction confirmés en jeu; conditions et récompenses non confirmées",
     },
 }
+
+-- Individually cross-checked typed crate tooltips. Each alternatives entry is
+-- one complete, mutually exclusive bundle. The rank of the resulting sealed
+-- crate is established; its quality can vary, so all three known same-rank
+-- sealed IDs are recorded without claiming a quality-specific transformation.
+local completeCrateData = {
+    [248685] = { 10, "20 Poussière étrange OU 4 Essence magique supérieure OU 6 Petit éclat scintillant OU 2 Grand éclat scintillant", { {10940,20}, {10939,4}, {10978,6}, {11084,2} }, "Apprentice" },
+    [248693] = { 20, "40 Étoffe tisse-mage OU 20 Cuir lourd", { {4339,40}, {4234,20} }, "Expert" },
+    [248695] = { 35, "10 Sansam doré OU 20 Soleillette OU 10 Aveuglette OU 10 Champignon fantôme OU 10 Gromsang", { {13464,10}, {8838,20}, {8839,10}, {8845,10}, {8846,10} }, "Artisan" },
+    [248696] = { 35, "20 Feuillerêve OU 20 Sauge-argent des montagnes OU 20 Fleur de peste OU 20 Calot de glace", { {13463,20}, {13465,20}, {13466,20}, {13467,20} }, "Artisan" },
+    [248697] = { 35, "10 Minerai de vrai-argent OU 20 Minerai de thorium OU 20 Minerai de sombrefer", { {7911,10}, {10620,20}, {11370,20} }, "Artisan" },
+    [248698] = { 35, "40 Étoffe runique OU 20 Cuir épais OU 20 Cuir robuste", { {14047,40}, {4304,20}, {8170,20} }, "Artisan" },
+    [248699] = { 35, "20 Poussière de rêve OU 4 Essence du Néant supérieure OU 6 Petit éclat brillant OU 2 Grand éclat brillant", { {11176,20}, {11175,4}, {14343,6}, {14344,2} }, "Artisan" },
+    [248702] = { 10, "2 Peau légère traitée OU 20 Rouleaux d'étoffe de lin", { {4231,2}, {2996,20} }, "Apprentice" },
+    [248704] = { 10, "16 Poignée de boulons en cuivre OU 16 Tube en cuivre OU 4 Modulateur en cuivre", { {4359,16}, {4361,16}, {4363,4} }, "Apprentice" },
+    [248705] = { 10, "6 Rouleaux de laine OU 10 Rouleaux de soie OU 2 Peaux moyennes traitées", { {2997,6}, {4305,10}, {4233,2} }, "Journeyman" },
+    [248707] = { 10, "8 Tube en bronze OU 7 Bidule bourdonnant en bronze OU 4 Armature en bronze OU 45 Noyau de puissance en or", { {4371,8}, {4373,7}, {4382,4}, {10558,45} }, "Journeyman" },
+    [248710] = { 20, "8 Étai en fer OU 5 Tube en mithril OU 12 Déclencheur instable OU 5 Boîtier en mithril", { {4387,8}, {10576,5}, {10560,12}, {10561,5} }, "Expert" },
+    [248711] = { 35, "8 Rouleaux d'étoffe runique OU 2 Peaux épaisses traitées", { {14048,8}, {15407,2} }, "Artisan" },
+    [248712] = { 35, "2 Barre de sombrefer OU 10 Barre de vrai-argent OU 20 Barre de thorium", { {11371,2}, {6037,10}, {12359,20} }, "Artisan" },
+    [248713] = { 35, "5 Bidule en thorium OU 5 Transformateur en vrai-argent OU 2 Tube en thorium", { {15994,5}, {18631,5}, {16000,2} }, "Artisan" },
+}
+
+local sealedIDsByRank = {
+    Apprentice = { 248765, 248770, 248775 },
+    Journeyman = { 248766, 248771, 248776 },
+    Expert = { 248767, 248772, 248777 },
+    Artisan = { 248768, 248773, 248778 },
+}
+
+for itemID, facts in pairs(completeCrateData) do
+    local level, tooltip, bundles, rank = facts[1], facts[2], facts[3], facts[4]
+    local alternatives = {}
+    for _, component in ipairs(bundles) do
+        alternatives[#alternatives + 1] = { { itemID = component[1], quantity = component[2] } }
+    end
+    local sealedIDs = sealedIDsByRank[rank]
+    local record = records[itemID]
+    individuallyVerified[itemID] = {
+        source = "WoW Forever item tooltip, corroborated by ForeverDB item data and the Waylaid Crates cross-reference; component IDs checked against the Forever item catalog",
+        confidence = "forever_tooltip_and_item_catalog_cross_checked",
+        requiredLevel = level,
+        requirementsVerified = true,
+        requirementSource = "Infobulle Forever : " .. tooltip,
+        requirements = { { alternatives = alternatives } },
+        alternativeMode = "one_bundle",
+        filledState = nil,
+        filledVariantItemIDs = { sealedIDs[1], sealedIDs[2], sealedIDs[3] },
+        filledVariantRankVerified = true,
+        filledVariantQualityVerified = false,
+        filledVariantNote = "Le rang de la caisse scellée correspond; la qualité exacte du résultat n'est pas établie par les sources croisées.",
+        verification = "ID, rang et lots de remplissage recoupés; le lien de rang vers les variantes scellées est vérifié, la qualité de sortie reste inconnue",
+    }
+end
+
+local crateRanks = {}
+for itemID = 248682, 248685 do crateRanks[itemID] = "Apprentice" end
+for itemID = 248686, 248689 do crateRanks[itemID] = "Journeyman" end
+for itemID = 248690, 248694 do crateRanks[itemID] = "Expert" end
+for itemID = 248695, 248699 do crateRanks[itemID] = "Artisan" end
+for itemID = 248702, 248704 do crateRanks[itemID] = "Apprentice" end
+for itemID = 248705, 248707 do crateRanks[itemID] = "Journeyman" end
+for itemID = 248708, 248710 do crateRanks[itemID] = "Expert" end
+for itemID = 248711, 248713 do crateRanks[itemID] = "Artisan" end
+for itemID, rank in pairs(crateRanks) do
+    local facts = individuallyVerified[itemID]
+    local sealedIDs = sealedIDsByRank[rank]
+    if facts and sealedIDs then
+        facts.filledVariantItemIDs = { sealedIDs[1], sealedIDs[2], sealedIDs[3] }
+        facts.filledVariantRankVerified = true
+        facts.filledVariantQualityVerified = false
+        facts.filledVariantNote = facts.filledVariantNote or
+            "Le rang de la caisse scellée correspond; la qualité exacte du résultat n'est pas établie par les sources croisées."
+    end
+end
+
+-- A common and an uncommon sealed output exist for each crate rank. Rare and
+-- Elite sealed objects are indexed independently, but are not assigned to a
+-- typed input crate without an exact client relation.
+for itemID = 248765, 248779 do
+    local rankIndex = (itemID - 248765) % 5
+    local rank = ({ [0] = "Apprentice", [1] = "Journeyman", [2] = "Expert", [3] = "Artisan", [4] = "Elite" })[rankIndex]
+    individuallyVerified[itemID] = {
+        source = "Forever item record and native tooltip; sealed crate rank and faction-neutral delivery line corroborated by ForeverDB and in-game reports",
+        confidence = "forever_item_record_and_tooltip_cross_checked",
+        variant = "sealed_crate",
+        deliveryMode = "sealed_crate",
+        filledState = "sealed",
+        filledStateVerified = true,
+        sealedRank = rank,
+        deliveryRestrictionsVerified = false,
+        tooltipText = "Deliver the completed crate to your faction's trade representative.",
+        requirementsVerified = false,
+        requirements = nil,
+        deliveryRecipient = "représentant commercial de votre faction",
+        verification = "Caisse scellée et rang identifiés; l'infobulle confirme la remise au représentant de faction, sans conditions ou récompense déduites",
+    }
+end
 for itemID, facts in pairs(individuallyVerified) do
     local record = records[itemID]
     if record then

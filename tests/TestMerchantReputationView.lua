@@ -253,6 +253,7 @@ view:SetEntries({
     { record = { itemID = 603, name = "Commission à réaliser", category = "orders", verified = true }, name = "Commission à réaliser", ownedKnown = 1,
         displayCategory = "orders_prepare", delivery = { state = "unknown" } },
     { record = { itemID = 604, name = "Commission à livrer", category = "orders", verified = true }, name = "Commission à livrer", ownedKnown = 1,
+        materialReadyCount = 1,
         displayCategory = "orders_deliver", delivery = { state = "immediate", immediateCount = 1 } },
 }, {}, {})
 assert(view.headers.orders and view.headers.crates,
@@ -287,12 +288,12 @@ local beltRecord = { itemID = 4329, name = "Ceinture de l’étoile", category =
 view:SetEntries({ { record = beltRecord, name = beltRecord.name, ownedKnown = 1,
     preparationReason = "recipe_unlearned", delivery = { state = "unknown" } } }, { [4329] = 1 }, {})
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailBody.text:find("Préparations possibles : aucune %(recette non apprise%)"),
+assert(view.detailBody.text:find("Préparations possibles : inconnues %(recette non apprise%)"),
     "an explicitly unlearned Star Belt recipe gets a short and distinct player-facing explanation")
 view:SetEntries({ { record = beltRecord, name = beltRecord.name, ownedKnown = 1,
     preparationReason = "recipe_data_unavailable", delivery = { state = "unknown" } } }, { [4329] = 1 }, {})
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailBody.text:find("non vérifiables %(données de recette indisponibles%)"),
+assert(view.detailBody.text:find("inconnues %(données de recette indisponibles%)"),
     "an unavailable recipe response is not described as an unlearned recipe")
 local envelope = { itemID = 262888, name = "Commission de compagnon scellée", category = "orders", sealedEnvelope = true }
 view:SetEntries({ { record = envelope, name = envelope.name, ownedKnown = 1,
@@ -433,6 +434,7 @@ assert(GameTooltip.itemID == 123 and GameTooltip:GetOwner() == view.rows[1],
     "commission names open the native tooltip by the verified item ID")
 assert(view.rows[1].Count.text == "", "bank stock that only supports preparation does not claim delivery readiness")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
+    materialReadyCount = 1,
     delivery = { state = "immediate", immediateCount = 1 } } }, { [123] = 1 }, {})
 assert(view.rows[1].Count.text == " [1]", "confirmed ready commissions use the native count field")
 view.search:SetText("aucun résultat")

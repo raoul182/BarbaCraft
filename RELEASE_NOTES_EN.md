@@ -13,6 +13,22 @@
 ## Validation
 
 All 32 Lua suites, the package-structure check, Lua 5.1 syntax checks, and `git diff --check` must pass before publication. Menu behavior, persistence across reloads, recipe names, navigation, and layout still require testing in Forever 1.60.1.71619. No claim of taint-free behavior is made before that test.
+# BarbaCraft 0.5.0-alpha13-dev.24.2
+
+## Fixes
+
+- Completes all 30 Forever crate records with their exclusive fill alternatives and quantities. The sealed output rank is linked; exact output quality remains unknown where the available sources do not establish it.
+- Recognizes all 15 sealed crate variants as already filled, with no fill materials and the confirmed faction-neutral trade representative destination.
+- Uses the same verified numeric commission demand relation for component display and preparation estimates. Available requested items get a separate material-ready count, distinct from delivery eligibility; unopened envelopes never count.
+- Restores the merchant title after the native `Refresh()` triggered by `TRADE_SKILL_NAME_UPDATE`, using one conditional post-hook and no polling.
+- Shortens uncertainty text while keeping stock, preparation, and delivery eligibility distinct.
+
+## Validation
+
+All 34 Lua suites, Lua 5.1 syntax, package structure, TOC/Core version consistency, and SHA-256 manifest checks passed. In-client rendering and Lua Taint still require validation in WoW.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.24.1
 
 ## Fixes

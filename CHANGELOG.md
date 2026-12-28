@@ -1,5 +1,14 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.24.2
+
+- Complète les 30 entrées de caisses détournées avec leurs rangs, lots alternatifs, IDs de composants et quantités. Chaque relation au résultat scellé conserve le rang vérifié et laisse explicitement inconnue la qualité de sortie lorsque les données ne la fixent pas.
+- Reconnaît les 15 variantes scellées (apprenti, compagnon, expert, artisan et élite; qualités communes, inhabituelles et rares) comme déjà remplies. Elles n'exposent ni composants ni préparations fictives; seul le destinataire faction-neutre confirmé est affiché.
+- Alimente composants et estimation de préparation des commissions avec le même résolveur numérique direct commission → objet → recette. Le compteur séparé de disponibilité matérielle ne requiert pas une affirmation d'éligibilité de quête, plafonne au nombre de commissions possédées et réserve les objets pour éviter les doubles comptes; les enveloppes non ouvertes restent exclues.
+- Le titre marchand est restauré après le `Refresh()` natif de `ProfessionsMixin`. Dans Forever, `TRADE_SKILL_NAME_UPDATE` appelle `Refresh()`, qui réécrit le titre et le portrait du métier. Un post-hook unique n'agit que si la page marchande est visible; aucune boucle ni réécriture sur les événements de stock.
+- Simplifie les indications d'incertitude et conserve séparés matériaux disponibles, préparation, livraison immédiate et éligibilité non confirmée.
+- 34 suites Lua, contrôles Lua 5.1, cohérence des versions, structure ZIP et manifeste SHA-256 vérifiés avant publication; la validation visuelle et le Lua Taint réel restent à confirmer en jeu.
+
 # 0.5.0-alpha13-dev.24.1
 
 - Retrait du mécanisme qui réactivait `ShowUnlearned` après chaque actualisation, en conflit avec le fournisseur Forever. Les lignes non apprises sont barrées seulement si le fournisseur natif les expose; la stabilité des lignes et leur sélection priment sur un forçage que l’API réinitialise.

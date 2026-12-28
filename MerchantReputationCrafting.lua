@@ -302,9 +302,42 @@ local function maximumFromStock(groups, upper, stock)
     return low
 end
 
+local function getPlanningRecord(record)
+    if type(record) ~= "table" then return nil, "commission_unverified" end
+    if record.requirementsVerified == true and validGroups(record.requirements) then
+        return record, "verified"
+    end
+    local demand, state = NS.ResolveMerchantRequestedRecipe and NS.ResolveMerchantRequestedRecipe(record)
+    if type(demand) ~= "table" or not validInteger(demand.itemID, 1) or
+        not validInteger(demand.quantity, 1) then
+        return nil, state or "requested_item_unknown"
+    end
+    local effective = {}
+    for key, value in pairs(record) do effective[key] = value end
+    effective.requirementsVerified = true
+    effective.requirementSource = "Demande directe vérifiée dans VerifiedRecipeDemands"
+    effective.requirements = { { alternatives = {
+        { { itemID = demand.itemID, quantity = demand.quantity } },
+    } } }
+    if state == "verified" and validInteger(demand.recipeID, 1) and validInteger(demand.professionID, 1) then
+        effective.requestedRecipe = { recipeID = demand.recipeID, professionID = demand.professionID }
+    else
+        effective.requestedRecipe = nil
+    end
+    effective.resolvedDemandItemID = demand.itemID
+    effective.resolvedDemandQuantity = demand.quantity
+    effective.demandResolution = state
+    return effective, state, demand
+end
+
+NS.GetMerchantPlanningRecord = getPlanningRecord
+
 function NS.GetMerchantPreparationCount(record, ownedCount, bags, bank)
-    if type(record) ~= "table" or record.verified ~= true or record.requirementsVerified ~= true or
-        not validInteger(ownedCount, 1) or not validGroups(record.requirements) then return nil end
+    if type(record) ~= "table" or (record.verified ~= true and record.candidate ~= true) or
+        not validInteger(ownedCount, 1) then return nil end
+    local planningRecord, planningState = getPlanningRecord(record)
+    if not planningRecord or planningRecord.requirementsVerified ~= true or
+        not validGroups(planningRecord.requirements) then return nil, planningState end
     local stock = {}
     for _, source in pairs({ bags, bank }) do
         for id, quantity in pairs(source) do
@@ -312,19 +345,19 @@ function NS.GetMerchantPreparationCount(record, ownedCount, bags, bank)
             stock[id] = (stock[id] or 0) + quantity
         end
     end
-    local direct = maximumFromStock(record.requirements, ownedCount, stock)
-    if record.category ~= "orders" or direct == ownedCount then
+    local direct = maximumFromStock(planningRecord.requirements, ownedCount, stock)
+    if planningRecord.category ~= "orders" or direct == ownedCount then
         if direct == 0 and (bags == nil or bank == nil) then return nil end
         return direct
     end
     -- Only a plan using verified stocks and observed learned recipes can
     -- raise the displayed minimum. Vendor purchases are not in stock.
-    local crafted = maxFeasible(record, ownedCount, stock, recipesByOutput, true, false, true)
+    local crafted = maxFeasible(planningRecord, ownedCount, stock, recipesByOutput, true, false, true)
     local proven = math.max(direct, crafted)
     if proven > 0 then return proven end
-    if type(record.requestedRecipe) == "table" and validInteger(record.requestedRecipe.recipeID, 1) and
-        not observedRecipeIDs[record.requestedRecipe.recipeID] then
-        local state = recipeObservationState[record.requestedRecipe.recipeID]
+    if type(planningRecord.requestedRecipe) == "table" and validInteger(planningRecord.requestedRecipe.recipeID, 1) and
+        not observedRecipeIDs[planningRecord.requestedRecipe.recipeID] then
+        local state = recipeObservationState[planningRecord.requestedRecipe.recipeID]
         if state == "unlearned" then return nil, "recipe_unlearned" end
         if state == "unavailable" then return nil, "recipe_data_unavailable" end
         return nil, "recipe_knowledge"
@@ -408,7 +441,8 @@ end
 
 function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCounts, bankCounts)
     local unknown = NS.MerchantDeliveryState.UNKNOWN
-    if type(record) ~= "table" or record.verified ~= true or not validInteger(ownedCount, 0) then
+    if type(record) ~= "table" or (record.verified ~= true and record.candidate ~= true) or
+        not validInteger(ownedCount, 0) then
         return { state = unknown, potentialCount = nil }
     end
 
@@ -467,11 +501,16 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
             filledState = "sealed", filledStateVerified = true }
     end
 
-    if record.requirementsVerified ~= true or not validGroups(record.requirements) then
+    local planningRecord = record
+    if record.category == "orders" and (record.requirementsVerified ~= true or not validGroups(record.requirements)) then
+        planningRecord = getPlanningRecord(record)
+    end
+    if type(planningRecord) ~= "table" or planningRecord.requirementsVerified ~= true or
+        not validGroups(planningRecord.requirements) then
         return { state = unknown, potentialCount = nil }
     end
-    local cap = record.deliveryCap
-    if cap == nil and (record.variant == "unfilled_waylaid" or record.deliveryMode == "crafted_order") then
+    local cap = planningRecord.deliveryCap
+    if cap == nil and (planningRecord.variant == "unfilled_waylaid" or planningRecord.deliveryMode == "crafted_order") then
         cap = ownedCount
     end
     if not validInteger(cap, 0) then return { state = unknown, potentialCount = nil } end
@@ -496,7 +535,7 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
         end
     end
 
-    local immediate, immediatePlan = maxFeasible(record, immediateUpper, bagCounts, recipesByOutput, false, false)
+    local immediate, immediatePlan = maxFeasible(planningRecord, immediateUpper, bagCounts, recipesByOutput, false, false)
     local available = {}
     for itemID, count in pairs(bagCounts) do
         if not validInteger(itemID, 1) or not validInteger(count, 0) then return { state = unknown, potentialCount = nil } end
@@ -508,7 +547,7 @@ function NS.EvaluateMerchantRequirementsWithCrafting(record, ownedCount, bagCoun
             available[itemID] = (available[itemID] or 0) + count
         end
     end
-    local preparable, plan = maxFeasible(record, potentialUpper, available, recipesByOutput, true, true)
+    local preparable, plan = maxFeasible(planningRecord, potentialUpper, available, recipesByOutput, true, true)
     if record.deliveryRestrictionsVerified ~= true then
         return { state = unknown, potentialCount = nil,
             materialPotentialCount = math.max(immediate, preparable),

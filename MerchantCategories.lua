@@ -18,10 +18,9 @@ function NS.GetMerchantReputationReadyCount(record, entry)
         end
         return owned > 0 and owned or nil
     end
-    if record.category == "orders" and record.sealedEnvelope ~= true and entry.delivery and
-        entry.delivery.state == "immediate" and type(entry.delivery.immediateCount) == "number" and
-        entry.delivery.immediateCount > 0 then
-        local count = math.floor(entry.delivery.immediateCount)
+    if record.category == "orders" and record.sealedEnvelope ~= true and
+        type(entry.materialReadyCount) == "number" and entry.materialReadyCount > 0 then
+        local count = math.floor(entry.materialReadyCount)
         if owned then count = math.min(count, owned) end
         return count > 0 and count or nil
     end

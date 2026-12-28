@@ -45,25 +45,25 @@ local function capitalizeFrenchInitial(text)
 end
 
 local function unknownPreparationLabel(entry)
-    if entry.bagsUnknown and entry.bankUnknown then return "indéterminées (sacs et banque non vérifiés)" end
-    if entry.bagsUnknown then return "indéterminées (sacs non vérifiés)" end
-    if entry.bankUnknown then return "indéterminées (banque non vérifiée)" end
-    if entry.record and entry.record.requirementsVerified ~= true then
-        return "indéterminées (composants requis non confirmés)"
+    if entry.bagsUnknown and entry.bankUnknown then return "inconnues (stocks non vérifiés)" end
+    if entry.bagsUnknown then return "inconnues (sacs non vérifiés)" end
+    if entry.bankUnknown then return "inconnues (banque non vérifiée)" end
+    if entry.record and entry.record.requirementsVerified ~= true and entry.demandResolution ~= "verified" then
+        return "inconnues (demande non confirmée)"
     end
     if entry.preparationReason == "recipe_knowledge" then
-        return "non vérifiables (recette non observée dans le client)"
+        return "inconnues (recette non observée)"
     end
     if entry.preparationReason == "recipe_unlearned" then
-        return "aucune (recette non apprise)"
+        return "inconnues (recette non apprise)"
     end
     if entry.preparationReason == "recipe_data_unavailable" then
-        return "non vérifiables (données de recette indisponibles)"
+        return "inconnues (données de recette indisponibles)"
     end
     if entry.preparationReason == "components" then
-        return "indéterminées (composants ou fabrication intermédiaire non confirmés)"
+        return "inconnues (composants de fabrication incomplets)"
     end
-    return "indéterminées (données de stock incomplètes)"
+    return "inconnues (stocks incomplets)"
 end
 
 local function itemName(itemID, record)
@@ -1010,6 +1010,12 @@ function View:RefreshDetails()
                 end
                 lines[#lines + 1] = "À livrer : " .. tostring(delivery.immediateCount or 0)
                 if entry.deliveryFromBank then lines[#lines + 1] = "À récupérer en banque" end
+            elseif isOrder and type(entry.materialReadyCount) == "number" and entry.materialReadyCount > 0 and
+                type(entry.materialDemand) == "table" then
+                lines[#lines + 1] = "Objet demandé : " .. displayName(entry.materialDemand.itemID) ..
+                    " × " .. tostring(entry.materialDemand.quantity)
+                lines[#lines + 1] = "Objets disponibles : " .. tostring(entry.materialReadyCount)
+                if entry.materialReadyFromBank then lines[#lines + 1] = "À récupérer en banque" end
             elseif record.deliveryMode ~= "sealed_crate" then
                 local count = entry.preparationCount
                 local observed = count == nil and unknownPreparationLabel(entry) or tostring(count)
@@ -1018,7 +1024,15 @@ function View:RefreshDetails()
                 end
                 lines[#lines + 1] = "Préparations possibles : " .. observed
                 if count == nil then
-                    analysisNotes[#analysisNotes + 1] = "Le nombre de préparations n’est pas établi."
+                    if entry.preparationReason == "recipe_unlearned" then
+                        analysisNotes[#analysisNotes + 1] = "La recette n’est pas apprise par ce personnage."
+                    elseif entry.preparationReason == "recipe_knowledge" then
+                        analysisNotes[#analysisNotes + 1] = "La connaissance de la recette n’est pas établie par le client."
+                    elseif entry.preparationReason == "recipe_data_unavailable" then
+                        analysisNotes[#analysisNotes + 1] = "Les données de recette ne sont pas disponibles."
+                    elseif entry.preparationReason == "components" then
+                        analysisNotes[#analysisNotes + 1] = "La fabrication intermédiaire n’est pas entièrement établie."
+                    end
                 end
             end
             if delivery.materialPotentialCount ~= nil and delivery.deliveryRestrictionsUnknown then
@@ -1043,6 +1057,9 @@ function View:RefreshDetails()
                     (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
             elseif not isOrder and record.deliveryRestrictionsVerified ~= true then
                 deliveryLines[#deliveryLines + 1] = "Conditions de livraison non confirmées par les données disponibles."
+            end
+            if isOrder and delivery.state == "unknown" then
+                deliveryLines[#deliveryLines + 1] = "Éligibilité effective à la livraison : non confirmée."
             end
             if delivery.immediateCount ~= nil then
                 deliveryLines[#deliveryLines + 1] = "Livraisons immédiates : " .. tostring(delivery.immediateCount)

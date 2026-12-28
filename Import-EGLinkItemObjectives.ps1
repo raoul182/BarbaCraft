@@ -13,7 +13,7 @@ if ($dataset.meta.dataset -ne 'quests' -or $dataset.meta.clientBuild -ne $Build)
 
 # Only numeric objective relations and attribution are retained. Quest titles and
 # localized game text from the source response are deliberately not redistributed.
-$sealedCrateIDs = @(248765, 248766, 248767, 248768, 248770, 248771, 248772, 248773)
+$sealedCrateIDs = @(248765, 248766, 248767, 248768, 248769, 248770, 248771, 248772, 248773, 248774, 248775, 248776, 248777, 248778, 248779)
 $rows = [System.Collections.Generic.List[object]]::new()
 foreach ($property in $dataset.quests.PSObject.Properties) {
     $questID = [long]$property.Name
