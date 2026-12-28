@@ -18,11 +18,11 @@
 ## Validation
 
 - Les 32 suites Lua passent sous LuaJIT, interpréteur compatible Lua 5.1.
-- The TOC/Core.lua consistency check and package structure/resource checks pass. The ZIP contains 31 files: the TOC, its 27 references, and 3 required resources; the manifest verifies every entry.
-- Syntax was checked for all 62 Lua files with LuaJIT. The separate Lua 5.1 launcher on this PC fails to start; the 32 suites ran under LuaJIT, which is Lua 5.1 compatible.
+- Controle TOC/Core.lua et paquet : reussi. Le ZIP contient 31 fichiers, le TOC, ses 27 references et 3 ressources; le manifeste verifie chaque entree.
+- Syntaxe des 62 fichiers Lua verifiee avec LuaJIT. Le lanceur Lua 5.1 separe echoue au demarrage; les 32 suites passent sous LuaJIT compatible Lua 5.1.
 - La liste réelle des techniques non apprises, leur provenance et leur rendu barré, les compteurs en jeu et l’absence de taint demandent une validation sur le client Forever. Les tests automatisés ne peuvent pas établir ces résultats.
 
-- Archive: `BarbaCraft_0.5.0-alpha13-dev.24.zip`, SHA-256 `246089640F4C4C0AD29796619C4F8A6EE7ECD8F0663F8E6DEA8A1BB503266DB1`. The branch and prerelease are pending publication/verification.
+- Archive locale: `BarbaCraft_0.5.0-alpha13-dev.24.zip`, SHA-256 `246089640F4C4C0AD29796619C4F8A6EE7ECD8F0663F8E6DEA8A1BB503266DB1`. Commit de branche publie; tag, prerelease et assets restent a publier.
 
 ## Historique
 
