@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: BarbaCraft
 ## Notes: Suivi des recettes et des livraisons de reputation de WoW Forever.
-## Version: 0.5.0-alpha13-dev.24
+## Version: 0.5.0-alpha13-dev.24.1
 ## SavedVariablesPerCharacter: BarbaCraftDB
 ## LoadOnDemand: 0
 ## AllowLoad: game
@@ -29,7 +29,6 @@ MerchantReputation.lua
 ComponentDetails.lua
 RecipeRows.lua
 CraftingStations.lua
-UnlearnedRecipes.lua
 TransmogCollection.lua
 RecipeIndicators.lua
 RecipeTracker.lua

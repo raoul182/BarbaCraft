@@ -12,6 +12,75 @@ local function validInteger(value, minimum)
         value >= minimum and value == math.floor(value)
 end
 
+-- Resolve a commission only through verified numeric relationships. A known
+-- requested item remains useful when the recipe is absent or ambiguous; in
+-- that case its crafting components deliberately stay unknown.
+function NS.ResolveMerchantRequestedRecipe(record)
+    if type(record) ~= "table" or record.category ~= "orders" or
+        (record.verified ~= true and record.candidate ~= true) or record.sealedEnvelope == true or
+        record.variant == "sealed_commission_envelope" or not validInteger(record.itemID, 1) then
+        return nil, "commission_unverified"
+    end
+    local indexes = NS.GetVerifiedDirectRecipeDemands and NS.GetVerifiedDirectRecipeDemands()
+    local byProduct = indexes and indexes.commission
+    if type(byProduct) ~= "table" then return nil, "direct_demand_data_unavailable" end
+    local products = {}
+    for productID, relations in pairs(byProduct) do
+        if validInteger(productID, 1) and type(relations) == "table" then
+            for _, relation in ipairs(relations) do
+                if type(relation) == "table" and relation.commissionItemID == record.itemID and
+                    relation.confidence == "direct" and validInteger(relation.quantity, 1) then
+                    local known = products[productID]
+                    if known and known.quantity ~= relation.quantity then
+                        return nil, "demand_quantity_ambiguous"
+                    end
+                    products[productID] = { quantity = relation.quantity }
+                end
+            end
+        end
+    end
+    local productID, demand
+    for id, value in pairs(products) do
+        if productID then return nil, "requested_item_ambiguous" end
+        productID, demand = id, value
+    end
+    if not productID then return nil, "requested_item_unknown" end
+
+    local catalog = NS.RecipeCatalog and NS.RecipeCatalog.professions
+    local matches = {}
+    if type(catalog) == "table" then
+        for professionID, profession in pairs(catalog) do
+            for recipeID, recipe in pairs(type(profession) == "table" and profession.recipes or {}) do
+                if type(recipe) == "table" and recipe.outputItemID == productID and
+                    recipe.outputStatus == "verified" and validInteger(recipeID, 1) then
+                    matches[#matches + 1] = { professionID = professionID, recipeID = recipeID, recipe = recipe }
+                end
+            end
+        end
+    end
+    local explicit = record.requestedRecipe
+    if type(explicit) == "table" then
+        local selected
+        for _, match in ipairs(matches) do
+            if match.recipeID == explicit.recipeID and match.professionID == explicit.professionID then
+                if selected then return { itemID = productID, quantity = demand.quantity }, "recipe_ambiguous" end
+                selected = match
+            end
+        end
+        if selected then
+            return { itemID = productID, quantity = demand.quantity, professionID = selected.professionID,
+                recipeID = selected.recipeID, recipe = selected.recipe }, "verified"
+        end
+        return { itemID = productID, quantity = demand.quantity }, "recipe_reference_unverified"
+    end
+    if #matches == 1 then
+        local match = matches[1]
+        return { itemID = productID, quantity = demand.quantity, professionID = match.professionID,
+            recipeID = match.recipeID, recipe = match.recipe }, "verified"
+    end
+    return { itemID = productID, quantity = demand.quantity }, #matches == 0 and "recipe_unknown" or "recipe_ambiguous"
+end
+
 local function validGroups(groups)
     if type(groups) ~= "table" or #groups == 0 then return false end
     for _, group in ipairs(groups) do

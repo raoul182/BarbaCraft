@@ -366,10 +366,18 @@ local function renderRequirementRows(view, record, startY, sections, suppressReq
         return
     end
     if suppressRequirements then finish(); return end
-    if record.requirementsVerified ~= true or type(record.requirements) ~= "table" then
+    local requested = NS.ResolveMerchantRequestedRecipe and NS.ResolveMerchantRequestedRecipe(record)
+    local requirements = record.requirementsVerified == true and record.requirements or nil
+    if not requirements and requested then
+        requirements = { { alternatives = { { { itemID = requested.itemID, quantity = requested.quantity } } },
+            heading = "Objet demandé" } }
+    end
+    if not requirements then
         if record.category == "orders" then
             addLabel("Objet demandé", "GameFontNormal")
-            if record.requestedRecipe then
+            if requested then
+                addLabel("La recette ou ses composants ne sont pas confirmés dans le catalogue.", "GameFontDisableSmall")
+            elseif record.requestedRecipe then
                 addLabel("La recette est identifiée, mais les composants requis ne sont pas confirmés.", "GameFontDisableSmall")
             else
                 addLabel("L'objet demandé n'est pas identifié; ses composants de fabrication ne peuvent pas être listés.", "GameFontDisableSmall")
@@ -394,13 +402,21 @@ local function renderRequirementRows(view, record, startY, sections, suppressReq
     local columns = contentWidth >= 410 and 2 or 1
     local slotWidth = math.max(1, math.floor((contentWidth - 28 - 12 - (columns - 1) * 8) / columns))
     local groups = {}
-    for _, group in ipairs(record.requirements) do groups[#groups + 1] = group end
-    local reference = record.requestedRecipe
-    local catalog = NS.RecipeCatalog and NS.RecipeCatalog.professions
-    local profession = reference and catalog and catalog[reference.professionID]
-    local recipe = profession and profession.recipes[reference.recipeID]
+    for _, group in ipairs(requirements) do groups[#groups + 1] = group end
+    local recipe = requested and requested.recipe
     if recipe and type(recipe.reagents) == "table" and #recipe.reagents > 0 then
-        groups[#groups + 1] = { alternatives = { recipe.reagents }, heading = "Composants pour une fabrication" }
+        local outputQuantity = type(recipe.outputQuantity) == "number" and recipe.outputQuantity > 0 and
+            math.floor(recipe.outputQuantity) or 1
+        local crafts = math.max(1, math.ceil((requested.quantity or 1) / outputQuantity))
+        local reagents = {}
+        for _, ingredient in ipairs(recipe.reagents) do
+            if type(ingredient.itemID) == "number" and type(ingredient.quantity) == "number" then
+                reagents[#reagents + 1] = { itemID = ingredient.itemID, quantity = ingredient.quantity * crafts }
+            end
+        end
+        if #reagents > 0 then
+            groups[#groups + 1] = { alternatives = { reagents }, heading = "Composants pour une fabrication" }
+        end
     end
     for _, group in ipairs(groups) do
         local alternatives = group.alternatives or {}

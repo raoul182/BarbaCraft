@@ -2,29 +2,36 @@
 
 ## Version actuelle
 
-- Développement : `0.5.0-alpha13-dev.24`.
-- Branche : `codex-alpha13-dev24`, issue de `codex-alpha13-dev23` au commit `0042419ca34d04297fd9e682f14aa4f8156d44c9`.
+- Développement : `0.5.0-alpha13-dev.24.1`.
+- Branche corrective : `codex-alpha13-dev24.1`, issue du commit publié dev.24 `ec06898277e54fba932bbf3ec7202aca4236d5c3`.
 - Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
-- La dev.24 n’est pas installée. L’installation active de cet ordinateur reste la dev.19.1.
+- La dev.24.1 n’est pas installée; la dev.24 reste la version active sur cet ordinateur.
 
 ## Travail de la dev.24
 
 - Retrait de l’onglet Feu de camp et de son module; les équipements de campement restent dans les catégories de recettes natives des métiers.
 - Retrait du menu et des préférences de filtres d’apprentissage propres à BarbaCraft. Le fournisseur Blizzard et les autres filtres ne sont pas remplacés; les anciennes données sauvegardées ne sont ni lues, ni réécrites, ni supprimées.
-- Les techniques non apprises sont demandées au fournisseur natif du métier actif. Quand l’API native signale explicitement `learned=false` ou `isLearned=false`, le nom de la ligne native reçoit un trait de réutilisation. La sélection, le tri, la provenance et la possibilité de fabrication restent gérés par Blizzard.
+- La réactivation répétée de `ShowUnlearned` est supprimée : le fournisseur Forever le réinitialise à chaque génération de liste. Les lignes non apprises que le fournisseur expose encore gardent le trait natif de BarbaCraft; l’addon ne force plus leur présence. Si le client ne fournit pas ces lignes, leur affichage et leur provenance restent limités par cette API.
+- Le titre et le portrait de la réputation marchande ne sont modifiés qu’à la sélection de cette page, à son affichage alors qu’elle est déjà sélectionnée, ou au retour à une page native. Les actualisations de banque, sacs, monnaie et liste de recettes ne réécrivent plus l’en-tête.
+- Les commissions sont résolues par les relations numériques directes vérifiées commission → objet → recette du catalogue Forever. Une recette unique affiche ses composants statiques même sans apprentissage observé. Les produits ou recettes ambigus restent sans composants déduits; les enveloppes non ouvertes et les caisses ne passent pas dans ce résolveur.
 - La Réputation des marchands est ramenée à deux catégories : Caisses détournées et Commissions d’artisanat. Les compteurs ne s’affichent que pour les caisses vérifiées comme déjà remplies et les commissions avec une livraison immédiate calculée; les enveloppes scellées ne sont pas comptées comme prêtes.
 - Les calculs communs de fabrication, sacs/banque, fournisseurs, infobulles, transmogrification, marqueurs de quête et protections hérités sont conservés.
 
 ## Validation
 
-- Les 32 suites Lua passent sous LuaJIT, interpréteur compatible Lua 5.1.
-- Controle TOC/Core.lua et paquet : reussi. Le ZIP contient 31 fichiers, le TOC, ses 27 references et 3 ressources; le manifeste verifie chaque entree.
-- Syntaxe des 62 fichiers Lua verifiee avec LuaJIT. Le lanceur Lua 5.1 separe echoue au demarrage; les 32 suites passent sous LuaJIT compatible Lua 5.1.
-- La liste réelle des techniques non apprises, leur provenance et leur rendu barré, les compteurs en jeu et l’absence de taint demandent une validation sur le client Forever. Les tests automatisés ne peuvent pas établir ces résultats.
+- Les 33 suites Lua passent sous LuaJIT compatible Lua 5.1, y compris les tests de résolution sur les données réellement distribuées.
+- Le ZIP local contient 30 fichiers et passe le contrôle du manifeste SHA-256; le TOC, ses 26 références, ses 3 ressources et les versions sont cohérents.
+- La présence des lignes non apprises, les composants visibles dans l’onglet marchand, la stabilité des clics et l’absence de Lua Taint doivent être vérifiées sur Forever. Les tests automatisés ne prouvent pas l’absence de taint client.
 
-- Archive locale: `BarbaCraft_0.5.0-alpha13-dev.24.zip`, SHA-256 `246089640F4C4C0AD29796619C4F8A6EE7ECD8F0663F8E6DEA8A1BB503266DB1`. Commit de branche publie; tag, prerelease et assets restent a publier.
+- Archive dev.24.1: `dist/BarbaCraft_0.5.0-alpha13-dev.24.1.zip`, SHA-256 `49851C9D1DDC30653A428292BE4B857C87AAEB5B67A876C60B54B039FFD8162D`; package vérifié localement. Commit, branche, tag et préversion sont à publier.
 
 ## Historique
+
+### Dev.24.1
+
+- Suppression de l’écriture répétée du filtre natif des techniques non apprises et limitation des écritures du titre/portrait aux transitions de page.
+- Résolution des demandes de commission depuis les associations numériques vérifiées; aucune correspondance par nom, recette ambiguë ou enveloppe scellée n’est acceptée.
+- Tests ajoutés pour les transitions de titre, l’absence d’écriture du filtre, les relations directes et ambiguës, et la conservation des composants vérifiés des recettes non apprises.
 
 ## Version
 

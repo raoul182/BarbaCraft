@@ -13,6 +13,21 @@
 ## Validation
 
 Les 32 suites Lua passent, ainsi que le test obligatoire de structure du paquet, les contrôles de syntaxe Lua 5.1 et `git diff --check`. Les interactions de menu, la persistance après reload, les noms de recettes, la navigation et les dimensions restent à confirmer sur le client Forever 1.60.1.71619. L’absence de Lua Taint n’est pas déclarée avant ce test.
+# BarbaCraft 0.5.0-alpha13-dev.24.1
+
+## Correctifs
+
+- Supprime la réactivation répétée du filtre natif « techniques non apprises », qui était réinitialisé par Forever à chaque génération de liste. Le trait de réutilisation reste appliqué aux lignes non apprises exposées par l’API; si le fournisseur ne les expose pas, BarbaCraft ne force plus leur apparition.
+- Limite l’écriture du titre et du portrait aux transitions réelles entre la Réputation des marchands et une page native; les actualisations de stock et de recettes n’interviennent plus.
+- Résout les commissions via leurs identifiants directs vérifiés, l’objet demandé et une recette unique du catalogue. Les composants restent accessibles même si la recette n’est pas apprise. Les cas ambigus restent inconnus.
+- Garde les enveloppes non ouvertes et les caisses scellées hors de cette résolution.
+
+## Validation
+
+Les suites automatisées vérifient les filtres, les transitions, la sélection native et la résolution de relations. Le rendu, la stabilité des clics et le contrôle du Lua Taint nécessitent toujours une validation dans WoW Forever.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.24
 
 - Retire la page Feu de camp et les préférences BarbaCraft des filtres d’apprentissage. Les équipements de campement restent dans les catégories natives de métiers.

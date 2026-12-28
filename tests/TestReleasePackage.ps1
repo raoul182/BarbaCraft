@@ -26,12 +26,11 @@ foreach ($line in ($toc -split "`r?`n")) {
     }
 }
 $requiredResources = @('Data\Fonts\Barlow-Italic.ttf', 'Data\Fonts\Barlow-OFL.txt', 'Data\LIBPROFESSIONDB-LICENSE.txt')
-$obsoleteModules = @('CampfireView.lua', 'ProfessionFilters.lua')
+$obsoleteModules = @('CampfireView.lua', 'ProfessionFilters.lua', 'UnlearnedRecipes.lua')
 foreach ($obsolete in $obsoleteModules) {
     if ($tocFiles -contains $obsolete) { throw "Retired dev.23 module is still referenced by TOC: $obsolete" }
     if (Test-Path -LiteralPath (Join-Path $repo $obsolete) -PathType Leaf) { throw "Retired dev.23 module remains in source: $obsolete" }
 }
-if ($tocFiles -notcontains 'UnlearnedRecipes.lua') { throw 'Native unlearned-recipe integration is not referenced by the TOC.' }
 $expected = @('BarbaCraft.toc') + $tocFiles + $requiredResources
 $expected = @($expected | Select-Object -Unique)
 $rootPrefix = $repo.TrimEnd('\') + '\'

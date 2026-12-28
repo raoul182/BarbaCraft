@@ -164,7 +164,8 @@ assert(namespace.MerchantReputationView.shown and ProfessionsFrame.title == "Ré
 assert(ProfessionsFrame.portrait == favorIcon, "the portrait uses the same currency icon")
 favorIcon = 123457
 createdFrames[1].scripts.OnEvent(createdFrames[1], "CURRENCY_DISPLAY_UPDATE", 3402)
-assert(tabButton.Icon.texture == favorIcon and ProfessionsFrame.portrait == favorIcon)
+assert(tabButton.Icon.texture == favorIcon and ProfessionsFrame.portrait == 123456,
+    "currency changes refresh the side-tab icon without rewriting the active page portrait")
 assertNativeTabIcon(true)
 ProfessionsFrame.title = "Travail du cuir"
 ProfessionsFrame.portrait = "profession-icon-165"
@@ -174,8 +175,14 @@ assert(ProfessionsFrame.title == "Réputation des marchands" and ProfessionsFram
 ProfessionsFrame.title = "Travail du cuir"
 ProfessionsFrame.portrait = "profession-icon-165"
 createdFrames[1].scripts.OnEvent(createdFrames[1], "BAG_UPDATE_DELAYED")
-assert(ProfessionsFrame.title:find("marchands", 1, true) and ProfessionsFrame.portrait == favorIcon,
-    "an inventory refresh cannot leave the visible merchant page with a stale native profession header")
+assert(ProfessionsFrame.title == "Travail du cuir" and ProfessionsFrame.portrait == "profession-icon-165",
+    "inventory refreshes do not rewrite the native title or portrait")
+createdFrames[1].scripts.OnEvent(createdFrames[1], "TRADE_SKILL_LIST_UPDATE")
+assert(ProfessionsFrame.title == "Travail du cuir" and ProfessionsFrame.portrait == "profession-icon-165",
+    "profession list refreshes do not rewrite the native title or portrait")
+tabButton.OnClick(tabButton)
+assert(ProfessionsFrame.title == "Réputation des marchands" and ProfessionsFrame.portrait == favorIcon,
+    "selecting the merchant page changes its title and portrait at the actual page transition")
 assert(not overview.checked and not professionTabs[1].checked, "native side tabs are unchecked while the custom page is selected")
 
 ProfessionsFrame.selectedSkillLine = 165

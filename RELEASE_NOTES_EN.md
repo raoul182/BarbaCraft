@@ -13,6 +13,21 @@
 ## Validation
 
 All 32 Lua suites, the package-structure check, Lua 5.1 syntax checks, and `git diff --check` must pass before publication. Menu behavior, persistence across reloads, recipe names, navigation, and layout still require testing in Forever 1.60.1.71619. No claim of taint-free behavior is made before that test.
+# BarbaCraft 0.5.0-alpha13-dev.24.1
+
+## Fixes
+
+- Removes repeated writes to the native “show unlearned” filter, which Forever resets after each provider generation. Strike-through styling remains for unlearned rows exposed by the native API; BarbaCraft no longer forces rows the provider omits.
+- Limits merchant title and portrait writes to actual transitions between the merchant page and native pages. Inventory and recipe refreshes no longer rewrite the header.
+- Resolves commissions from verified numeric commission → requested item → unique Forever recipe relationships. Verified recipe components remain available even when the recipe is not learned. Ambiguous relationships remain unknown.
+- Keeps unopened envelopes and sealed crates outside this resolver.
+
+## Validation
+
+Automated suites cover filter writes, title transitions, native selection, and verified versus ambiguous relations. Rendering, click stability, and Lua Taint still require validation in WoW Forever.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.24
 
 - Removes the Campfire page and BarbaCraft's learned-filter preferences. Camp equipment remains in native profession categories.

@@ -586,4 +586,22 @@ assert(#view.dynamicBlocks == allocatedBlocks and #objects == allocatedObjects,
     "repeated refresh reuses category, empty-state, and item-row frames (blocks " .. #view.dynamicBlocks .. "/" .. allocatedBlocks .. "; frames " .. #objects .. "/" .. allocatedObjects .. ")")
 assert(#view.rows == 1, "refresh reuses the visible item-row pool")
 
+local requestedRecipe = { recipeID = 10490, professionID = 165, reagents = {
+    { itemID = 4234, quantity = 12 }, { itemID = 4236, quantity = 2 }, { itemID = 4291, quantity = 2 },
+} }
+namespace.ResolveMerchantRequestedRecipe = function(candidate)
+    assert(candidate.itemID == 264092)
+    return { itemID = 8174, quantity = 1, recipeID = 10490, professionID = 165, recipe = requestedRecipe }, "verified"
+end
+local unlearnedOrder = { itemID = 264092, name = "Commission test", category = "orders", candidate = true,
+    requirementsVerified = false }
+view:SetEntries({ { record = unlearnedOrder, name = unlearnedOrder.name, ownedKnown = 1,
+    delivery = { state = "unknown" } } }, { [264092] = 1 }, {})
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(#view.componentRows == 4 and view.componentRows[1].item.itemID == 8174 and
+    view.componentRows[2].item.itemID == 4234 and view.componentRows[2].item.quantity == 12 and
+    view.componentRows[3].item.itemID == 4236 and view.componentRows[3].item.quantity == 2 and
+    view.componentRows[4].item.itemID == 4291 and view.componentRows[4].item.quantity == 2,
+    "an unlearned commission recipe shows its exact demanded item and all verified recipe components")
+
 print("TestMerchantReputationView.lua: all assertions passed")

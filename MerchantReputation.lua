@@ -179,9 +179,6 @@ local function refresh()
     local bags, bank = getCounts()
     view:SetEntries(NS.BuildMerchantReputationOwnedEntries(bags, bank), bags, bank,
         NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus() or nil)
-    -- Inventory callbacks can coincide with a native professions refresh.
-    -- Keep the page header tied to the currently visible BarbaCraft page.
-    syncMerchantHeader(ProfessionsFrame)
 end
 
 local refreshQueued = false
@@ -336,7 +333,8 @@ local function installProfessionLifecycleCallbacks()
     -- which made the custom tab appear late on the first opening.
     EventRegistry:RegisterCallback("ProfessionsFrame.Show", function(...)
         initialize(...)
-        syncMerchantHeader(ProfessionsFrame)
+        local view = NS.MerchantReputationView
+        if view and view:IsShown() then syncMerchantHeader(ProfessionsFrame) end
     end, NS)
     EventRegistry:RegisterCallback("Professions.ProfessionSelected", function()
         hidePage(true)
@@ -375,18 +373,12 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
     end
 
     local frame = ProfessionsFrame
-    if event == "PLAYER_LOGIN" or (event == "CURRENCY_DISPLAY_UPDATE" and
-        (loadedAddon == nil or loadedAddon == MERCHANT_FAVOR_CURRENCY_ID)) then
+    if event == "CURRENCY_DISPLAY_UPDATE" and
+        (loadedAddon == nil or loadedAddon == MERCHANT_FAVOR_CURRENCY_ID) then
         applyMerchantIdentity()
     end
     if frame then updateTabAnchor(frame) end
-    if frame and (event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or
-        event == "SKILL_LINES_CHANGED" or event == "PLAYER_LOGIN" or event == "UNIT_FACTION" or
-        event == "ADDON_LOADED") then
-        syncMerchantHeader(frame)
-    end
     if NS.MerchantReputationView and NS.MerchantReputationView:IsShown() then
-        syncMerchantHeader(frame)
         if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" or
             event == "BANK_TABS_CHANGED" or event == "BANK_TAB_SETTINGS_UPDATED" or
             event == "BANK_BAG_SLOT_FLAGS_UPDATED" or event == "BAG_UPDATE_DELAYED" then

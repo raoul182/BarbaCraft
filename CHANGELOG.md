@@ -1,5 +1,12 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.24.1
+
+- Retrait du mécanisme qui réactivait `ShowUnlearned` après chaque actualisation, en conflit avec le fournisseur Forever. Les lignes non apprises sont barrées seulement si le fournisseur natif les expose; la stabilité des lignes et leur sélection priment sur un forçage que l’API réinitialise.
+- Réservation des modifications du titre et du portrait aux véritables transitions entre la page marchande et les pages natives.
+- Résolution générale des commissions par les identifiants directs vérifiés commission → objet demandé → recette Forever. Les composants d’une recette connue peuvent s’afficher même si elle n’est pas apprise. Les relations multiples ou ambiguës restent inconnues.
+- Enveloppes non ouvertes, caisses scellées et protections contre le taint restent séparées de cette résolution.
+
 # 0.5.0-alpha13-dev.23
 
 - Deux options d’apprentissage ajoutées au menu Filtrer natif après son assemblage Camelot; préférences enregistrées par personnage, métier, ligne et onglet, et réappliquées après le reset de fournisseur de données.
