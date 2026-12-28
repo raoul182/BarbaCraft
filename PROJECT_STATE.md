@@ -23,7 +23,7 @@
 - Le ZIP local contient 30 fichiers et passe le contrôle du manifeste SHA-256; le TOC, ses 26 références, ses 3 ressources et les versions sont cohérents.
 - La présence des lignes non apprises, les composants visibles dans l’onglet marchand, la stabilité des clics et l’absence de Lua Taint doivent être vérifiées sur Forever. Les tests automatisés ne prouvent pas l’absence de taint client.
 
-- Archive dev.24.1: `dist/BarbaCraft_0.5.0-alpha13-dev.24.1.zip`, SHA-256 `49851C9D1DDC30653A428292BE4B857C87AAEB5B67A876C60B54B039FFD8162D`; package vérifié localement. Commit, branche, tag et préversion sont à publier.
+- Archive dev.24.1: `dist/BarbaCraft_0.5.0-alpha13-dev.24.1.zip`, SHA-256 `49851C9D1DDC30653A428292BE4B857C87AAEB5B67A876C60B54B039FFD8162D`; package local et asset retéléchargé vérifiés. Branche `codex-alpha13-dev24.1`, tag `0.5.0-alpha13-dev.24.1` et préversion GitHub publiés avec ZIP et manifeste.
 
 ## Historique
 
