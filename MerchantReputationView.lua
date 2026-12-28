@@ -123,6 +123,44 @@ local function hideNativeItemTooltip(owner)
     if owned then GameTooltip:Hide() end
 end
 
+local function nativeItemLink(itemID)
+    if type(itemID) ~= "number" or itemID <= 0 then return nil end
+    if C_Item and type(C_Item.GetItemLink) == "function" then
+        local ok, link = pcall(C_Item.GetItemLink, itemID)
+        if ok and type(link) == "string" and link ~= "" then return link end
+    end
+    if C_Item and type(C_Item.GetItemInfo) == "function" then
+        local ok, first, link = pcall(C_Item.GetItemInfo, itemID)
+        if ok and type(first) == "table" then link = first.hyperlink or first.itemLink end
+        if ok and type(link) == "string" and link ~= "" then return link end
+    end
+    if type(GetItemInfo) == "function" then
+        local ok, _, link = pcall(GetItemInfo, itemID)
+        if ok and type(link) == "string" and link ~= "" then return link end
+    end
+    return "item:" .. tostring(itemID)
+end
+
+function NS.HandleMerchantItemModifiedClick(owner, mouseButton, itemID)
+    if mouseButton ~= "LeftButton" then return false end
+    if type(IsModifiedClick) == "function" and
+        (IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP")) then
+        local link = nativeItemLink(itemID)
+        if not link then return true end
+        if type(HandleModifiedItemClick) == "function" then
+            HandleModifiedItemClick(link)
+        elseif ChatFrameUtil and type(ChatFrameUtil.InsertLink) == "function" then
+            ChatFrameUtil.InsertLink(link)
+        elseif type(ChatEdit_InsertLink) == "function" then
+            ChatEdit_InsertLink(link)
+        end
+        return true
+    end
+    if type(IsAltKeyDown) == "function" and IsAltKeyDown() and
+        not (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then return true end
+    return false
+end
+
 -- Keep the full localized item name for the detail pane; shorten only list rows.
 local function listDisplayName(name, category)
     name = type(name) == "string" and name or ""
@@ -178,28 +216,13 @@ local function componentRow(view, index)
     row:SetScript("OnEnter", function(button)
         local item = button.item
         if not item then return end
-        local lines = {
-            { text = ("Quantité requise par livraison : %d"):format(item.quantity), r = 1, g = 1, b = 1, wrap = true },
-            { text = "Sacs : " .. (item.bags ~= nil and tostring(item.bags) or "?"), r = 1, g = 1, b = 1, wrap = true },
-            { text = "Banque personnelle : " .. (item.bank ~= nil and tostring(item.bank) or "?"), r = 1, g = 1, b = 1, wrap = true },
-        }
-        local bankStatus = view.bankStatus
-        if bankStatus and bankStatus.state == "remembered" then
-            lines[#lines + 1] = { text = "Relevé mémorisé du " ..
-                (NS.FormatBankSnapshotTime and NS.FormatBankSnapshotTime(bankStatus.verifiedAt) or "date inconnue"),
-                r = 0.8, g = 0.8, b = 0.8, wrap = true }
-        end
-        if item.vendor then
-            lines[#lines + 1] = { text = "À acheter : " .. (item.buy ~= nil and tostring(item.buy) or "?"), r = 1, g = 1, b = 1, wrap = true }
-            if item.buy and item.buy > 0 and item.vendor.priceCopper then
-                local total = GetCoinTextureString and GetCoinTextureString(item.buy * item.vendor.priceCopper)
-                if total then lines[#lines + 1] = { text = "Coût indicatif : " .. total, r = 1, g = 1, b = 1, wrap = true } end
-            end
-        end
-        lines[#lines + 1] = { text = "Manquant : " .. (item.missing ~= nil and tostring(item.missing) or "?"), r = 1, g = 1, b = 1, wrap = true }
-        showNativeItemTooltip(button, item.itemID, lines)
+        showNativeItemTooltip(button, item.itemID)
     end)
     row:SetScript("OnLeave", function(button) hideNativeItemTooltip(button) end)
+    row:SetScript("OnMouseUp", function(button, mouseButton)
+        local item = button.item
+        if item then NS.HandleMerchantItemModifiedClick(button, mouseButton, item.itemID) end
+    end)
     view.componentRowPool[index] = row
     return row
 end
@@ -301,6 +324,9 @@ local function itemTooltipRow(view, index)
     end)
     row:SetScript("OnLeave", function(button)
         hideNativeItemTooltip(button)
+    end)
+    row:SetScript("OnMouseUp", function(button, mouseButton)
+        NS.HandleMerchantItemModifiedClick(button, mouseButton, button.itemID)
     end)
     view.itemTooltipRowPool[index] = row
     return row
@@ -522,7 +548,8 @@ local function rowButton(view, index)
         showNativeItemTooltip(button, record.itemID, lines)
     end)
     row:SetScript("OnLeave", function(button) hideNativeItemTooltip(button) end)
-    row:SetScript("OnClick", function(button)
+    row:SetScript("OnClick", function(button, mouseButton)
+        if NS.HandleMerchantItemModifiedClick(button, mouseButton, button.record and button.record.itemID) then return end
         if view.selected ~= button.record then view.detailScroll:SetVerticalScroll(0) end
         view.selected = button.record
         view.selectedItemID = button.record and button.record.itemID
@@ -700,6 +727,10 @@ function View.Create(professionsFrame)
         showNativeItemTooltip(button, record.itemID, lines)
     end)
     detailHeader:SetScript("OnLeave", function(button) hideNativeItemTooltip(button) end)
+    detailHeader:SetScript("OnMouseUp", function(button, mouseButton)
+        local record = button.record
+        if record then NS.HandleMerchantItemModifiedClick(button, mouseButton, record.itemID) end
+    end)
     local detailBody = createLabel(detailContent, "GameFontHighlightSmall")
     detailBody:SetPoint("TOPLEFT", detailHeader, "BOTTOMLEFT", 0, -12)
     detailBody:SetPoint("RIGHT", detailContent, "RIGHT", -12, 0)
@@ -1022,11 +1053,13 @@ function View:RefreshDetails()
                 if count and count > 0 and (entry.bankUnknown or entry.bagsUnknown or isOrder and count < entry.ownedKnown) then
                     observed = "au moins " .. observed
                 end
-                lines[#lines + 1] = "Préparations possibles : " .. observed
+                if count == nil and entry.preparationReason == "recipe_unlearned" then
+                    lines[#lines + 1] = "Vous n'avez pas appris cette recette."
+                else
+                    lines[#lines + 1] = "Préparations possibles : " .. observed
+                end
                 if count == nil then
-                    if entry.preparationReason == "recipe_unlearned" then
-                        analysisNotes[#analysisNotes + 1] = "La recette n’est pas apprise par ce personnage."
-                    elseif entry.preparationReason == "recipe_knowledge" then
+                    if entry.preparationReason == "recipe_knowledge" then
                         analysisNotes[#analysisNotes + 1] = "La connaissance de la recette n’est pas établie par le client."
                     elseif entry.preparationReason == "recipe_data_unavailable" then
                         analysisNotes[#analysisNotes + 1] = "Les données de recette ne sont pas disponibles."
@@ -1172,3 +1205,4 @@ function View:NavigateToItem(itemID)
     end
     return false
 end
+

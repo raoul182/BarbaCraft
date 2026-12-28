@@ -13,6 +13,23 @@
 ## Validation
 
 All 32 Lua suites, the package-structure check, Lua 5.1 syntax checks, and `git diff --check` must pass before publication. Menu behavior, persistence across reloads, recipe names, navigation, and layout still require testing in Forever 1.60.1.71619. No claim of taint-free behavior is made before that test.
+# BarbaCraft 0.5.0-alpha13-dev.24.3
+
+## Fixes and additions
+
+- Corrects the Expert textiles crate bundle to 40 Wool Cloth (4338), or 20 Heavy Leather (4234).
+- Adds native item tooltips to recipe rows with a known output item, with an explicit fallback for techniques without a known output.
+- Makes merchant markers navigate to owned entries and offers a selector for multiple owned matches; marker tooltips show names only.
+- Preserves WoW modified link and preview clicks on merchant rows while keeping Alt-left-click for BarbaCraft details.
+- Removes repeated stock and quantity details from merchant component tooltips in favor of native tooltips that compatible addons can enrich.
+- Enlarges the transmog marker to 150% within existing row height and displays remembered-bank estimates as `(n)`. Confirmed quantities remain `[n]`.
+
+## Validation
+
+All 34 Lua suites and syntax checks for the 26 Lua files pass under LuaJIT compatible with Lua 5.1. The 30-entry package and SHA-256 manifest are verified. Native tooltip behavior, visual states, addon interactions, and absence of Lua taint still require in-game validation.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.24.2
 
 ## Fixes
@@ -51,3 +68,4 @@ Automated suites cover filter writes, title transitions, native selection, and v
 - Reduces merchant reputation to two categories. Counters appear only for crates verified as already filled and commissions whose requested objects are immediately available.
 - Unopened commission envelopes are not counted as ready to deliver. The sealed expert crate (248777) and other verified variants remain marked filled.
 - In-client visual and Lua Taint validation on Forever is still required.
+

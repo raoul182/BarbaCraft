@@ -447,7 +447,7 @@ local individuallyVerified = {
 -- sealed IDs are recorded without claiming a quality-specific transformation.
 local completeCrateData = {
     [248685] = { 10, "20 Poussière étrange OU 4 Essence magique supérieure OU 6 Petit éclat scintillant OU 2 Grand éclat scintillant", { {10940,20}, {10939,4}, {10978,6}, {11084,2} }, "Apprentice" },
-    [248693] = { 20, "40 Étoffe tisse-mage OU 20 Cuir lourd", { {4339,40}, {4234,20} }, "Expert" },
+    [248693] = { 20, "40 Étoffe tisse-mage OU 20 Cuir lourd", { {4338,40}, {4234,20} }, "Expert" },
     [248695] = { 35, "10 Sansam doré OU 20 Soleillette OU 10 Aveuglette OU 10 Champignon fantôme OU 10 Gromsang", { {13464,10}, {8838,20}, {8839,10}, {8845,10}, {8846,10} }, "Artisan" },
     [248696] = { 35, "20 Feuillerêve OU 20 Sauge-argent des montagnes OU 20 Fleur de peste OU 20 Calot de glace", { {13463,20}, {13465,20}, {13466,20}, {13467,20} }, "Artisan" },
     [248697] = { 35, "10 Minerai de vrai-argent OU 20 Minerai de thorium OU 20 Minerai de sombrefer", { {7911,10}, {10620,20}, {11370,20} }, "Artisan" },
@@ -607,3 +607,4 @@ function NS.GetMerchantReputationItemIcon(itemID, record)
     end
     return nil
 end
+

@@ -13,6 +13,23 @@
 ## Validation
 
 Les 32 suites Lua passent, ainsi que le test obligatoire de structure du paquet, les contrôles de syntaxe Lua 5.1 et `git diff --check`. Les interactions de menu, la persistance après reload, les noms de recettes, la navigation et les dimensions restent à confirmer sur le client Forever 1.60.1.71619. L’absence de Lua Taint n’est pas déclarée avant ce test.
+# BarbaCraft 0.5.0-alpha13-dev.24.3
+
+## Correctifs et compléments
+
+- Corrige le composant Textile d’expert : 40 Étoffes de laine (4338) ou 20 Cuirs lourds (4234).
+- Ajoute les infobulles natives aux lignes de recettes qui exposent un objet de sortie, avec un repli explicite pour les techniques sans sortie connue.
+- Rend les marqueurs marchands navigables vers les entrées possédées, avec sélection si plusieurs entrées correspondent; les infobulles affichent uniquement les noms.
+- Préserve les interactions de lien et de prévisualisation de WoW dans les lignes marchandes et conserve Alt + clic gauche pour les détails BarbaCraft.
+- Supprime les détails répétés des infobulles de composants marchands au profit des infobulles natives enrichies par les addons compatibles.
+- Agrandit le marqueur de transmogrification à 150 % dans l’espace vertical existant et affiche les quantités à stock bancaire mémorisé sous la forme `(n)`. Les quantités confirmées restent `[n]`.
+
+## Validation
+
+Les 34 suites Lua et la syntaxe des 26 fichiers Lua passent sous LuaJIT compatible Lua 5.1. Le paquet contient 30 entrées validées et son manifeste SHA-256 est cohérent. Les infobulles natives, les états visuels, les interactions avec les autres addons et l’absence de Lua Taint restent à confirmer en jeu.
+
+---
+
 # BarbaCraft 0.5.0-alpha13-dev.24.2
 
 ## Correctifs
@@ -51,3 +68,4 @@ Les suites automatisées vérifient les filtres, les transitions, la sélection 
 - Regroupe la réputation marchande en deux catégories. Les compteurs ne marquent que les caisses vérifiées comme déjà remplies et les commissions dont les objets demandés sont immédiatement disponibles.
 - Une enveloppe de commission non ouverte n’est pas comptée comme prête à livrer. La Caisse d’expert scellée (248777) et les autres variantes vérifiées restent marquées comme déjà remplies.
 - La validation visuelle et le contrôle du taint sur le client Forever restent à effectuer en jeu.
+

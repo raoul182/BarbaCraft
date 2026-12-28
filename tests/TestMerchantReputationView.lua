@@ -288,7 +288,7 @@ local beltRecord = { itemID = 4329, name = "Ceinture de l’étoile", category =
 view:SetEntries({ { record = beltRecord, name = beltRecord.name, ownedKnown = 1,
     preparationReason = "recipe_unlearned", delivery = { state = "unknown" } } }, { [4329] = 1 }, {})
 view.rows[1].scripts.OnClick(view.rows[1])
-assert(view.detailBody.text:find("Préparations possibles : inconnues %(recette non apprise%)"),
+assert(view.detailBody.text:find("Vous n'avez pas appris cette recette%."),
     "an explicitly unlearned Star Belt recipe gets a short and distinct player-facing explanation")
 view:SetEntries({ { record = beltRecord, name = beltRecord.name, ownedKnown = 1,
     preparationReason = "recipe_data_unavailable", delivery = { state = "unknown" } } }, { [4329] = 1 }, {})
@@ -473,10 +473,19 @@ GameTooltip.lines = {}
 view.componentRows[1].scripts.OnEnter(view.componentRows[1])
 assert(GameTooltip.itemID == 2770 and GameTooltip:GetOwner() == view.componentRows[1],
     "component rows open the native item tooltip for each alternative")
-local missingUnknown = false
-for _, line in ipairs(GameTooltip.lines) do if line:find("Manquant : ?", 1, true) then missingUnknown = true end end
-assert(view.componentRows[1].item.missing == nil and missingUnknown,
-    "unknown bank stock keeps missing quantity unknown in the component tooltip")
+assert(view.componentRows[1].item.missing == nil and #GameTooltip.lines == 0,
+    "component hover keeps the native tooltip uncluttered by extra counts or stock details")
+local modifiedLink
+IsModifiedClick = function(kind) return kind == "CHATLINK" end
+HandleModifiedItemClick = function(link) modifiedLink = link end
+view.componentRows[1].scripts.OnMouseUp(view.componentRows[1], "LeftButton")
+assert(modifiedLink == "item:2770", "shift-click delegates the real item link to Blizzard's modified-click handler")
+IsModifiedClick = function() return false end
+IsAltKeyDown = function() return true end
+IsShiftKeyDown = function() return false end
+assert(namespace.HandleMerchantItemModifiedClick(view.componentRows[1], "LeftButton", 2770),
+    "alt-click remains reserved for the existing BarbaCraft detail handler")
+IsAltKeyDown = function() return false end
 assert(view.componentRows[1].Sources.text:find("?", 1, true), "source indicators preserve unknown bank data")
 assert(view.componentRows[1].Name.text:find("?", 1, true) and view.componentRows[1].Name.text:find("/ 20 ", 1, true) and
     not view.componentRows[1].Button.Count:IsShown(),
@@ -620,3 +629,4 @@ assert(#view.componentRows == 1 and view.componentRows[1].item.itemID == 18258 a
     "an ambiguous recipe shows the verified requested object and explicitly retains unknown components")
 
 print("TestMerchantReputationView.lua: all assertions passed")
+

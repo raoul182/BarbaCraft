@@ -131,6 +131,16 @@ GameTooltip = {
     IsShown = function() return false end,
     SetOwner = function(self, owner) self.owner, self.lines = owner, {} end,
     IsOwned = function(self, owner) return self.owner == owner end,
+    SetItemByID = function(self, itemID)
+        self.itemID = itemID
+        self.title = loadedItems[itemID] and loadedItems[itemID].itemName or "Chargement…"
+        self.shown = true
+    end,
+    SetHyperlink = function(self, link)
+        self.itemID = tonumber(link:match("item:(%d+)"))
+        self.title = loadedItems[self.itemID] and loadedItems[self.itemID].itemName or "Chargement…"
+        self.shown = true
+    end,
     SetText = function(self, text, r, g, b, alpha, wrap)
         assert(type(text) == "string")
         for _, value in pairs({ r, g, b, alpha }) do
@@ -268,7 +278,7 @@ for _, candidate in ipairs(demandRows) do
     end
 end
 assert(commissionActionFound, "an owned commission row dispatches navigation with its commission item ID")
-assert(commissionHoverFound, "commission hover shows its secondary tooltip and keeps the text information native")
+assert(commissionHoverFound, "commission hover uses the native item tooltip")
 assert(questHoverFound, "quest hover uses the shared native marker with its difficulty-colored title")
 assert(crateHoverFound, "crate demand rows expose a secondary tooltip")
 namespace.navigatedItemID = nil
@@ -446,3 +456,4 @@ for _, block in ipairs(content.children) do
     end
 end
 print("TestComponentUtilitySelectionLifecycle.lua: all assertions passed")
+

@@ -2,38 +2,27 @@
 
 ## Version actuelle
 
-- Développement : `0.5.0-alpha13-dev.24.2`.
-- Branche corrective : `codex-alpha13-dev24.2`, issue du commit publié dev.24.1 `5269bfcba22bf99e093d2b0133a7bbf3b85d72c6`.
+- Développement : `0.5.0-alpha13-dev.24.3`.
+- Branche de travail : `codex-alpha13-dev24.3`, basée sur la dev.24.2 publiée (`7f23de0c189262c7d48312431ef9e2f4038117a2`).
 - Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
-- La dev.24.2 n’est pas installée; la dev.24.1 reste la version active sur cet ordinateur.
+- La dev.24.3 est préparée localement et n’est pas installée dans WoW.
 
-## Travail de la dev.24.2
+## Travail de la dev.24.3
 
-- Catalogue : les 30 caisses typées 248682–248699 et 248702–248713 sont désormais individuellement vérifiées avec niveaux, lots exclusifs, IDs et quantités. Le lot exact des 15 entrées manquantes est renseigné; les alternatives restent des bundles « OU ».
-- Caisse remplie : tous les IDs scellés 248765–248779 sont traités comme déjà remplis, y compris les variantes communes, inhabituelles, rares et élite. La caisse d'expert peut donc être reconnue quelle que soit sa qualité. Aucune condition de livraison, récompense ou quantité de favor supplémentaire n'est inventée.
-- Correspondance caisse vide → caisse scellée : le rang est conservé et les trois IDs de qualité scellée correspondants sont exposés comme variantes possibles; les sources disponibles ne prouvent pas quelle qualité exacte est générée pour chaque utilisation.
-- Chiffres du catalogue marchand : 199 fiches indexées, 51 vérifiées, 148 candidates; 30/30 caisses vides ont un lot complet. Les 150 relations directes commission→objet sont résolues; 149 aboutissent à une recette unique et une reste ambiguë. La qualité de sortie des caisses n'est pas affirmée.
-- Commissions : le résolveur direct vérifié fournit une demande effective aux calculs de préparation et d'affichage. Les quantités prêtes sont comptées séparément de l'éligibilité, plafonnées au stock de commandes et allouées sans double compte. Les enveloppes non ouvertes restent exclues.
-- Titre : le code Blizzard Forever confirme que `TRADE_SKILL_NAME_UPDATE` lance `ProfessionsMixin:Refresh()`, qui réécrit le titre/portrait. Un post-hook sur `Refresh` resynchronise le header une fois après le cycle natif, seulement pendant l'affichage marchand, sans ticker.
-- Les catégories marchandes demeurent Caisses détournées et Commissions d'artisanat; les calculs bancaires, les autres fonctions et les protections de taint de la base dev.24.1 sont conservés.
-
-## Travail de la dev.24
-
-- Retrait de l’onglet Feu de camp et de son module; les équipements de campement restent dans les catégories de recettes natives des métiers.
-- Retrait du menu et des préférences de filtres d’apprentissage propres à BarbaCraft. Le fournisseur Blizzard et les autres filtres ne sont pas remplacés; les anciennes données sauvegardées ne sont ni lues, ni réécrites, ni supprimées.
-- La réactivation répétée de `ShowUnlearned` est supprimée : le fournisseur Forever le réinitialise à chaque génération de liste. Les lignes non apprises que le fournisseur expose encore gardent le trait natif de BarbaCraft; l’addon ne force plus leur présence. Si le client ne fournit pas ces lignes, leur affichage et leur provenance restent limités par cette API.
-- Le titre et le portrait de la réputation marchande ne sont modifiés qu’à la sélection de cette page, à son affichage alors qu’elle est déjà sélectionnée, ou au retour à une page native. Les actualisations de banque, sacs, monnaie et liste de recettes ne réécrivent plus l’en-tête.
-- Les commissions sont résolues par les relations numériques directes vérifiées commission → objet → recette du catalogue Forever. Une recette unique affiche ses composants statiques même sans apprentissage observé. Les produits ou recettes ambigus restent sans composants déduits; les enveloppes non ouvertes et les caisses ne passent pas dans ce résolveur.
-- La Réputation des marchands est ramenée à deux catégories : Caisses détournées et Commissions d’artisanat. Les compteurs ne s’affichent que pour les caisses vérifiées comme déjà remplies et les commissions avec une livraison immédiate calculée; les enveloppes scellées ne sont pas comptées comme prêtes.
-- Les calculs communs de fabrication, sacs/banque, fournisseurs, infobulles, transmogrification, marqueurs de quête et protections hérités sont conservés.
+- Corrige la caisse de textiles d’expert 248693 : 40 Étoffes de laine (4338), ou 20 Cuirs lourds (4234). L’ID 4339 correspond à une forme transformée et ne satisfait pas le lot documenté.
+- Ajoute le survol des lignes de recettes avec l’infobulle native de l’objet produit, quand l’ID de sortie est connu. Les lignes sans sortie utilisable gardent un repli nom/état appris sans prétendre fournir une infobulle d’objet.
+- Les marqueurs de commission et de caisse ouvrent les entrées possédées correspondantes; plusieurs résultats ouvrent un sélecteur. Les états de possession inconnus restent non cliquables et les infobulles n’ajoutent que les noms.
+- Les lignes d’objets marchands conservent les interactions natives de liens et de prévisualisation; Alt + clic gauche reste associé aux détails BarbaCraft.
+- Les infobulles des composants marchands utilisent le tooltip natif sans dupliquer les quantités, stocks, données de fournisseur ou date du relevé.
+- Le marqueur de transmogrification est demandé à 150 % de sa taille antérieure, limité par la hauteur disponible; aucune hauteur de ligne n’est changée et la largeur réelle est réservée.
+- Les compteurs de recette gardent leurs calculs et leur style : `[n]` reste confirmé, `(n)` désigne le potentiel reposant sur le relevé bancaire mémorisé. Les compteurs de livraison marchande ne changent pas.
 
 ## Validation
 
-- Les 34 suites Lua passent sous LuaJIT compatible Lua 5.1, dont la couverture complète des 30 caisses et des 15 variantes scellées.
-- Le paquet complet contient 30 fichiers : TOC, ses 26 références et les 3 ressources requises; manifeste SHA-256 et versions sont cohérents.
-- La stabilité réelle du titre, les compteurs en jeu, les noms français en client et l’absence de Lua Taint restent à valider sur Forever. Les tests automatisés ne prouvent pas l’absence de taint client.
-
-- Archive dev.24.1: `dist/BarbaCraft_0.5.0-alpha13-dev.24.1.zip`, SHA-256 `7DA51882264069572E08761DE44D853EFB1E300EC6FA291F392FF3E5E361D0C1`; package local vérifié. Branche `codex-alpha13-dev24.1`, tag `0.5.0-alpha13-dev.24.1` et préversion GitHub publiés avec ZIP et manifeste.
+- Les 34 suites Lua, la syntaxe des 26 fichiers Lua, le paquet de 30 fichiers et le manifeste SHA-256 passent sous LuaJIT compatible Lua 5.1.
+- L’exécutable Lua 5.1 natif n’a pas démarré sur cet hôte à cause d’un refus de repositionnement d’une DLL système; LuaJIT a été utilisé pour l’exécution compatible 5.1.
+- Les tests complets et le paquet sont en cours de vérification. La validation en jeu des infobulles, des clics modifiés, du rendu et de l’absence de Lua Taint reste nécessaire.
+- Le mécanisme natif ne reçoit aucun timer de rafraîchissement ajouté; les changements de recette sont traités par les hooks de lignes et le cycle natif.
 
 ## Historique
 
@@ -91,3 +80,4 @@
 3. Exécuter les suites Lua et la validation d’empaquetage avant tout commit ou paquet.
 4. Conserver une référence Git identifiable pour chaque version; archiver le ZIP et le manifeste dans la préversion correspondante.
 5. Ne pas traiter une préversion comme validée en jeu avant que le rendu, les calculs et l’absence de Taint aient été observés dans Forever.
+

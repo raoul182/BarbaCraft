@@ -14,6 +14,16 @@ namespace.CountCraftsFromItems = function(_, items) return items[4234] or 0 end
 
 assert(loadfile("RecipeRows.lua"))("BarbaCraft", namespace)
 
+GameTooltip = { shown = false }
+function GameTooltip:SetOwner(owner) self.owner = owner end
+function GameTooltip:SetItemByID(itemID) self.itemID = itemID; self.title = "item:" .. itemID end
+function GameTooltip:SetText(text) self.title = text; self.lines = {} end
+function GameTooltip:AddLine(text) self.lines = self.lines or {}; self.lines[#self.lines + 1] = text end
+function GameTooltip:Show() self.shown = true end
+function GameTooltip:Hide() self.shown = false end
+function GameTooltip:GetOwner() return self.owner end
+function GameTooltip:IsShown() return self.shown end
+
 local function makeRow()
     local count = { visible = false, text = "" }
     function count:SetText(value) self.text = value end
@@ -27,10 +37,12 @@ local function makeRow()
     function label:GetStringWidth() return 100 end
     function label:SetWidth(value) self.width = value end
 
-    local row = { Count = count, Label = label }
+    local row = { Count = count, Label = label, recipeInfo = { recipeID = 123, outputItemID = 4234 } }
     function row:GetElementData()
-        return { data = { recipeInfo = { recipeID = 123 } } }
+        return { data = { recipeInfo = self.recipeInfo } }
     end
+    row.hooks = {}
+    function row:HookScript(name, callback) self.hooks[name] = callback end
     function row:GetWidth() return 300 end
     function row:CreateTexture()
         local texture = { shown = false }
@@ -51,6 +63,19 @@ local function makeRow()
 end
 
 local row = makeRow()
+assert(namespace.HookRecipeRowTooltip(row) and not namespace.HookRecipeRowTooltip(row),
+    "recipe hover hooks are installed once and repeated row discovery cannot duplicate tooltips")
+row.hooks.OnEnter(row)
+assert(GameTooltip.shown and GameTooltip.itemID == 4234 and GameTooltip.owner == row,
+    "hovering a recipe with a verified output shows its native item tooltip")
+row.hooks.OnLeave(row)
+assert(not GameTooltip.shown, "leaving a recipe row hides only its owned tooltip")
+row.recipeInfo = { recipeID = 123, recipeName = "Technique localisée", learned = false }
+row.hooks.OnEnter(row)
+assert(GameTooltip.shown and GameTooltip.title == "Technique localisée" and
+    GameTooltip.lines[1] == "Technique non apprise",
+    "a technique without a known output uses its verified native name and learned state")
+row.hooks.OnLeave(row)
 namespace.RefreshRecipeRow(row, { [4234] = 3 })
 assert(row.Count.visible, "recipe potential count is shown")
 assert(row.Count.text == " [3] ", "list displays only the total potential craft count")
@@ -72,8 +97,8 @@ namespace.CountCraftsFromItems = function(_, items) return items[4234] or 0 end
 namespace.CountCraftsWithVendorSupplies = function(_, items) return items[4234] or 0 end
 local rememberedRow = makeRow()
 namespace.RefreshRecipeRow(rememberedRow, { [4234] = 1 })
-assert(rememberedRow.Count.visible and rememberedRow.Count.text == " [~3] ",
-    "a single potential count is marked estimated only when a remembered bank increases it")
+assert(rememberedRow.Count.visible and rememberedRow.Count.text == " (3) ",
+    "parentheses mark a potential count that includes remembered bank stock")
 namespace.GetBankSnapshotStatus = function() return { state = "verified" } end
 namespace.GetCarriedItemCounts = function() return { [4234] = 3 } end
 namespace.GetVerifiedBankItemCounts = function() return { [4234] = 0 } end
@@ -146,5 +171,6 @@ assert(rack.Count.text == " [1] ", "camp vendor supplies and verified stock yiel
 namespace.GetCarriedItemCounts = function() return { [2319] = 4 } end
 namespace.GetBankSnapshotStatus = function() return { state = "remembered" } end
 namespace.RefreshRecipeRow(rack)
-assert(rack.Count.text == " [~1] ", "a remembered bank only marks the extra craft as estimated")
+assert(rack.Count.text == " (1) ", "a remembered bank uses parentheses for a potential craft count")
 print("TestDisplayPresentation.lua: all assertions passed")
+

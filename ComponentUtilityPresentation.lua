@@ -538,18 +538,20 @@ local function itemDemandRow(itemID, quantities, crate)
         end)
         label:SetText(marker .. name)
     end
-    if crate then
-        row.onEnter = function(button)
-            if not GameTooltip then return end
-            GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-            GameTooltip:SetText(itemQualityName(itemID), 1, 0.82, 0, 1, true)
-            if #quantities > 0 then
-                local label = #quantities == 1 and "Quantité demandée : " or "Quantités possibles : "
-                GameTooltip:AddLine(label .. table.concat(quantities, " / "), 1, 1, 1, true)
-            end
-            GameTooltip:Show()
-        end
-        row.onLeave = function() if GameTooltip then GameTooltip:Hide() end end
+    row.onEnter = function(button)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        if type(GameTooltip.SetItemByID) == "function" then GameTooltip:SetItemByID(itemID)
+        elseif type(GameTooltip.SetHyperlink) == "function" then GameTooltip:SetHyperlink("item:" .. tostring(itemID)) end
+        GameTooltip:Show()
+    end
+    row.onLeave = function(button)
+        if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == button then GameTooltip:Hide() end
+    end
+    row.onClick = function(button, mouseButton)
+        if NS.HandleMerchantItemModifiedClick and NS.HandleMerchantItemModifiedClick(button, mouseButton, itemID) then return end
+        if crate and NS.GetCommissionPossessionState and NS.GetCommissionPossessionState(itemID) == "owned" and
+            NS.NavigateToMerchantReputationItem then NS.NavigateToMerchantReputationItem(itemID) end
     end
     return row
 end
@@ -592,27 +594,22 @@ local function commissionDemandRow(request)
         end)
         label:SetText(marker .. resolved)
     end
-    row.onClick = state == "owned" and function()
-        if NS.NavigateToMerchantReputationItem then NS.NavigateToMerchantReputationItem(itemID) end
-    end or nil
+    row.onClick = function(button, mouseButton)
+        if NS.HandleMerchantItemModifiedClick and NS.HandleMerchantItemModifiedClick(button, mouseButton, itemID) then return end
+        if NS.GetCommissionPossessionState(itemID) == "owned" and NS.NavigateToMerchantReputationItem then
+            NS.NavigateToMerchantReputationItem(itemID)
+        end
+    end
     row.onEnter = function(button)
         if not GameTooltip then return end
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:SetText(itemQualityName(itemID), 1, 0.82, 0)
-        GameTooltip:AddLine("Commission d’artisan", 0.85, 0.75, 0.5, true)
-        GameTooltip:AddLine(request.quantity and ("Quantité demandée : %d"):format(request.quantity) or
-            "Quantité demandée inconnue", 1, 1, 1, true)
-        local current = NS.GetCommissionPossessionState(itemID)
-        if current == "owned" then
-            GameTooltip:AddLine("Commission possédée — cliquer pour ouvrir ses détails", 1, 0.82, 0, true)
-        elseif current == "absent" then
-            GameTooltip:AddLine("Commission non possédée", 0.55, 0.55, 0.55, true)
-        else
-            GameTooltip:AddLine("Possession inconnue; la banque n'est pas vérifiée", 0.75, 0.75, 0.75, true)
-        end
+        if type(GameTooltip.SetItemByID) == "function" then GameTooltip:SetItemByID(itemID)
+        elseif type(GameTooltip.SetHyperlink) == "function" then GameTooltip:SetHyperlink("item:" .. tostring(itemID)) end
         GameTooltip:Show()
     end
-    row.onLeave = function() if GameTooltip then GameTooltip:Hide() end end
+    row.onLeave = function(button)
+        if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == button then GameTooltip:Hide() end
+    end
     return row
 end
 
@@ -1316,9 +1313,6 @@ local function openCurrentTooltipItem(button)
     if not tooltip or not tooltip:IsShown() then return end
     local itemID = tooltipItem(tooltip)
     if itemID then
-        local record = NS.GetMerchantReputationRecord and NS.GetMerchantReputationRecord(itemID)
-        if record and record.category == "crates" and NS.NavigateToMerchantReputationItem and
-            NS.NavigateToMerchantReputationItem(itemID) then return end
         NS.ShowComponentUtilityDetail(itemID)
     end
 end
@@ -1385,3 +1379,4 @@ hookDriver:SetScript("OnEvent", function(_, event, button, success)
         NS.RefreshOpenComponentUtilityDetail()
     end
 end)
+

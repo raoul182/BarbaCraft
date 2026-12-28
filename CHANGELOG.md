@@ -1,5 +1,21 @@
 # Changelog / Historique
 
+# 0.5.0-alpha13-dev.24.3
+
+- Corrige l’ID du lot Textile d’expert : 40 Étoffes de laine (4338), ou 20 Cuirs lourds (4234).
+- Les infobulles de recettes utilisent les objets natifs quand leur sortie est connue; le survol de la ligne est raccordé sans boucle de rafraîchissement.
+- Les marqueurs de commission et de caisse permettent d’ouvrir l’entrée marchande possédée; plusieurs entrées possédées ouvrent un sélecteur. Les infobulles restent limitées aux noms.
+- Les clics modifiés sur les objets marchands préservent les interactions natives de liens et de prévisualisation; Alt + clic gauche reste réservé aux détails BarbaCraft.
+- Les infobulles de composants marchands affichent l’infobulle native sans répéter les quantités, stocks ou détails fournisseur.
+- L’icône de transmogrification est agrandie à 150 % dans la hauteur disponible, sans agrandir la ligne. Les stocks mémorisés utilisent `(n)`; les quantités confirmées restent `[n]`.
+- Les modifications n’altèrent ni les calculs, ni les seuils de fiabilité, ni les compteurs de livraison marchande.
+
+## Validation
+
+Les 34 suites Lua, la syntaxe des 26 fichiers Lua, le paquet de 30 fichiers et le manifeste SHA-256 passent sous LuaJIT compatible Lua 5.1. Le client Forever doit encore valider le rendu, les clics modifiés et l’absence de Lua Taint.
+
+---
+
 # 0.5.0-alpha13-dev.24.2
 
 - Complète les 30 entrées de caisses détournées avec leurs rangs, lots alternatifs, IDs de composants et quantités. Chaque relation au résultat scellé conserve le rang vérifié et laisse explicitement inconnue la qualité de sortie lorsque les données ne la fixent pas.
@@ -395,3 +411,4 @@
 - Reduces merchant reputation to the two requested groups and limits row badges to verified filled crates or immediately deliverable commissions; unopened envelopes and merely preparable requests receive no badge.
 - Keeps the four individually confirmed sealed crate variants, including expert crate 248777, in the filled-crate state.
 - Adds compatibility and packaging tests; no installation into WoW is included.
+

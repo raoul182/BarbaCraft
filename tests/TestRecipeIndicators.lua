@@ -51,6 +51,10 @@ namespace.MerchantReputationData.recordsByItemID[999998] = {
     itemID = 999998, verified = true, category = "crates", requirementsVerified = true,
     requirements = { { alternatives = { { { itemID = 9990, quantity = 1 }, { itemID = 2319, quantity = 1 } } } } },
 }
+namespace.MerchantReputationData.recordsByItemID[999997] = {
+    itemID = 999997, verified = true, category = "crates", requirementsVerified = true,
+    requirements = { { alternatives = { { { itemID = 9990, quantity = 1 } } } } },
+}
 namespace.RecipeCatalog = { professions = { [197] = { recipes = {
     [9876] = { outputItemID = 7778 },
     [9877] = { outputItemID = 2318 },
@@ -77,6 +81,7 @@ local function region()
         return self.point[4]
     end
     function value:GetRight() return self:GetLeft() and self:GetLeft() + (self.width or 0) or nil end
+    function value:GetWidth() return self.width or 0 end
     function value:GetTop() return 14 end
     function value:GetBottom() return 14 - (self.height or 0) end
     return value
@@ -184,8 +189,9 @@ local function makeRow()
     local count = { visible = true, width = 30, right = 110 }
     function count:IsShown() return self.visible end
     function count:GetRight() return self.right end
-    local row = { Label = label, Count = count, width = 240 }
+    local row = { Label = label, Count = count, width = 240, height = 24 }
     function row:GetWidth() return self.width end
+    function row:GetHeight() return self.height end
     return row
 end
 
@@ -269,7 +275,7 @@ possession[264012] = "owned"
 namespace.RefreshRecipeDemandIndicators(row, 1)
 local choices = {}
 MenuUtil = { CreateContextMenu = function(owner, build)
-    assert(owner == markers.commission)
+    assert(owner == markers.commission or owner == markers.crate)
     build(owner, { CreateButton = function(_, name, callback) choices[name] = callback end })
 end }
 markers.commission.scripts.OnClick(markers.commission)
@@ -289,15 +295,25 @@ assert(#tooltip.lines == 2 and tooltip.lines[1][1] == names[264011] and tooltip.
 
 markers.crate.scripts.OnEnter(markers.crate)
 assert(#tooltip.lines == 0 and not tooltip.visible, "an unloaded crate name produces no placeholder")
-local crateID
-for id in pairs(requests) do
-    if id ~= 264011 and id ~= 264012 then crateID = id; break end
-end
-assert(crateID)
-names[crateID] = "Caisse détournée — test"
-drivers[1].scripts.OnEvent(drivers[1], "GET_ITEM_INFO_RECEIVED", crateID, true)
-assert(#tooltip.lines == 1 and tooltip.lines[1][1] == names[crateID] and tooltip.lines[1][2] == 1 and tooltip.visible,
-    "the crate tooltip displays only the localized name once it is available")
+assert(requests[999997] and requests[999998], "both crate names are loaded asynchronously")
+names[999997], names[999998] = "Caisse détournée A", "Caisse détournée B"
+drivers[1].scripts.OnEvent(drivers[1], "GET_ITEM_INFO_RECEIVED", 999997, true)
+drivers[1].scripts.OnEvent(drivers[1], "GET_ITEM_INFO_RECEIVED", 999998, true)
+assert(#tooltip.lines == 2 and tooltip.lines[1][1] == names[999997] and tooltip.lines[2][1] == names[999998] and
+    tooltip.lines[1][2] == 1 and tooltip.visible, "the crate tooltip shows localized names once after asynchronous loading")
+assert(not markers.crate.clicks, "unknown crate possession does not enable navigation")
+possession[999998] = "owned"
+markers.crate.scripts.OnEnter(markers.crate)
+assert(markers.crate.clicks and #tooltip.lines == 2,
+    "owned crates expose navigation without adding possession text to their names")
+markers.crate.scripts.OnClick(markers.crate)
+assert(opened == 999998, "a single owned crate opens its exact merchant entry")
+possession[999997] = "owned"
+markers.crate.scripts.OnEnter(markers.crate)
+markers.crate.scripts.OnClick(markers.crate)
+assert(choices[names[999997]] and choices[names[999998]], "multiple owned crates open a selector")
+choices[names[999997]]()
+assert(opened == 999997, "the crate selector navigates to the selected verified item ID")
 markers.crate:Hide()
 assert(not tooltip.visible, "hiding a scrolled marker closes the owned tooltip")
 
@@ -322,10 +338,12 @@ end
 namespace.RefreshRecipeDemandIndicators(row, 1)
 namespace.LayoutRecipeDemandIndicators(row)
 assert(markers.transmog:IsShown() and markers.transmog.art.atlas == "native-transmog-test-atlas")
+assert(markers.transmog.width == 24 and markers.transmog.height == 24, "transmog marker is 150% size when the row has 24px of vertical room")
 assert(markers.transmog.point[2] == row and markers.crate.point[2] == markers.transmog and
-    row.__BarbaCraftIndicatorReserve == 126, "transmog sits at the far right after the demand markers")
+    row.__BarbaCraftIndicatorReserve == 134, "transmog uses 150% size and its wider footprint is reserved after the demand markers")
 markers.transmog.scripts.OnEnter(markers.transmog)
 assert(tooltip.lines[2][1] == "Apparence manquante dans votre collection" and not markers.transmog.clicks)
 namespace.RefreshRecipeDemandIndicators(row, 3)
 assert(not markers.transmog:IsShown() and not tooltip.visible, "recycled collected recipe hides the marker and tooltip")
 print("TestRecipeIndicators.lua: all assertions passed")
+

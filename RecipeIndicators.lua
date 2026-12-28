@@ -156,6 +156,18 @@ local function localizedItemName(itemID)
     return nil
 end
 
+local function itemPossessionState(itemID)
+    if type(NS.GetCommissionPossessionState) == "function" then
+        return NS.GetCommissionPossessionState(itemID)
+    end
+    local bags = NS.GetCarriedItemCounts and NS.GetCarriedItemCounts()
+    local bank = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts()
+    if type(bags) == "table" and (bags[itemID] or 0) > 0 or
+        type(bank) == "table" and (bank[itemID] or 0) > 0 then return "owned" end
+    if type(bags) == "table" and type(bank) == "table" then return "absent" end
+    return "unknown"
+end
+
 local function renderMarkerTooltip(marker)
     if not markerTooltip then
         markerTooltip = CreateFrame("GameTooltip", "BarbaCraftRecipeDemandTooltip", UIParent, "GameTooltipTemplate")
@@ -180,13 +192,13 @@ local function renderMarkerTooltip(marker)
 
     markerTooltip:SetOwner(marker, "ANCHOR_RIGHT")
     markerTooltip:ClearLines()
-    local owned = false
+    local owned = {}
     for _, itemID in ipairs(requestedItems(marker)) do
         local name = localizedItemName(itemID)
-        owned = owned or (marker.kind == "commission" and NS.GetCommissionPossessionState(itemID) == "owned")
+        if itemPossessionState(itemID) == "owned" then owned[#owned + 1] = itemID end
         if name then markerTooltip:AddLine(name, 1, 1, 1, true) end
     end
-    marker:SetMouseClickEnabled(owned)
+    marker:SetMouseClickEnabled(#owned > 0)
     if markerTooltip:NumLines() > 0 then markerTooltip:Show() else markerTooltip:Hide() end
 end
 
@@ -197,24 +209,25 @@ local function hideMarkerTooltip(marker)
     marker:SetMouseClickEnabled(false)
 end
 
-local function navigateCommission(marker)
+local function navigateMerchantDemand(marker)
     if activeMarker ~= marker or not NS.NavigateToMerchantReputationItem then return end
     local owned = {}
-    local itemID = marker.__BarbaCraftDemandItemID
+    local recipeOutput = marker.__BarbaCraftDemandItemID
     for _, id in ipairs(requestedItems(marker)) do
-        if NS.GetCommissionPossessionState(id) == "owned" then owned[#owned + 1] = id end
+        if itemPossessionState(id) == "owned" then owned[#owned + 1] = id end
     end
     if #owned == 1 then
         NS.NavigateToMerchantReputationItem(owned[1])
-    elseif #owned > 1 then
+    elseif #owned > 1 and MenuUtil and type(MenuUtil.CreateContextMenu) == "function" then
         MenuUtil.CreateContextMenu(marker, function(_, menu)
             for _, id in ipairs(owned) do
-                local commissionID = id
-                local name = localizedItemName(commissionID) or ("Commission nº %d"):format(commissionID)
+                local merchantItemID = id
+                local name = localizedItemName(merchantItemID) or
+                    ((marker.kind == "crate" and "Caisse nº %d" or "Commission nº %d"):format(merchantItemID))
                 menu:CreateButton(name, function()
-                    if marker.__BarbaCraftDemandItemID == itemID and marker:IsVisible() and
-                        NS.GetCommissionPossessionState(commissionID) == "owned" then
-                        NS.NavigateToMerchantReputationItem(commissionID)
+                    if marker.__BarbaCraftDemandItemID == recipeOutput and marker:IsVisible() and
+                        itemPossessionState(merchantItemID) == "owned" then
+                        NS.NavigateToMerchantReputationItem(merchantItemID)
                     end
                 end)
             end
@@ -240,10 +253,21 @@ nameDriver:SetScript("OnEvent", function(_, event, itemID)
     end
 end)
 
+local function markerSizeForRow(row, kind)
+    local size = ICON_SIZE
+    if kind == "transmog" then
+        size = ICON_SIZE * 1.5
+        local rowHeight = row and type(row.GetHeight) == "function" and row:GetHeight() or nil
+        if type(rowHeight) == "number" and rowHeight > 0 then size = math.min(size, rowHeight) end
+    end
+    return size
+end
+
 local function createIndicator(row, kind)
     local marker = CreateFrame("Button", nil, row)
     marker.kind = kind
-    marker:SetSize(ICON_SIZE, ICON_SIZE)
+    local markerSize = markerSizeForRow(row, kind)
+    marker:SetSize(markerSize, markerSize)
     local texture = marker:CreateTexture(nil, "ARTWORK")
     marker.artwork = texture
     texture:SetAllPoints()
@@ -259,9 +283,9 @@ local function createIndicator(row, kind)
     end)
     marker:SetScript("OnLeave", hideMarkerTooltip)
     marker:SetScript("OnHide", hideMarkerTooltip)
-    if kind == "commission" then
+    if kind == "commission" or kind == "crate" then
         marker:RegisterForClicks("LeftButtonUp")
-        marker:SetScript("OnClick", navigateCommission)
+        marker:SetScript("OnClick", navigateMerchantDemand)
     end
     marker:SetMouseMotionEnabled(true)
     marker:SetMouseClickEnabled(false)
@@ -287,6 +311,8 @@ function NS.RefreshRecipeDemandIndicators(row, recipeID)
                 markers[kind] = marker
             end
             marker.__BarbaCraftDemandItemID = demand.outputItemID
+            local markerSize = markerSizeForRow(row, kind)
+            marker:SetSize(markerSize, markerSize)
             if kind == "transmog" then marker.artwork:SetAtlas(demand.transmogAtlas, false) end
             marker:Show()
             if activeMarker == marker then renderMarkerTooltip(marker) end
@@ -306,6 +332,8 @@ function NS.RefreshRecipeDemandIndicators(row, recipeID)
             stationMarkers[i] = marker
         end
         marker.station = station
+        local markerSize = markerSizeForRow(row, "station")
+        marker:SetSize(markerSize, markerSize)
         marker.artwork:SetTexture(station.icon)
         marker:Show()
         if activeMarker == marker then renderMarkerTooltip(marker) end
@@ -314,7 +342,15 @@ function NS.RefreshRecipeDemandIndicators(row, recipeID)
         stationMarkers[i]:Hide()
         stationMarkers[i].station = nil
     end
-    row.__BarbaCraftIndicatorReserve = (count + #stations) * (ICON_SIZE + ICON_GAP)
+    local reservedWidth = 0
+    for _, kind in ipairs(markerKinds) do
+        local marker = markers[kind]
+        if marker and marker:IsShown() then reservedWidth = reservedWidth + marker:GetWidth() + ICON_GAP end
+    end
+    for _, marker in ipairs(stationMarkers) do
+        if marker:IsShown() then reservedWidth = reservedWidth + marker:GetWidth() + ICON_GAP end
+    end
+    row.__BarbaCraftIndicatorReserve = reservedWidth
 end
 
 function NS.LayoutRecipeDemandIndicators(row)
@@ -345,3 +381,4 @@ function NS.LayoutRecipeDemandIndicators(row)
         end
     end
 end
+
