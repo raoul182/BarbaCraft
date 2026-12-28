@@ -604,4 +604,17 @@ assert(#view.componentRows == 4 and view.componentRows[1].item.itemID == 8174 an
     view.componentRows[4].item.itemID == 4291 and view.componentRows[4].item.quantity == 2,
     "an unlearned commission recipe shows its exact demanded item and all verified recipe components")
 
+namespace.ResolveMerchantRequestedRecipe = function(candidate)
+    assert(candidate.itemID == 264144)
+    return { itemID = 18258, quantity = 1 }, "recipe_ambiguous"
+end
+local ambiguousOrder = { itemID = 264144, name = "Commission ambiguë", category = "orders", candidate = true,
+    requirementsVerified = false }
+view:SetEntries({ { record = ambiguousOrder, name = ambiguousOrder.name, ownedKnown = 1,
+    delivery = { state = "unknown" } } }, { [264144] = 1 }, {})
+view.rows[1].scripts.OnClick(view.rows[1])
+assert(#view.componentRows == 1 and view.componentRows[1].item.itemID == 18258 and
+    detailContains("Les composants de fabrication ne sont pas établis"),
+    "an ambiguous recipe shows the verified requested object and explicitly retains unknown components")
+
 print("TestMerchantReputationView.lua: all assertions passed")

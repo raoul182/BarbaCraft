@@ -390,6 +390,9 @@ local function renderRequirementRows(view, record, startY, sections, suppressReq
         finish()
         return
     end
+    if requested and not requested.recipe then
+        addLabel("Les composants de fabrication ne sont pas établis pour cette association.", "GameFontDisableSmall")
+    end
     -- Two 180 px native reagent slots plus their spacing and panel inset must
     -- fit before arranging components in columns.
     local contentWidth = view.detailContent:GetWidth()
