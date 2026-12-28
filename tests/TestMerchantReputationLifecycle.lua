@@ -77,15 +77,6 @@ namespace.GetCarriedItemCounts = function() return {} end
 namespace.GetVerifiedBankItemCounts = function() return nil end
 namespace.GetMerchantReputationRecords = function() return {} end
 namespace.EvaluateMerchantDelivery = function() return { state = "unknown" } end
-namespace.CampfireView = {
-    Create = function(frame) return frame.CraftingPage end,
-    SetTabButton = function(self, button) self.tabButton = button end,
-    IsShown = function(self) return self.shown == true end,
-    Show = function(self) self.shown = true; self.tabButton:SetChecked(true) end,
-    Hide = function(self) self.shown = false; self.tabButton:SetChecked(false) end,
-    Refresh = function() end,
-}
-
 assert(loadfile("MerchantCategories.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputation.lua"))("BarbaCraft", namespace)
 assert(callbacks["ProfessionsFrame.Show"], "the profession window lifecycle is observed directly")
@@ -116,11 +107,8 @@ ProfessionsFrame = {
 
 callbacks["ProfessionsFrame.Show"].callback()
 local tabButton = namespace.MerchantReputationView.tabButton
-local campfireTabButton = namespace.CampfireView.tabButton
-assert(campfireTabButton and campfireTabButton.shown and campfireTabButton.points[1][2] == professionTabs[5],
-    "the sixth custom tab is Feu de camp below the fifth native profession tab")
-assert(tabButton and tabButton.shown and tabButton.points[1][2] == campfireTabButton,
-    "the seventh custom tab is merchant reputation below the campfire tab")
+assert(tabButton and tabButton.shown and tabButton.points[1][2] == professionTabs[5],
+    "merchant reputation is the only BarbaCraft side tab below the native profession tabs")
 assert(tabButton.iconTexture == favorIcon and tabButton.Icon.texture == favorIcon,
     "the tab retrieves the currency texture from the client")
 local function assertNativeTabIcon(checked)
@@ -157,12 +145,12 @@ createdFrames[1].scripts.OnEvent(createdFrames[1], "UNIT_FACTION", "player")
 assert(tabButton.iconTexture == favorIcon, "both factions use the merchant currency")
 UnitFactionGroup = function(unit) assert(unit == "player"); return "Alliance" end
 createdFrames[1].scripts.OnEvent(createdFrames[1], "UNIT_FACTION", "player")
-assert(campfireTabButton.points[1][2] == professionTabs[5] and tabButton.points[1][2] == campfireTabButton,
-    "the two custom tabs keep their ordered anchors below the native profession tabs")
+assert(tabButton.points[1][2] == professionTabs[5],
+    "the merchant tab remains immediately below the native profession tabs")
 for index = 1, 5 do professionTabs[index].shown = false end
 callbacks["Professions.ProfessionSelected"].callback()
-assert(campfireTabButton.shown and campfireTabButton.points[1][2] == overview and tabButton.points[1][2] == campfireTabButton,
-    "the custom tabs remain available on the professions overview when no profession tab is visible")
+assert(tabButton.shown and tabButton.points[1][2] == overview,
+    "the single merchant tab remains available on the professions overview")
 
 tabButton.OnClick(tabButton)
 assertNativeTabIcon(true)

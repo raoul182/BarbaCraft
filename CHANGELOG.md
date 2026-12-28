@@ -372,3 +372,10 @@
 - Preparation uncertainty for Wild Leather Shoulders order 264096 now distinguishes missing observed learned-recipe knowledge from unconfirmed materials. With complete bag/bank tables but no observed recipe 10529, the planner remains unknown for the recipe reason.
 - Merchant pane layout now reflows on page/frame/list sizing and schematic show/hide; compact and expanded bounds remain within the page.
 - Copper Bar recipe 2657 remains indexed; its build 71346 thresholds are not reused for build 71542 without current-build recipe data.
+# 0.5.0-alpha13-dev.24
+
+- Retires the separate Campfire page and its learned-filter preference UI; camp equipment remains in the native profession recipe catalog.
+- Shows unlearned techniques through the native profession data provider and marks their existing recipe names with a strike-through. Native ordering, selection, and craftability remain owned by Blizzard.
+- Reduces merchant reputation to the two requested groups and limits row badges to verified filled crates or immediately deliverable commissions; unopened envelopes and merely preparable requests receive no badge.
+- Keeps the four individually confirmed sealed crate variants, including expert crate 248777, in the filled-crate state.
+- Adds compatibility and packaging tests; no installation into WoW is included.

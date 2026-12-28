@@ -166,6 +166,7 @@ namespace.GetVendorSupply = function(itemID)
     if itemID == 2770 then return { priceCopper = 100 } end
 end
 
+assert(loadfile("MerchantCategories.lua"))("BarbaCraft", namespace)
 assert(loadfile("MerchantReputationView.lua"))("BarbaCraft", namespace)
 local parent = newObject()
 parent.CraftingPage = newObject()
@@ -241,14 +242,12 @@ view:Hide()
 assert(not view.frame.shown, "the BarbaCraft page hides")
 assert(#view.rows == 0 and view.detailBody.text:find("Banque non vérifiée.", 1, true),
     "unknown bank stock appears on the right while categories are empty")
-assert(not (view.headers.orders_prepare and view.headers.orders_prepare:IsShown()) and
-    not (view.headers.orders_deliver and view.headers.orders_deliver:IsShown()) and
-    not (view.headers.crates_fill and view.headers.crates_fill:IsShown()) and
-    not (view.headers.crates_deliver and view.headers.crates_deliver:IsShown()),
+assert(not (view.headers.orders and view.headers.orders:IsShown()) and
+    not (view.headers.crates and view.headers.crates:IsShown()),
     "empty merchant categories remain hidden")
 view:SetEntries({
     { record = { itemID = 601, name = "Caisse à remplir", category = "crates", verified = true }, name = "Caisse à remplir", ownedKnown = 1,
-        displayCategory = "crates_fill", delivery = { state = "unknown" } },
+        displayCategory = "crates_fill", preparationCount = 1, delivery = { state = "unknown" } },
     { record = { itemID = 602, name = "Caisse scellée", category = "crates", verified = true, deliveryMode = "sealed_crate", filledState = "sealed", filledStateVerified = true }, name = "Caisse scellée", ownedKnown = 1,
         displayCategory = "crates_deliver", delivery = { state = "immediate", immediateCount = 1 } },
     { record = { itemID = 603, name = "Commission à réaliser", category = "orders", verified = true }, name = "Commission à réaliser", ownedKnown = 1,
@@ -256,25 +255,25 @@ view:SetEntries({
     { record = { itemID = 604, name = "Commission à livrer", category = "orders", verified = true }, name = "Commission à livrer", ownedKnown = 1,
         displayCategory = "orders_deliver", delivery = { state = "immediate", immediateCount = 1 } },
 }, {}, {})
-assert(view.headers.orders_prepare and view.headers.orders_deliver and view.headers.crates_fill and view.headers.crates_deliver,
-    "the four requested collapsible merchant categories are created when they have entries")
-assert(view.headers.crates_fill.ButtonText.text == "Caisses détournées à remplir" and
-    view.headers.crates_deliver.ButtonText.text == "Caisses scellées à livrer" and
-    view.headers.orders_prepare.ButtonText.text == "Commissions d’artisan à réaliser" and
-    view.headers.orders_deliver.ButtonText.text == "Commissions d’artisan à livrer",
-    "merchant categories use the requested exact order and labels")
-assert(#view.rows == 4 and view.headers.orders_prepare:IsShown() and view.headers.orders_deliver:IsShown() and
-    view.headers.crates_fill:IsShown() and view.headers.crates_deliver:IsShown(),
+assert(view.headers.orders and view.headers.crates,
+    "the two merchant categories are created when they have entries")
+assert(view.headers.crates.ButtonText.text == "Caisses détournées" and
+    view.headers.orders.ButtonText.text == "Commissions d’artisanat",
+    "merchant categories use the requested order and labels")
+assert(#view.rows == 4 and view.headers.orders:IsShown() and view.headers.crates:IsShown(),
     "all nonempty merchant categories remain visible")
+assert(view.rows[1].Count.text == "" and view.rows[2].Count.text == " [1]" and
+    view.rows[3].Count.text == "" and view.rows[4].Count.text == " [1]",
+    "badges count only filled crates and commissions whose requested objects are actually available")
 view:SetEntries({}, {}, {})
 assert(#view.rows == 0 and not view.detailBody.text:find("Banque non vérifiée.", 1, true),
     "confirmed empty categories need no placeholder")
-assert(view.headers.orders_prepare.template == "ProfessionsRecipeListCategoryTemplate" and
-    view.headers.orders_prepare.ButtonText.font == "Game15Font_Shadow" and
-    view.headers.orders_prepare.titleColor == NORMAL_FONT_COLOR and view.headers.orders_prepare.CollapseButton.collapsed == false and
-    not view.headers.orders_prepare.RankBar.shown,
+assert(view.headers.orders.template == "ProfessionsRecipeListCategoryTemplate" and
+    view.headers.orders.ButtonText.font == "Game15Font_Shadow" and
+    view.headers.orders.titleColor == NORMAL_FONT_COLOR and view.headers.orders.CollapseButton.collapsed == false and
+    not view.headers.orders.RankBar.shown,
     "merchant categories reuse the native profession category visual and neutral title color")
-assert(view.headers.orders_prepare:GetHeight() >= 25 and view.headers.orders_prepare.ButtonText.wordWrap == true,
+assert(view.headers.orders:GetHeight() >= 25 and view.headers.orders.ButtonText.wordWrap == true,
     "merchant category headers support wrapped titles and allocate their measured height")
 assert(view.detailHeader.points[1][4] == 28 and view.detailHeader.points[1][5] == -33 and
     view.detailTitle.points[1][1] == "TOPLEFT" and view.detailTitle.points[1][4] == 14 and
@@ -432,12 +431,14 @@ assert(view.scroll:GetVerticalScroll() == math.min(preservedListOffset, math.max
 view.rows[1].scripts.OnEnter(view.rows[1])
 assert(GameTooltip.itemID == 123 and GameTooltip:GetOwner() == view.rows[1],
     "commission names open the native tooltip by the verified item ID")
-assert(view.rows[1].Count.text:find("[1]", 1, true), "a proved material count appears in the native count field without a delivery qualifier")
+assert(view.rows[1].Count.text == "", "bank stock that only supports preparation does not claim delivery readiness")
+view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
+    delivery = { state = "immediate", immediateCount = 1 } } }, { [123] = 1 }, {})
+assert(view.rows[1].Count.text == " [1]", "confirmed ready commissions use the native count field")
 view.search:SetText("aucun résultat")
 view:RefreshList()
 assert(view.selected == nil and view.selectedEntry == nil, "filtering out a selected record clears stale selection")
-assert(not view.headers.orders_prepare:IsShown() and not view.headers.orders_deliver:IsShown() and
-    not view.headers.crates_fill:IsShown() and not view.headers.crates_deliver:IsShown(),
+assert(not view.headers.orders:IsShown() and not view.headers.crates:IsShown(),
     "search results with no entries hide all category headers")
 assert(view.detailTitle.text == "Détails", "detail pane returns to its neutral state after filtering")
 view.search:SetText("")
@@ -449,7 +450,7 @@ view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "unknown" } } }, { [123] = 1 }, {})
 view.search:SetText("Commande test")
 assert(view:NavigateToItem(123), "an owned commission can be opened directly from the component detail window")
-assert(view.selectedItemID == 123 and view.collapsed.orders_prepare == false and view.search:GetText() == "",
+assert(view.selectedItemID == 123 and view.collapsed.orders == false and view.search:GetText() == "",
     "direct commission navigation clears filters, expands orders, and selects the requested item ID")
 assert(view.rows[1] and view.rows[1].record.itemID == 123,
     "direct commission navigation leaves the selected item visible in the list")
@@ -496,7 +497,7 @@ view:SetEntries({ { record = record, name = record.name, ownedKnown = 1, bankUnk
 assert(view.rows[1].Count.text == "", "an unchecked bank gives no badge when no preparation is verified")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     preparationCount = 2, delivery = { state = "unknown", potentialCount = 2 } } }, { [123] = 2 }, {})
-assert(view.rows[1].Count.text:find("[2]", 1, true), "positive potential remains visible in the native count field")
+assert(view.rows[1].Count.text == "", "potential fabrication does not claim requested objects are ready to deliver")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     delivery = { state = "unknown", potentialCount = nil } } }, { [123] = 1 }, {})
 assert(view.rows[1].Count.text == "", "unknown potential gives no badge")
@@ -514,9 +515,9 @@ view:RefreshDetails()
 assert(#view.componentRows == 2 and view.componentRows[1].points[1][4] < view.componentRows[2].points[1][4],
     "wide detail panes place independent component rectangles in two columns")
 
-view.headers.orders_prepare.scripts.OnClick(view.headers.orders_prepare)
+view.headers.orders.scripts.OnClick(view.headers.orders)
 assert(view.selected == nil, "collapsing the selected category clears the stale detail selection")
-view.headers.orders_prepare.scripts.OnClick(view.headers.orders_prepare)
+view.headers.orders.scripts.OnClick(view.headers.orders)
 
 local candidate = { itemID = 124, name = "Caisse detournee : Caisse candidate", icon = 1, category = "crates", candidate = true }
 view:SetEntries({ {

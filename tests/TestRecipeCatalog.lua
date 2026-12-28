@@ -16,6 +16,9 @@ assert(status.reagentLinks == 7358 and status.distinctReagents == 537)
 assert(status.requiredSkillKnown == 2189 and status.difficultyComplete == 2242)
 assert(status.orangeKnown == 2242 and status.yellowKnown == 2242 and status.greenKnown == 2242 and status.grayKnown == 2242)
 assert(status.complete == false, "an older static data build cannot prove current build completeness")
+local tanningRack = namespace.RecipeCatalog.professions[165].recipes[1263031]
+assert(tanningRack and tanningRack.outputItemID == 279941 and tanningRack.professionID == 165,
+    "camp equipment remains in its native leatherworking recipe catalog after the custom Campfire page is removed")
 
 local info = namespace.GetComponentUtilityInfo(765)
 assert(info and #info.recipes > 0, "global recipe records are indexed by reagent")

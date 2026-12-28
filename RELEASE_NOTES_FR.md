@@ -13,3 +13,10 @@
 ## Validation
 
 Les 32 suites Lua passent, ainsi que le test obligatoire de structure du paquet, les contrôles de syntaxe Lua 5.1 et `git diff --check`. Les interactions de menu, la persistance après reload, les noms de recettes, la navigation et les dimensions restent à confirmer sur le client Forever 1.60.1.71619. L’absence de Lua Taint n’est pas déclarée avant ce test.
+# BarbaCraft 0.5.0-alpha13-dev.24
+
+- Retire la page Feu de camp et les préférences BarbaCraft des filtres d’apprentissage. Les équipements de campement restent dans les catégories natives de métiers.
+- Affiche les techniques non apprises par le fournisseur natif des métiers et barre leur nom dans la ligne native. Le tri, la sélection et la fabricabilité restent contrôlés par Blizzard.
+- Regroupe la réputation marchande en deux catégories. Les compteurs ne marquent que les caisses vérifiées comme déjà remplies et les commissions dont les objets demandés sont immédiatement disponibles.
+- Une enveloppe de commission non ouverte n’est pas comptée comme prête à livrer. La Caisse d’expert scellée (248777) et les autres variantes vérifiées restent marquées comme déjà remplies.
+- La validation visuelle et le contrôle du taint sur le client Forever restent à effectuer en jeu.

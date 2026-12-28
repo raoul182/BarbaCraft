@@ -135,14 +135,9 @@ local function listDisplayName(name, category)
 end
 
 local function displayCategory(entry)
-    if type(entry) == "table" and type(entry.displayCategory) == "string" then return entry.displayCategory end
     local record = type(entry) == "table" and entry.record
     if not record then return nil end
-    if record.category == "orders" then return record.sealedEnvelope and "orders_prepare" or "orders_prepare" end
-    if record.category == "crates" then
-        return record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and "crates_deliver" or "crates_fill"
-    end
-    return nil
+    return NS.GetMerchantReputationDisplayCategory and NS.GetMerchantReputationDisplayCategory(record, entry) or record.category
 end
 
 local function createLabel(parent, template, text)
@@ -723,7 +718,7 @@ function View.Create(professionsFrame)
     View.detailLabelPool = {}
     View.detailLabels = {}
     View.headers = {}
-    View.collapsed = { crates_fill = false, crates_deliver = false, orders_prepare = false, orders_deliver = false }
+    View.collapsed = { crates = false, orders = false }
     View.entries = {}
     return frame
 end
@@ -831,10 +826,8 @@ function View:RefreshList()
     local y = -5
     local query = self.search and string.lower(self.search:GetText() or "") or ""
     local categories = {
-        { key = "crates_fill", label = "Caisses détournées à remplir" },
-        { key = "crates_deliver", label = "Caisses scellées à livrer" },
-        { key = "orders_prepare", label = "Commissions d’artisan à réaliser" },
-        { key = "orders_deliver", label = "Commissions d’artisan à livrer" },
+        { key = "crates", label = "Caisses détournées" },
+        { key = "orders", label = "Commissions d’artisanat" },
     }
     for _, category in ipairs(categories) do
         local matchingEntries = {}
@@ -893,9 +886,8 @@ function View:RefreshList()
                     row.listOffset = -y
                     if self.selected == record then self.selectedEntry = entry end
                     local shortName = listDisplayName(name ~= "" and name or ("Objet " .. tostring(record.itemID)), record.category)
-                    local sealed = record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and
-                        record.filledStateVerified == true
-                    local count = (sealed or record.sealedEnvelope) and entry.ownedKnown or entry.preparationCount
+                    local count = NS.GetMerchantReputationReadyCount and
+                        NS.GetMerchantReputationReadyCount(record, entry) or nil
                     local suffix = type(count) == "number" and count > 0 and (" [%d]"):format(count) or ""
                     row.fullName = name ~= "" and name or shortName
                     row.Count:SetText(suffix)
@@ -981,7 +973,9 @@ function View:RefreshDetails()
     local lines, analysisNotes = {}, {}
     local deliveryLines, rewardLines = {}, {}
     local selectedEntry = self.selectedEntry
-    local readyToDeliver = displayCategory(selectedEntry) == "orders_deliver"
+    local readyDelivery = selectedEntry and selectedEntry.delivery
+    local readyToDeliver = isOrder and readyDelivery and readyDelivery.state == "immediate" and
+        type(readyDelivery.immediateCount) == "number" and readyDelivery.immediateCount > 0
 
     for _, entry in ipairs(self.entries or {}) do
         if entry.record == record then

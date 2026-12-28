@@ -1,5 +1,31 @@
 # BarbaCraft — état du projet
 
+## Version actuelle
+
+- Développement : `0.5.0-alpha13-dev.24`.
+- Branche : `codex-alpha13-dev24`, issue de `codex-alpha13-dev23` au commit `0042419ca34d04297fd9e682f14aa4f8156d44c9`.
+- Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
+- La dev.24 n’est pas installée. L’installation active de cet ordinateur reste la dev.19.1.
+
+## Travail de la dev.24
+
+- Retrait de l’onglet Feu de camp et de son module; les équipements de campement restent dans les catégories de recettes natives des métiers.
+- Retrait du menu et des préférences de filtres d’apprentissage propres à BarbaCraft. Le fournisseur Blizzard et les autres filtres ne sont pas remplacés; les anciennes données sauvegardées ne sont ni lues, ni réécrites, ni supprimées.
+- Les techniques non apprises sont demandées au fournisseur natif du métier actif. Quand l’API native signale explicitement `learned=false` ou `isLearned=false`, le nom de la ligne native reçoit un trait de réutilisation. La sélection, le tri, la provenance et la possibilité de fabrication restent gérés par Blizzard.
+- La Réputation des marchands est ramenée à deux catégories : Caisses détournées et Commissions d’artisanat. Les compteurs ne s’affichent que pour les caisses vérifiées comme déjà remplies et les commissions avec une livraison immédiate calculée; les enveloppes scellées ne sont pas comptées comme prêtes.
+- Les calculs communs de fabrication, sacs/banque, fournisseurs, infobulles, transmogrification, marqueurs de quête et protections hérités sont conservés.
+
+## Validation
+
+- Les 32 suites Lua passent sous LuaJIT, interpréteur compatible Lua 5.1.
+- The TOC/Core.lua consistency check and package structure/resource checks pass. The ZIP contains 31 files: the TOC, its 27 references, and 3 required resources; the manifest verifies every entry.
+- Syntax was checked for all 62 Lua files with LuaJIT. The separate Lua 5.1 launcher on this PC fails to start; the 32 suites ran under LuaJIT, which is Lua 5.1 compatible.
+- La liste réelle des techniques non apprises, leur provenance et leur rendu barré, les compteurs en jeu et l’absence de taint demandent une validation sur le client Forever. Les tests automatisés ne peuvent pas établir ces résultats.
+
+- Archive: `BarbaCraft_0.5.0-alpha13-dev.24.zip`, SHA-256 `246089640F4C4C0AD29796619C4F8A6EE7ECD8F0663F8E6DEA8A1BB503266DB1`. The branch and prerelease are pending publication/verification.
+
+## Historique
+
 ## Version
 
 - Développement : `0.5.0-alpha13-dev.23`.

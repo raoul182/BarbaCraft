@@ -7,7 +7,10 @@ local function updateUnlearnedDecoration(row)
     if type(learned) ~= "boolean" and row and type(row.GetElementData) == "function" then
         local ok, elementData = pcall(row.GetElementData, row)
         local recipeInfo = ok and elementData and elementData.data and elementData.data.recipeInfo
-        if recipeInfo and type(recipeInfo.learned) == "boolean" then learned = recipeInfo.learned end
+        if recipeInfo then
+            if type(recipeInfo.learned) == "boolean" then learned = recipeInfo.learned
+            elseif type(recipeInfo.isLearned) == "boolean" then learned = recipeInfo.isLearned end
+        end
     end
     if not row or type(row.CreateTexture) ~= "function" then return false end
     if not row.__BarbaCraftStrikeLine then
@@ -33,6 +36,8 @@ local function updateUnlearnedDecoration(row)
     if line.Show then line:Show() end
     return true
 end
+
+NS.UpdateUnlearnedRecipeRowDecoration = updateUnlearnedDecoration
 
 local function getRecipeID(row)
     if type(row.GetElementData) ~= "function" then return nil end
