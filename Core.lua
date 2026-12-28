@@ -195,4 +195,3 @@ driver:SetScript("OnEvent", function(_, event, loadedAddon)
         scheduleRefresh(false)
     end
 end)
-

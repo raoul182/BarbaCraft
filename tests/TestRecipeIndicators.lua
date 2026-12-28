@@ -346,4 +346,3 @@ assert(tooltip.lines[2][1] == "Apparence manquante dans votre collection" and no
 namespace.RefreshRecipeDemandIndicators(row, 3)
 assert(not markers.transmog:IsShown() and not tooltip.visible, "recycled collected recipe hides the marker and tooltip")
 print("TestRecipeIndicators.lua: all assertions passed")
-

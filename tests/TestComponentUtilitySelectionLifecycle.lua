@@ -456,4 +456,3 @@ for _, block in ipairs(content.children) do
     end
 end
 print("TestComponentUtilitySelectionLifecycle.lua: all assertions passed")
-

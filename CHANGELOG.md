@@ -411,4 +411,3 @@ Les 34 suites Lua, la syntaxe des 26 fichiers Lua, le paquet de 30 fichiers et l
 - Reduces merchant reputation to the two requested groups and limits row badges to verified filled crates or immediately deliverable commissions; unopened envelopes and merely preparable requests receive no badge.
 - Keeps the four individually confirmed sealed crate variants, including expert crate 248777, in the filled-crate state.
 - Adds compatibility and packaging tests; no installation into WoW is included.
-

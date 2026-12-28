@@ -80,4 +80,3 @@
 3. Exécuter les suites Lua et la validation d’empaquetage avant tout commit ou paquet.
 4. Conserver une référence Git identifiable pour chaque version; archiver le ZIP et le manifeste dans la préversion correspondante.
 5. Ne pas traiter une préversion comme validée en jeu avant que le rendu, les calculs et l’absence de Taint aient été observés dans Forever.
-

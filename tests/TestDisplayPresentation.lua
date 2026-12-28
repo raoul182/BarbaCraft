@@ -173,4 +173,3 @@ namespace.GetBankSnapshotStatus = function() return { state = "remembered" } end
 namespace.RefreshRecipeRow(rack)
 assert(rack.Count.text == " (1) ", "a remembered bank uses parentheses for a potential craft count")
 print("TestDisplayPresentation.lua: all assertions passed")
-

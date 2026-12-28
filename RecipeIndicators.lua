@@ -381,4 +381,3 @@ function NS.LayoutRecipeDemandIndicators(row)
         end
     end
 end
-

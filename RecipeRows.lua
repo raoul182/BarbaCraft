@@ -302,4 +302,3 @@ function NS.RefreshVisibleRows(refreshNative)
         end
     end)
 end
-

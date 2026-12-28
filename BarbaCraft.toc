@@ -32,4 +32,3 @@ CraftingStations.lua
 TransmogCollection.lua
 RecipeIndicators.lua
 RecipeTracker.lua
-

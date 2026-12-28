@@ -68,4 +68,3 @@ for itemID = 248765, 248779 do
 end
 
 print("TestMerchantCrateCoverage.lua: all assertions passed (30 typed crates, 15 sealed variants)")
-

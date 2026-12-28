@@ -19,4 +19,3 @@ This maintenance update is based on the published dev.24.2. It does not install 
 Targeted LuaJIT tests cover recipe marker tooltips/navigation, merchant item interactions, recipe tooltips, and count formatting. The complete test suite and package checks are recorded in the release report. LuaJIT is Lua 5.1 compatible, but the standalone Lua 5.1 executable could not start on this host because Windows rejected a relocated system DLL.
 
 The final appearance and tooltip composition must still be checked in WoW Forever. Automated Lua tests cannot prove the absence of taint or validate addon interaction order with Auctionator and other live addons.
-

@@ -629,4 +629,3 @@ assert(#view.componentRows == 1 and view.componentRows[1].item.itemID == 18258 a
     "an ambiguous recipe shows the verified requested object and explicitly retains unknown components")
 
 print("TestMerchantReputationView.lua: all assertions passed")
-

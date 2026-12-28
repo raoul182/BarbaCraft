@@ -27,4 +27,3 @@ for line in toc:gmatch("[^\r\n]+") do
 end
 
 print("Version consistency tests passed.")
-

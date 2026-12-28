@@ -1205,4 +1205,3 @@ function View:NavigateToItem(itemID)
     end
     return false
 end
-

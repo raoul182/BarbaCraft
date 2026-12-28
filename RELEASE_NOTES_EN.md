@@ -68,4 +68,3 @@ Automated suites cover filter writes, title transitions, native selection, and v
 - Reduces merchant reputation to two categories. Counters appear only for crates verified as already filled and commissions whose requested objects are immediately available.
 - Unopened commission envelopes are not counted as ready to deliver. The sealed expert crate (248777) and other verified variants remain marked filled.
 - In-client visual and Lua Taint validation on Forever is still required.
-

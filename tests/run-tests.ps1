@@ -24,4 +24,3 @@ try {
     Pop-Location
 }
 Write-Output "All $($testFiles.Count) Lua test suites passed."
-

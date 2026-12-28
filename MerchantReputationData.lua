@@ -607,4 +607,3 @@ function NS.GetMerchantReputationItemIcon(itemID, record)
     end
     return nil
 end
-

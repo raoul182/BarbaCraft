@@ -1379,4 +1379,3 @@ hookDriver:SetScript("OnEvent", function(_, event, button, success)
         NS.RefreshOpenComponentUtilityDetail()
     end
 end)
-

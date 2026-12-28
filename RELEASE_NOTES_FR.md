@@ -68,4 +68,3 @@ Les suites automatisées vérifient les filtres, les transitions, la sélection 
 - Regroupe la réputation marchande en deux catégories. Les compteurs ne marquent que les caisses vérifiées comme déjà remplies et les commissions dont les objets demandés sont immédiatement disponibles.
 - Une enveloppe de commission non ouverte n’est pas comptée comme prête à livrer. La Caisse d’expert scellée (248777) et les autres variantes vérifiées restent marquées comme déjà remplies.
 - La validation visuelle et le contrôle du taint sur le client Forever restent à effectuer en jeu.
-
