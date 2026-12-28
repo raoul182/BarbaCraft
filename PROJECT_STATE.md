@@ -5,7 +5,7 @@
 - Développement : `0.5.0-alpha13-dev.24.3`.
 - Branche de travail : `codex-alpha13-dev24.3`, basée sur la dev.24.2 publiée (`7f23de0c189262c7d48312431ef9e2f4038117a2`).
 - Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
-- La dev.24.3 est préparée localement et n’est pas installée dans WoW.
+- La dev.24.3 est installée dans `D:\World of Warcraft\_forever_\Interface\AddOns\BarbaCraft`; l’installation et la préservation des données sont vérifiées.
 
 ## Travail de la dev.24.3
 
@@ -21,8 +21,17 @@
 
 - Les 34 suites Lua, la syntaxe des 26 fichiers Lua, le paquet de 30 fichiers et le manifeste SHA-256 passent sous LuaJIT compatible Lua 5.1.
 - L’exécutable Lua 5.1 natif n’a pas démarré sur cet hôte à cause d’un refus de repositionnement d’une DLL système; LuaJIT a été utilisé pour l’exécution compatible 5.1.
-- Les tests complets et le paquet sont en cours de vérification. La validation en jeu des infobulles, des clics modifiés, du rendu et de l’absence de Lua Taint reste nécessaire.
+- Les 34 suites Lua passent sous LuaJIT compatible Lua 5.1; la syntaxe des 26 fichiers Lua est vérifiée. Le paquet de 30 fichiers passe les contrôles TOC, références, ressources et manifeste. La validation en jeu des infobulles, des clics modifiés, du rendu et de l’absence de Lua Taint reste nécessaire.
 - Le mécanisme natif ne reçoit aucun timer de rafraîchissement ajouté; les changements de recette sont traités par les hooks de lignes et le cycle natif.
+
+## Rapport de livraison et d’installation de la dev.24.3
+
+- Branche publiée : `codex-alpha13-dev24.3`; commit de code vérifié avant ce relevé : `cc08dc071918c0dfbd13e2765368aaf70d86a40a`.
+- ZIP local vérifié : `BarbaCraft_0.5.0-alpha13-dev.24.3.zip`; SHA-256 `D8353FE4FAA7F47ADD1BCD5E32D40074EF9A6B8E36FCB2CF26CD5FCF76F8D7CE`. Le manifeste couvre exactement 30 fichiers.
+- Installation effectuée après confirmation de fermeture de WoW dans `D:\World of Warcraft\_forever_\Interface\AddOns\BarbaCraft`. TOC et Core.lua indiquent tous deux `0.5.0-alpha13-dev.24.3`; les 30 empreintes installées concordent avec le manifeste.
+- Sauvegarde restaurable de la dev.24.2 : `D:\World of Warcraft\_forever_\BarbaCraft_Backups\dev24.2_before_dev24.3_install_20261229_003843`. Elle comprend l’addon, tout le dossier WTF (SavedVariables et Config.wtf), Logs et Errors. Les fichiers de sauvegarde ont été comparés par SHA-256.
+- Aucun autre addon n’a été modifié. La préversion GitHub, le tag et les assets ne sont pas publiés. Le code est présent sur la branche; la publication des assets reste bloquée dans le formulaire GitHub.
+- Les tests automatisés sont réussis. L’affichage réel, les interactions et l’absence de Lua Taint restent à valider en jeu; l’installation ne vaut pas validation en jeu.
 
 ## Historique
 
