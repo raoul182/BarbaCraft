@@ -3,7 +3,7 @@
 ## Version actuelle
 
 - Développement : `0.5.0-alpha13-dev.24.4` (préparation locale; non installée).
-- Branche prévue : `codex-alpha13-dev24.4`, basée sur le commit `b754b16a7f5dd11b264976103f963ba6d7fc9a53` de `codex-alpha13-dev24.3`.
+- Branche publiée : `codex-alpha13-dev24.4`, commit de code `adf814b0294ecbac5f6e0c17c7d7a638952672f9`, basé sur `b754b16a7f5dd11b264976103f963ba6d7fc9a53`.
 - Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
 - Le ZIP source fourni a été vérifié byte à byte contre 125 objets Git du commit de base. Les travaux restent dans un espace isolé; l'installation active n'a pas été modifiée.
 
@@ -20,7 +20,8 @@
 
 - 35 suites Lua réussies sous LuaJIT compatible Lua 5.1.
 - Les contrôles de paquet, références TOC, ressources, versions, ZIP et manifeste sont exécutés avant publication; rendu, comportement réel et absence de Lua Taint restent à vérifier en jeu.
-- Branche, commit de développement final, tag, préversion et assets ZIP/manifeste : en attente de finalisation et de vérification. Aucune installation WoW effectuée.
+- ZIP local : `dist/BarbaCraft_0.5.0-alpha13-dev.24.4.zip`, SHA-256 `571FEE7B344D90238B57BEC08CAFED7208C83847A26035A1EC42514D47276E1A`, 31 fichiers; son manifeste couvre et vérifie chaque fichier.
+- La branche et le commit de code sont publiés. Le tag, la préversion et les deux assets GitHub restent à finaliser/vérifier. Aucune installation WoW effectuée.
 
 ## Source de départ isolée
 
@@ -119,3 +120,4 @@
 3. Exécuter les suites Lua et la validation d’empaquetage avant tout commit ou paquet.
 4. Conserver une référence Git identifiable pour chaque version; archiver le ZIP et le manifeste dans la préversion correspondante.
 5. Ne pas traiter une préversion comme validée en jeu avant que le rendu, les calculs et l’absence de Taint aient été observés dans Forever.
+
