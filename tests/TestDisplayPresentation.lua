@@ -1,9 +1,10 @@
 local namespace = { UNBOUNDED_CRAFTS = {} }
+assert(loadfile("RecipeSources.lua"))("BarbaCraft", namespace)
 local materialPlan = { { quantity = 1, itemIDs = { 4234 } } }
 
 namespace.GetRecipeMaterialPlan = function() return materialPlan end
 namespace.GetCarriedItemCounts = function() return { [4234] = 3 } end
-namespace.CountCraftsFromPlan = function() return 3 end
+namespace.CountCraftsFromPlan = function(_, items) return items[4234] or 0 end
 namespace.GetNativeCraftableCount = function() return 3 end
 namespace.GetVerifiedBankItemCounts = function() return { [4234] = 0 } end
 namespace.GetBankSnapshotStatus = function() return { state = "verified" } end
@@ -65,16 +66,17 @@ end
 local row = makeRow()
 assert(namespace.HookRecipeRowTooltip == nil and row.hooks.OnEnter == nil and row.hooks.OnLeave == nil,
     "BarbaCraft does not attach hover tooltips to native recipe names")
-row.recipeInfo = { recipeID = 123, recipeName = "Technique localisée", learned = false }
+row.recipeInfo = { recipeID = 123, recipeName = "Technique localisée", learned = true }
 assert(not GameTooltip.shown, "recipe-name hover does not replace the tooltip supplied by the native profession UI")
 namespace.RefreshRecipeRow(row, { [4234] = 3 })
 assert(row.Count.visible, "recipe potential count is shown")
-assert(row.Count.text == " [3] ", "list displays only the total potential craft count")
+assert(row.Count.text == " [3]", "equal immediate and potential totals use brackets only")
 assert(row.__BarbaCraftSourceSlots == nil, "list no longer creates BarbaCraft bag/bank/vendor icons")
 row.learned = false
 namespace.RefreshRecipeRow(row, nil, false)
 assert(row.__BarbaCraftStrikeLine and row.__BarbaCraftStrikeLine.shown,
     "known-unlearned recipe rows receive a horizontal strike line")
+assert(not row.Count.visible, "unlearned recipes never display a fabrication count")
 row.learned = true
 namespace.RefreshRecipeRow(row, nil, false)
 assert(not row.__BarbaCraftStrikeLine.shown, "row recycling hides the line for a learned recipe")
@@ -88,8 +90,8 @@ namespace.CountCraftsFromItems = function(_, items) return items[4234] or 0 end
 namespace.CountCraftsWithVendorSupplies = function(_, items) return items[4234] or 0 end
 local rememberedRow = makeRow()
 namespace.RefreshRecipeRow(rememberedRow, { [4234] = 1 })
-assert(rememberedRow.Count.visible and rememberedRow.Count.text == " (3) ",
-    "parentheses mark a potential count that includes remembered bank stock")
+assert(rememberedRow.Count.visible and rememberedRow.Count.text == " [1] (3)",
+    "immediate and potential totals are displayed separately")
 namespace.GetBankSnapshotStatus = function() return { state = "verified" } end
 namespace.GetCarriedItemCounts = function() return { [4234] = 3 } end
 namespace.GetVerifiedBankItemCounts = function() return { [4234] = 0 } end
@@ -104,12 +106,12 @@ local zeroRow = makeRow()
 namespace.RefreshRecipeRow(zeroRow, { [4234] = 0 })
 assert(not zeroRow.Count.visible, "zero potential count is hidden")
 
-namespace.CountCraftsFromPlan = function() return 3 end
+namespace.CountCraftsFromPlan = function(_, items) return items[4234] or 0 end
 namespace.GetNativeCraftableCount = function() return 3 end
 namespace.CombineItemCountsForPlan = function() return { [4234] = 3 } end
 namespace.CountCraftsWithVendorSupplies = function() return 3 end
 namespace.RefreshRecipeRow(zeroRow, { [4234] = 3 })
-assert(zeroRow.Count.visible and zeroRow.Count.text == " [3] ", "positive count returns after a zero state")
+assert(zeroRow.Count.visible and zeroRow.Count.text == " [3]", "positive count returns after a zero state")
 
 namespace.GetRecipeMaterialPlan = function() return nil end
 namespace.RefreshRecipeRow(zeroRow, { [4234] = 3 })
@@ -119,8 +121,8 @@ namespace.GetRecipeMaterialPlan = function() return materialPlan end
 namespace.GetBagRecipePlan = function() return nil end -- e.g. alternative or variable reagent slots
 local unsupportedRow = makeRow()
 namespace.RefreshRecipeRow(unsupportedRow, { [4234] = 3 })
-assert(unsupportedRow.Count.visible and unsupportedRow.Count.text == " [?] ",
-    "an alternative/variable schematic is not compared with a custom count; Blizzard's count remains authoritative")
+assert(unsupportedRow.Count.visible and unsupportedRow.Count.text == " [3]",
+    "a supported alternative plan uses the material planner")
 namespace.GetBagRecipePlan = nil
 
 namespace.CountCraftsFromPlan = function() return 0 end
@@ -129,7 +131,7 @@ namespace.CountCraftsWithVendorSupplies = function() return namespace.UNBOUNDED_
 local unboundedRow = makeRow()
 namespace.GetRecipeMaterialPlan = function() return materialPlan end
 namespace.RefreshRecipeRow(unboundedRow, { [4234] = 0 })
-assert(unboundedRow.Count.visible and unboundedRow.Count.text == " [∞] ", "unbounded vendor-only potential remains explicit")
+assert(unboundedRow.Count.visible and unboundedRow.Count.text == " (∞)", "unbounded vendor-only potential remains explicit")
 
 -- Run the real planners for the camp recipes, not just stubbed counts.
 for _, file in ipairs({ "Recipes.lua", "RecipeSources.lua", "VendorSupplies.lua" }) do
@@ -156,11 +158,26 @@ local function campRow(id)
 end
 local fire, rack = campRow(1229737), campRow(1263031)
 namespace.RefreshRecipeRow(fire)
-assert(fire.Count.text == " [∞] ")
+assert(fire.Count.text == " (∞)")
 namespace.RefreshRecipeRow(rack)
-assert(rack.Count.text == " [1] ", "camp vendor supplies and verified stock yield exactly one rack")
+assert(rack.Count.text == " (1)", "camp vendor supplies and verified stock yield exactly one rack")
 namespace.GetCarriedItemCounts = function() return { [2319] = 4 } end
 namespace.GetBankSnapshotStatus = function() return { state = "remembered" } end
 namespace.RefreshRecipeRow(rack)
-assert(rack.Count.text == " (1) ", "a remembered bank uses parentheses for a potential craft count")
+assert(rack.Count.text == " (1)", "a remembered bank uses parentheses for a potential craft count")
+
+local simplePlan = { { quantity = 2, itemIDs = { 2319 } } }
+local function counts(plan, bags, bank)
+    local immediate, potential = namespace.GetFabricationCounts(plan, bags, bank)
+    return namespace.FormatFabricationCounts(immediate, potential)
+end
+assert(counts(simplePlan, { [2319] = 4 }, { [2319] = 12 }) == " [2] (8)")
+assert(counts(simplePlan, {}, { [2319] = 16 }) == " (8)")
+assert(counts(simplePlan, { [2319] = 4 }, nil) == " [2]")
+assert(counts(simplePlan, {}, {}) == "")
+local mixedPlan = { { quantity = 2, itemIDs = { 2319 } }, { quantity = 1, itemIDs = { 2321 } } }
+assert(counts(mixedPlan, { [2319] = 4, [2321] = 2 }, { [2319] = 12 }) == " [2] (8)")
+assert(counts(mixedPlan, { [2319] = 4 }, nil) == " (2)")
+local sharedPlan = { { quantity = 1, itemIDs = { 2319, 4234 } }, { quantity = 1, itemIDs = { 2319 } } }
+assert(counts(sharedPlan, { [2319] = 2 }, { [4234] = 2 }) == " [1] (2)", "alternatives share stock without double counting")
 print("TestDisplayPresentation.lua: all assertions passed")

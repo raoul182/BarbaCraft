@@ -19,6 +19,7 @@ local function newRow(data, learned)
     end
     function row.Label:GetStringWidth() return 75 end
     function row.Label:GetWidth() return 180 end
+    function row.Label:GetVertexColor() return 0.8, 0.6, 0.2 end
     return row
 end
 
@@ -27,6 +28,8 @@ assert(namespace.UpdateUnlearnedRecipeRowDecoration(unlearned) and unlearned.__B
     "an unlearned native recipe row is marked through an overlay on its existing label")
 assert(unlearned.__BarbaCraftStrikeLine.width == 75 and unlearned.__BarbaCraftStrikeLine.height == 1,
     "the strike follows the actual native name width and does not change font, size, or alignment")
+assert(unlearned.__BarbaCraftStrikeLine.color[1] == 0.8 and unlearned.__BarbaCraftStrikeLine.color[2] == 0.6,
+    "the strike uses the native current label color")
 unlearned.learned = true
 namespace.UpdateUnlearnedRecipeRowDecoration(unlearned)
 assert(not unlearned.__BarbaCraftStrikeLine.shown,

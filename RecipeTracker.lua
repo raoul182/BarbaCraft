@@ -55,12 +55,8 @@ local function appendRecipe(lines, recipeID, bags, bank)
 
     local recipe = C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeInfo(recipeID)
     local recipeName = recipe and recipe.name or ("Recette %d"):format(recipeID)
-    local craftable = NS.CountCraftsWithVendorSupplies(plan, counts)
-    if craftable == NS.UNBOUNDED_CRAFTS then
-        recipeName = recipeName .. " [∞]"
-    elseif type(craftable) == "number" then
-        recipeName = recipeName .. (" [%d]"):format(craftable)
-    end
+    local immediate, potential = NS.GetFabricationCounts(plan, bags, bank)
+    recipeName = recipeName .. NS.FormatFabricationCounts(immediate, potential)
     if #lines > 0 then lines[#lines + 1] = "" end
     lines[#lines + 1] = recipeName
 

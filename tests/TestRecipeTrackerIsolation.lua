@@ -99,7 +99,7 @@ flush()
 local panel, scroll = frames[3], frames[4]
 local label = scroll.scrollChild.label
 assert(panel.parent == UIParent and panel.shown, "the additional display has its own UIParent frame")
-assert(label.text == "Bandage [3]\n  Objet 2592  6/2" and loads == 1, "verified stocks and validated recipe plans are retained")
+assert(label.text == "Bandage [1] (3)\n  Objet 2592  6/2" and loads == 1, "verified stocks and validated recipe plans are retained")
 
 itemName = "Étoffe de laine"
 fire(tracker, "GET_ITEM_INFO_RECEIVED", 2592, true)
@@ -112,7 +112,7 @@ assert(label.text == "Bandage [1]\n  Étoffe de laine  2/2", "invalidated bank s
 namespace.GetVendorSupply = function() return { stock = "unlimited" } end
 namespace.RequestRowRefresh(false)
 flush()
-assert(label.text == "Bandage [∞]\n  Étoffe de laine  2/2", "catalogued unlimited vendor supplies still count toward crafts")
+assert(label.text == "Bandage [1] (∞)\n  Étoffe de laine  2/2", "catalogued unlimited vendor supplies still count toward crafts")
 tracked = {}
 fire(tracker, "TRACKED_RECIPE_UPDATE", 10, false)
 flush()

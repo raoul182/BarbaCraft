@@ -390,6 +390,27 @@ function NS.CombineItemCountsForPlan(plan, firstCounts, secondCounts)
     return combined
 end
 
+function NS.GetFabricationCounts(plan, bags, bank)
+    if type(plan) ~= "table" or type(bags) ~= "table" then return nil end
+    local immediate = NS.CountCraftsFromPlan(plan, bags)
+    if immediate == nil then return nil end
+    local combined = NS.CombineItemCountsForPlan(plan, bags, bank)
+    local potential = combined and NS.CountCraftsWithVendorSupplies(plan, combined)
+    return immediate, potential
+end
+
+function NS.FormatFabricationCounts(immediate, potential)
+    if not isNonNegativeInteger(immediate) then return "" end
+    local text = immediate > 0 and (" [%d]"):format(immediate) or ""
+    if potential == NS.UNBOUNDED_CRAFTS then
+        return text .. " (∞)"
+    end
+    if isNonNegativeInteger(potential) and potential > immediate then
+        text = text .. (" (%d)"):format(potential)
+    end
+    return text
+end
+
 -- Pure display model for the component source indicators. Bank counts remain
 -- unknown until a verified personal-bank snapshot is available, and vendor
 -- amounts are exposed only for explicitly whitelisted ordinary supplies.

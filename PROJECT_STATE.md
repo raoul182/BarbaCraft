@@ -1,5 +1,47 @@
 # BarbaCraft — état du projet
 
+## Livraison dev.24.5 et reprise sur un autre ordinateur
+
+- Version `0.5.0-alpha13-dev.24.5`, branche `codex-alpha13-dev24.5`, parent Git vérifié `1783c3e81dc5d18520758b9ce11f1df73e15ae5b` (état publié dev.24.4).
+- Paquet de distribution : 32 fichiers, 28 références Lua, trois ressources et TOC. Les 36 suites Lua, la syntaxe des 28 fichiers runtime et la vérification intégrale du ZIP et du manifeste sont réussies.
+- SHA-256 ZIP `FAE85E749E1F26C0E4D8BAA4FF0815B78078D254ED811FF5C799A86C78F5A9F7`. SHA-256 manifeste `6D8903F0AFA95E413338E28430D7807944FF1F47FFE958C93A31A5DA76A3F132`.
+- Test prioritaire en jeu : ouvrir Travail du cuir, vérifier les recettes manquantes et catégories, sélectionner plusieurs recettes non apprises et consulter composants, résultat et provenance, apprendre une recette et constater l'actualisation. Vérifier la stabilité en défilement, changement de métier, filtres et combat. Si le client ne fournit pas les informations d'une technique absente, celle-ci reste exclue. L'extension du catalogue et des provenances via les sources externes reste à examiner si une lacune est identifiée.
+- Vérifier ensuite les compteurs sacs/banque/fournisseur, les commissions pour les métiers absents et le banc 572928. Les autres bancs et les taux de capture restent non documentés. Les tests de compatibilité sont simulés et ne remplacent pas le rendu et le contrôle du Lua Taint sur le client Forever.
+- Dev.24.4 reste installée. Les rapports locaux ci-dessous décrivent les étapes de développement antérieures à la livraison.
+
+## Dev.24.5 — recettes non apprises
+
+- L'adaptateur expérimental précédent excluait à tort tous les identifiants renvoyés par `GetAllRecipeIDs` et cherchait les enfants via une méthode inexistante. Le nouveau parcours utilise le catalogue par métier et `TreeNodeMixin:GetNodes`. Chaque candidat doit avoir un état explicitement non appris, une catégorie et un schéma natifs valides. Les rangs sont ramenés à la recette de base et une recette déjà présente est exclue.
+- Le post-hook de la ScrollBox intervient à l'affectation du fournisseur natif, avant la sélection normale de `CraftingPage:Init`. L'insertion utilise les véritables nœuds de l'arbre, leur tri et leurs notifications. Les catégories manquantes sont créées seulement avec les informations natives, leur hiérarchie et leurs états de repli. Aucun remplacement supplémentaire du fournisseur ni réactivation de filtre n'est effectué. Chaque fournisseur est traité une seule fois.
+- Le modèle natif de recette assure la sélection, la couleur, le panneau de schéma et la provenance, quand le client fournit ces informations. Les boutons natifs de fabrication restent régis par `recipeInfo.learned`. Le trait reprend la couleur du texte et disparaît lors du recyclage vers une recette apprise. La reconstruction native après apprentissage élimine la ligne injectée au profit de la ligne apprise. Les compteurs de fabrication de la dev.24.5 restent inchangés.
+- La logique s'applique aux métiers pratiqués disposant d'un catalogue et des API nécessaires. Elle reste volontairement inactive en combat, sur les listes externes, les recherches, les filtres restrictifs et les vues minimisées. Les ID dont Forever ne renvoie pas explicitement les données de recette, catégorie ou schéma restent absents.
+- Tests du fournisseur, des catégories manquantes, de la déduplication des rangs, de la sélection du modèle natif, de l'apprentissage, des filtres, du combat, de plusieurs métiers et de la couleur du trait. Les 36 suites Lua passent sous LuaJIT. Les tests simulent les contrats natifs : les clics, composants, résultat, provenance, tri visuel, performances et absence de Lua Taint restent à confirmer sur Forever. Aucun test automatisé ne peut prouver l'absence de contamination du client.
+- Références : [génération Camelot](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ProfessionsTemplates/Camelot/Blizzard_Professions.lua), [arbre natif](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_SharedXML/TreeListDataProvider.lua), [liste de recettes](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_ProfessionsRecipeList.lua), [panneau de fabrication](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_Professions/Blizzard_ProfessionsCrafting.lua), [schéma et provenance](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_ProfessionsRecipeSchematicForm.lua).
+- État local : branche de travail `codex-alpha13-dev24.5`, sources de référence dev.24.4. Le ZIP final et la publication restent à préparer ; l'installation active reste dev.24.4.
+
+## Dev.24.5 — infobulles de pêche
+
+- L'objet `35591` est bien le bouchon invoqué par le sort Pêche (Wowhead Forever, sort `7732`). Les observations en eau libre à Hurlevent sont retirées des infobulles de bancs. La classification de wow-forever.gg comme banc n'est pas retenue pour cet objet.
+- Le banc `572928` (School of Whimsyfin) et la prise `251524` sont corroborés par le catalogue Forever d'Icy Veins, les observations publiées dans le guide et les rapports Wowhead. Le catalogue interne contient déjà la recette de cuisine `1252566`, qui utilise `251524`. Aucun taux fiable disponible, donc aucun pourcentage importé.
+- Sources : [sort Pêche](https://www.wowhead.com/forever/spell=7732/fishing), [bancs Forever](https://db.icy-veins.com/wow-forever/objects/fishing-pool/), [guide Whimsyfin](https://www.icy-veins.com/wow-forever/news/savory-whimsyfin-delight-turns-you-into-an-orc-in-wow-forever-even-in-combat/), [objet Whimsyfin](https://db.icy-veins.com/wow-forever/items/251524), [rapport Wowhead](https://www.wowhead.com/forever/item=251524/whimsyfin).
+- Le rendu conserve l'en-tête natif, utilise des séparateurs fins, des prises blanches, des taux vérifiés alignés à droite et un classement décroissant. Les recettes associées proviennent du catalogue de cuisine et sont colorées selon les données personnelles fiables, barrées seulement si leur état non appris est établi. Enrichissement réservé aux pêcheurs. Les noms d'objets non chargés sont demandés au client et affichés lors d'une reconstruction ultérieure de l'infobulle, sans écriture asynchrone sur une infobulle recyclée.
+- Les 36 suites Lua passent sous LuaJIT. Le tri, la déduplication, les exclusions, la présentation et la reconstruction sont couverts par des données de test isolées. Les autres bancs et taux restent à documenter. L'apparence des séparateurs et de la barre typographique ainsi que le comportement du client et le Lua Taint restent à valider en jeu.
+- Modification locale dans `dev24.5_worktree`, branche de travail `codex-alpha13-dev24.5`. Aucun commit ni paquet final nouveau pour cette étape. Dev.24.4 reste installée.
+
+## Dev.24.5 — commissions et métiers pratiqués
+
+- Le panneau marchand masque les composants de fabrication, les préparations et les fabrications intermédiaires lorsqu'une association recette/métier est vérifiée et que la liste complète des métiers du personnage confirme son absence. Il conserve l'objet demandé, les quantités et la livraison, avec une mention adaptée au métier.
+- Les professions illisibles ou les listes vides restent indéterminées. Les composants vérifiés restent consultables pour une recette non apprise ou une compétence insuffisante lorsque le métier est pratiqué. Les objets déjà acquis restent livrables selon les données disponibles.
+- Tests de l'état des métiers, de la présentation des commissions et du cas d'un objet déjà acquis ajoutés. Les 36 suites Lua passent sous LuaJIT. Validation en jeu restante.
+- Modification locale sur `codex-alpha13-dev24.5`, dans la copie isolée. Aucun nouveau commit, ZIP final, préversion ou déploiement pour cette étape. La référence installée reste dev.24.4.
+
+## Dev.24.5 — compteurs de fabrication
+
+- Dans les listes de recettes et le suivi indépendant, `[n]` désigne les fabrications réalisables avec les composants portés et `(n)` le total potentiel après récupération en banque ou achat de fournitures ordinaires. Les quantités nulles et les totaux identiques sont omis. Le potentiel sans limite est affiché `(∞)`.
+- Le plan de composants natif et la répartition des alternatives sont réutilisés pour les deux calculs. Les lignes explicitement non apprises ne présentent aucun compteur. Les compteurs de livraison marchande sont conservés.
+- Les 36 suites Lua passent sous LuaJIT. Les tests de présentation couvrent notamment `[2] (8)`, la banque seule, les fournisseurs, les alternatives et les stocks inconnus. Le rendu en jeu et le comportement du client restent à vérifier.
+- État de travail local isolé, sans publication ni installation de cette modification. Le paquet dev.24.5 doit être régénéré après les autres modifications prévues. La dev.24.4 reste la référence installée.
+
 ## Version actuelle
 
 - Développement : `0.5.0-alpha13-dev.24.4` (préparation locale; non installée).
@@ -121,4 +163,3 @@
 3. Exécuter les suites Lua et la validation d’empaquetage avant tout commit ou paquet.
 4. Conserver une référence Git identifiable pour chaque version; archiver le ZIP et le manifeste dans la préversion correspondante.
 5. Ne pas traiter une préversion comme validée en jeu avant que le rendu, les calculs et l’absence de Taint aient été observés dans Forever.
-

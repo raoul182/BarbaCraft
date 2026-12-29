@@ -30,6 +30,12 @@ local function updateUnlearnedDecoration(row)
     local textWidth = row.Label.GetStringWidth and row.Label:GetStringWidth() or 0
     local labelWidth = row.Label.GetWidth and row.Label:GetWidth() or textWidth
     local width = math.max(1, math.min(textWidth > 0 and textWidth or labelWidth, labelWidth))
+    if row.Label.GetVertexColor and line.SetColorTexture then
+        local r, g, b = row.Label:GetVertexColor()
+        if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+            line:SetColorTexture(r, g, b, 0.9)
+        end
+    end
     if line.ClearAllPoints then line:ClearAllPoints() end
     if line.SetPoint then line:SetPoint("LEFT", row.Label, "LEFT", 0, 0) end
     if line.SetWidth then line:SetWidth(width) end
@@ -56,25 +62,11 @@ local function getRecipeID(row)
     return type(recipeID) == "number" and recipeID > 0 and recipeID or nil
 end
 
-local function setPotentialCount(row, count, estimated)
-    if not row.Count then return end
-    if count == NS.UNBOUNDED_CRAFTS then
-        row.Count:SetText(" [∞] ")
-        row.Count:Show()
-    elseif type(count) == "number" and count >= 0 then
-        if count == 0 then
-            row.Count:Hide()
-        else
-            row.Count:SetFormattedText(estimated and " (%d) " or " [%d] ", count)
-            row.Count:Show()
-        end
-    else
-        return
-    end
-    -- This is the one BarbaCraft addition beside the recipe name. Keep the
-    -- native count fontstring, and leave all other Blizzard row elements alone.
+local function setPotentialCount(row, immediate, potential)
+    local text = NS.FormatFabricationCounts(immediate, potential)
+    row.Count:SetText(text)
+    if text == "" then row.Count:Hide() else row.Count:Show() end
 end
-
 local function layoutRow(row)
     if not row.Label or not row.Count or not row.GetWidth then return end
     local label = row.Label
@@ -122,67 +114,22 @@ function NS.RefreshRecipeRow(row, itemCounts)
         return
     end
 
+    local data = row.GetElementData and row:GetElementData()
+    local info = data and data.data and data.data.recipeInfo
+    if row.learned == false or (info and info.learned == false) then
+        row.Count:Hide()
+        layoutRow(row)
+        return
+    end
     local materialPlan = NS.GetRecipeMaterialPlan and NS.GetRecipeMaterialPlan(recipeID)
     local carriedItems = itemCounts or NS.GetCarriedItemCounts()
-    if materialPlan ~= nil and carriedItems ~= nil then
-        -- The broad material planner supports alternatives and can compute
-        -- allocations the native count does not expose. Compare to Blizzard
-        -- only for the strict one-item-per-slot plan; unsupported/ambiguous
-        -- schematics keep the native count without a misleading mismatch.
-        local exactPlan = NS.GetBagRecipePlan and NS.GetBagRecipePlan(recipeID)
-        local carriedCount
-        if exactPlan and NS.CountCraftsFromItems then
-            carriedCount = NS.CountCraftsFromItems(exactPlan, carriedItems)
-        elseif type(NS.GetBagRecipePlan) ~= "function" then
-            -- Compatibility for the isolated presentation harness; production
-            -- loads Recipes.lua before this module and always takes the strict path.
-            carriedCount = NS.CountCraftsFromPlan(materialPlan, carriedItems)
-        end
-        if carriedCount ~= nil then
-            local nativeCount = NS.GetNativeCraftableCount(recipeID)
-            if nativeCount == carriedCount then
-                local bankItems = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts()
-                local combinedItems = NS.CombineItemCountsForPlan(materialPlan, carriedItems, bankItems)
-                local combinedCount = combinedItems and NS.CountCraftsFromPlan(materialPlan, combinedItems)
-                local potential = combinedItems and NS.CountCraftsWithVendorSupplies(materialPlan, combinedItems)
-                if potential == NS.UNBOUNDED_CRAFTS then
-                    setPotentialCount(row, potential)
-                    layoutRow(row)
-                    return
-                elseif type(potential) == "number" and potential >= 0 then
-                    if combinedCount ~= nil then potential = math.max(combinedCount, potential) end
-                    local bankStatus = NS.GetBankSnapshotStatus and NS.GetBankSnapshotStatus()
-                    local bagPotential = NS.CountCraftsWithVendorSupplies(materialPlan, carriedItems)
-                    local estimated = bankStatus and bankStatus.state == "remembered" and
-                        type(bagPotential) == "number" and potential > bagPotential
-                    setPotentialCount(row, potential, estimated)
-                    layoutRow(row)
-                    return
-                end
-            elseif nativeCount ~= nil and NS.ReportIssue then
-                if not row.__BarbaCraftCountRetryPending and not row.__BarbaCraftCountRetrying then
-                    row.__BarbaCraftCountRetryPending = true
-                    local checkedRecipeID = recipeID
-                    local function confirmCount()
-                        row.__BarbaCraftCountRetryPending = nil
-                        if getRecipeID(row) ~= checkedRecipeID then return end
-                        row.__BarbaCraftCountRetrying = true
-                        NS.SafeRefreshRecipeRow(row, NS.GetCarriedItemCounts(), false)
-                        row.__BarbaCraftCountRetrying = nil
-                    end
-                    if C_Timer and type(C_Timer.After) == "function" then
-                        C_Timer.After(0.15, confirmCount)
-                    else
-                        confirmCount()
-                    end
-                    return
-                end
-                NS.ReportIssue("count-disagreement", ("Écart de comptage pour la recette %d : BarbaCraft %d, client %d")
-                    :format(recipeID, carriedCount, nativeCount))
-            end
-        end
+    local bankItems = NS.GetVerifiedBankItemCounts and NS.GetVerifiedBankItemCounts()
+    local immediate, potential = NS.GetFabricationCounts(materialPlan, carriedItems, bankItems)
+    if immediate ~= nil then
+        setPotentialCount(row, immediate, potential)
+        layoutRow(row)
+        return
     end
-
     NS.RestoreNativeCount(row)
     -- Unsupported/failed calculations leave Blizzard's own count untouched.
     layoutRow(row)

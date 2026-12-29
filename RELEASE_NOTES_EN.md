@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha13-dev.24.5
+
+Development prerelease. In-game validation pending.
+
+- Catalog-based insertion of explicitly unlearned recipes into native categories, including missing categories, with strikethrough. Recipes lacking confirmed native information remain excluded. Restrictive filters, search, combat and external lists are preserved.
+- Immediate [n] and total potential (n) craft counts, also in the independent recipe tracker.
+- Merchant commissions hide manufacturing details when the required profession is confirmed absent while retaining requested items and delivery details.
+- Fishing bobber excluded; confirmed Whimsyfin school 572928 and catch 251524, without a fabricated rate. Other pools remain undocumented.
+- 36 Lua suites passed. Native selection, source information, learning, inventory, commissions, tooltips and Lua Taint still require in-game checks.
 # BarbaCraft 0.5.0-alpha13-dev.24.4
 
 ### Fixes

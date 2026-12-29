@@ -18,6 +18,21 @@ local STATE_LABEL = {
     unknown = "Conditions non établies",
 }
 
+local PROFESSION_ARTICLES = {
+    [129] = "le secourisme", [164] = "la forge", [165] = "le travail du cuir",
+    [171] = "l'alchimie", [182] = "l'herboristerie", [185] = "la cuisine",
+    [186] = "le minage", [197] = "la couture", [202] = "l'ingénierie",
+    [333] = "l'enchantement", [356] = "la pêche", [393] = "le dépeçage",
+}
+
+local function unpracticedProfessionMessage(requested)
+    if not requested or not requested.professionID or not NS.GetPracticedComponentUtilityProfessions then return nil end
+    local practiced, complete = NS.GetPracticedComponentUtilityProfessions()
+    if type(practiced) ~= "table" or complete ~= true or practiced[requested.professionID] then return nil end
+    local name = PROFESSION_ARTICLES[requested.professionID] or "ce métier"
+    return "Vous ne pratiquez pas " .. name .. "."
+end
+
 local TOOLTIP_TRANSLATIONS = {
     ["Deliver the completed crate to your faction's trade representative."] =
         "Rapportez la caisse remplie au représentant commercial de votre faction.",
@@ -340,7 +355,7 @@ local function refreshScroll(scroll, content, offset)
     scroll.bar:SetShown(viewportHeight > 0 and range > 0)
 end
 
-local function renderRequirementRows(view, record, startY, sections, suppressRequirements)
+local function renderRequirementRows(view, record, startY, sections, suppressRequirements, requested, professionMessage)
     local y, rowIndex, labelIndex = startY, 0, 0
     local function addLabel(text, template, sectionHeading)
         labelIndex = labelIndex + 1
@@ -392,7 +407,6 @@ local function renderRequirementRows(view, record, startY, sections, suppressReq
         return
     end
     if suppressRequirements then finish(); return end
-    local requested = NS.ResolveMerchantRequestedRecipe and NS.ResolveMerchantRequestedRecipe(record)
     local requirements = record.requirementsVerified == true and record.requirements or nil
     if not requirements and requested then
         requirements = { { alternatives = { { { itemID = requested.itemID, quantity = requested.quantity } } },
@@ -416,7 +430,10 @@ local function renderRequirementRows(view, record, startY, sections, suppressReq
         finish()
         return
     end
-    if requested and not requested.recipe then
+    if professionMessage then
+        addLabel(professionMessage, "GameFontDisableSmall")
+        requirements = { { alternatives = { { { itemID = requested.itemID, quantity = requested.quantity } } }, heading = "Objet demandé" } }
+    elseif requested and not requested.recipe then
         addLabel("Les composants de fabrication ne sont pas établis pour cette association.", "GameFontDisableSmall")
     end
     -- Two 180 px native reagent slots plus their spacing and panel inset must
@@ -433,7 +450,7 @@ local function renderRequirementRows(view, record, startY, sections, suppressReq
     local groups = {}
     for _, group in ipairs(requirements) do groups[#groups + 1] = group end
     local recipe = requested and requested.recipe
-    if recipe and type(recipe.reagents) == "table" and #recipe.reagents > 0 then
+    if not professionMessage and recipe and type(recipe.reagents) == "table" and #recipe.reagents > 0 then
         local outputQuantity = type(recipe.outputQuantity) == "number" and recipe.outputQuantity > 0 and
             math.floor(recipe.outputQuantity) or 1
         local crafts = math.max(1, math.ceil((requested.quantity or 1) / outputQuantity))
@@ -1002,6 +1019,8 @@ function View:RefreshDetails()
     end
 
     local isOrder = record.category == "orders"
+    local requested = isOrder and NS.ResolveMerchantRequestedRecipe and NS.ResolveMerchantRequestedRecipe(record)
+    local professionMessage = unpracticedProfessionMessage(requested)
     local lines, analysisNotes = {}, {}
     local deliveryLines, rewardLines = {}, {}
     local selectedEntry = self.selectedEntry
@@ -1029,7 +1048,7 @@ function View:RefreshDetails()
                     " × " .. tostring(entry.materialDemand.quantity)
                 lines[#lines + 1] = "Objets disponibles : " .. tostring(entry.materialReadyCount)
                 if entry.materialReadyFromBank then lines[#lines + 1] = "À récupérer en banque" end
-            elseif record.deliveryMode ~= "sealed_crate" then
+            elseif record.deliveryMode ~= "sealed_crate" and not professionMessage then
                 local count = entry.preparationCount
                 local observed = count == nil and unknownPreparationLabel(entry) or tostring(count)
                 if count and count > 0 and (entry.bankUnknown or entry.bagsUnknown or isOrder and count < entry.ownedKnown) then
@@ -1050,7 +1069,7 @@ function View:RefreshDetails()
                     end
                 end
             end
-            if delivery.materialPotentialCount ~= nil and delivery.deliveryRestrictionsUnknown then
+            if not professionMessage and delivery.materialPotentialCount ~= nil and delivery.deliveryRestrictionsUnknown then
                 analysisNotes[#analysisNotes + 1] = "Les composants disponibles ne confirment pas l’éligibilité à la livraison."
             end
             if entry.bankUnknown then
@@ -1067,7 +1086,7 @@ function View:RefreshDetails()
                     lines[#lines + 1] = "À récupérer en banque : " .. tostring(math.min(selectedEntry.bankCount,
                         (selectedEntry.ownedKnown or 0) - (selectedEntry.bagCount or 0)))
                 end
-            elseif delivery.state ~= "unknown" or not isOrder then
+            elseif (delivery.state ~= "unknown" or not isOrder) and (not professionMessage or delivery.state == "immediate") then
                 deliveryLines[#deliveryLines + 1] = (COLOR[delivery.state] or COLOR.unknown) ..
                     (STATE_LABEL[delivery.state] or STATE_LABEL.unknown) .. "|r"
             elseif not isOrder and record.deliveryRestrictionsVerified ~= true then
@@ -1078,7 +1097,7 @@ function View:RefreshDetails()
             end
             if delivery.immediateCount ~= nil then
                 deliveryLines[#deliveryLines + 1] = "Livraisons immédiates : " .. tostring(delivery.immediateCount)
-            elseif delivery.potentialCount ~= nil and delivery.materialPotentialCount == nil and record.deliveryMode ~= "sealed_crate" then
+            elseif not professionMessage and delivery.potentialCount ~= nil and delivery.materialPotentialCount == nil and record.deliveryMode ~= "sealed_crate" then
                 deliveryLines[#deliveryLines + 1] = "Livraisons préparables : " ..
                     (delivery.potentialIsLowerBound and "≥" or "") .. tostring(delivery.potentialCount)
             end
@@ -1097,7 +1116,7 @@ function View:RefreshDetails()
     end
     local resourcePlan = selectedEntry and selectedEntry.delivery and selectedEntry.delivery.resourcePlan
     local itemSections = {}
-    if resourcePlan and record.deliveryMode ~= "sealed_crate" and not readyToDeliver then
+    if resourcePlan and record.deliveryMode ~= "sealed_crate" and not readyToDeliver and not professionMessage then
         local purchases, crafts = {}, {}
         local purchaseCost, costKnown = 0, true
         for itemID, quantity in pairs(resourcePlan.bought or {}) do
@@ -1154,7 +1173,8 @@ function View:RefreshDetails()
     self.detailBody:SetText(table.concat(lines, "\n"))
     local bodyHeight = self.detailBody.GetStringHeight and self.detailBody:GetStringHeight() or (#lines * 14)
     self.detailBody:SetHeight(math.max(18, bodyHeight))
-    renderRequirementRows(self, record, -45 - self.detailHeader:GetHeight() - self.detailBody:GetHeight(), sections, readyToDeliver)
+    renderRequirementRows(self, record, -45 - self.detailHeader:GetHeight() - self.detailBody:GetHeight(), sections,
+        readyToDeliver and not professionMessage, requested, professionMessage)
 end
 
 function View:NavigateToItem(itemID)

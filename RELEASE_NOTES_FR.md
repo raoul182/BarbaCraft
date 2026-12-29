@@ -1,3 +1,12 @@
+# BarbaCraft 0.5.0-alpha13-dev.24.5
+
+Préversion de développement. Validation en jeu en attente.
+
+- Recettes non apprises : insertion d'identifiants confirmés dans les catégories natives, y compris les catégories absentes, avec nom barré. Les recettes sans données natives suffisantes restent exclues. Les filtres restrictifs, la recherche, le combat et les listes externes ne sont pas enrichis.
+- Compteurs : [n] immédiat, (n) total potentiel après récupération ou achat, sans double comptage. Le suivi indépendant suit la même convention.
+- Commissions : composants et fabrications masqués quand le métier est confirmé non pratiqué. Les objets demandés et les livraisons restent visibles.
+- Pêche : bouchon exclu, banc 572928 et prise 251524 corroborés, aucun taux ajouté. Les autres bancs restent à documenter.
+- 36 suites Lua réussies. Vérifier en jeu la sélection, la provenance, l'apprentissage, les stocks, les commissions, les infobulles et le Lua Taint.
 # BarbaCraft 0.5.0-alpha13-dev.24.4
 
 ### Corrections

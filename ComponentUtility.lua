@@ -372,16 +372,27 @@ end
 
 function NS.GetPracticedComponentUtilityProfessions()
     if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then return nil end
-    local indexes = { GetProfessions() }
+    local indexes = { pcall(GetProfessions) }
+    if not indexes[1] then return nil end
     local practiced = {}
-    for _, index in pairs(indexes) do
-        if type(index) == "number" then
-            local values = { GetProfessionInfo(index) }
-            local skillLine = canonicalProfessionID(values[7])
-            if validPositiveInteger(skillLine) then practiced[skillLine] = true end
+    local complete, found = true, false
+    for position, index in pairs(indexes) do
+        if position ~= 1 then
+            if type(index) == "number" then
+                local values = { pcall(GetProfessionInfo, index) }
+                local skillLine = values[1] and canonicalProfessionID(values[8])
+                if validPositiveInteger(skillLine) then
+                    practiced[skillLine] = true
+                    found = true
+                else
+                    complete = false
+                end
+            else
+                complete = false
+            end
         end
     end
-    return practiced
+    return practiced, complete and found
 end
 
 function NS.MergeComponentOrangeRanges(recipes)

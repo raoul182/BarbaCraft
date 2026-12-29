@@ -1,10 +1,9 @@
 local tocFile = assert(io.open("BarbaCraft.toc", "rb"))
 local toc = tocFile:read("*a")
 tocFile:close()
-assert(not toc:find("UnlearnedRecipes.lua", 1, true),
-    "the conflicting filter reactivation module is not loaded by the addon")
-local module = io.open("UnlearnedRecipes.lua", "rb")
-assert(module == nil, "the obsolete repeated-filter integration is removed from the package source")
+assert(toc:find("UnlearnedRecipes.lua", 1, true), "the safe catalog prototype is loaded")
+local module = assert(io.open("UnlearnedRecipes.lua", "rb"))
+module:close()
 for line in toc:gmatch("[^\r\n]+") do
     local path = line:match("^([^#].*)$")
     if path then

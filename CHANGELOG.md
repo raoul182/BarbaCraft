@@ -1,5 +1,12 @@
 # Changelog / Historique
 
+## 0.5.0-alpha13-dev.24.5
+
+- Complète les listes natives à partir du catalogue des recettes explicitement non apprises et des catégories confirmées. La sélection, le schéma et la provenance utilisent les mécanismes natifs.
+- Distingue les fabrications immédiates [n] des fabrications potentielles (n), y compris le suivi indépendant.
+- Masque les composants et fabrications des commissions relevant d'un métier dont l'absence est confirmée, tout en conservant l'objet demandé et la livraison.
+- Exclut le bouchon de pêche 35591. Premier banc corroboré : 572928, prise 251524, sans taux inventé. Présentation réservée aux pêcheurs.
+- 36 suites Lua réussies. Les essais sur Forever restent nécessaires, notamment pour l'insertion et la sélection natives, les infobulles et le Lua Taint.
 ## 0.5.0-alpha13-dev.24.4
 
 - Retire les tooltips personnalisés au survol des noms de recettes et d'entrées marchandes; conserve les tooltips natifs des icônes de composants et les interactions existantes.

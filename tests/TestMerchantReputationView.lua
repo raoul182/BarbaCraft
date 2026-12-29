@@ -613,6 +613,36 @@ assert(#view.componentRows == 4 and view.componentRows[1].item.itemID == 8174 an
     view.componentRows[4].item.itemID == 4291 and view.componentRows[4].item.quantity == 2,
     "an unlearned commission recipe shows its exact demanded item and all verified recipe components")
 
+local testedProfession = 164
+namespace.ResolveMerchantRequestedRecipe = function(candidate)
+    assert(candidate.itemID == 264092)
+    return { itemID = 8174, quantity = 1, recipeID = 10490, professionID = testedProfession, recipe = requestedRecipe }, "verified"
+end
+local orderEntry = { record = unlearnedOrder, name = unlearnedOrder.name, ownedKnown = 1,
+    preparationReason = "recipe_unlearned", delivery = { state = "preparable", potentialCount = 1,
+        resourcePlan = { crafts = { [4234] = 12 }, bought = { [4291] = 2 } } } }
+namespace.GetPracticedComponentUtilityProfessions = function() return { [165] = true }, true end
+view:SetEntries({ orderEntry }, { [264092] = 1, [8174] = 1 }, {})
+view:RefreshDetails()
+assert(#view.componentRows == 1 and view.componentRows[1].item.itemID == 8174)
+assert(detailContains("Vous ne pratiquez pas la forge."))
+assert(not detailContains("Composants pour une fabrication") and not detailContains("Fabrications intermédiaires estimées") and
+    not detailContains("Fournitures à acheter") and not detailContains("Préparations possibles") and
+    not detailContains("Livraisons préparables") and not detailContains("Vous n'avez pas appris cette recette."))
+assert(view.detailBody.text:find("Possédé : 1", 1, true))
+orderEntry.delivery = { state = "immediate", immediateCount = 1 }
+view:RefreshDetails()
+assert(#view.componentRows == 1 and view.componentRows[1].item.itemID == 8174 and
+    detailContains("Livraisons immédiates : 1"), "an already acquired product remains deliverable without its profession")
+orderEntry.delivery = { state = "unknown" }
+namespace.GetPracticedComponentUtilityProfessions = function() return { [164] = true }, true end
+view:RefreshDetails()
+assert(#view.componentRows == 4 and not detailContains("Vous ne pratiquez pas la forge."))
+namespace.GetPracticedComponentUtilityProfessions = function() return { [165] = true }, false end
+view:RefreshDetails()
+assert(#view.componentRows == 4 and not detailContains("Vous ne pratiquez pas la forge."), "incomplete profession data preserves verified components")
+namespace.GetPracticedComponentUtilityProfessions = nil
+
 namespace.ResolveMerchantRequestedRecipe = function(candidate)
     assert(candidate.itemID == 264144)
     return { itemID = 18258, quantity = 1 }, "recipe_ambiguous"

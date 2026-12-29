@@ -11,6 +11,21 @@ BarbaCraftDB = {}
 assert(loadfile("DirectRecipeDemands.lua"))("BarbaCraft", namespace)
 assert(loadfile("ComponentUtility.lua"))("BarbaCraft", namespace)
 
+GetProfessions = function() return 1, nil, 3 end
+GetProfessionInfo = function(index)
+    return "Métier", nil, 1, 150, 0, 0, index == 1 and 165 or 185
+end
+local practiced, complete = namespace.GetPracticedComponentUtilityProfessions()
+assert(complete and practiced[165] and practiced[185] and not practiced[164])
+GetProfessionInfo = function(index)
+    if index == 1 then return "Travail du cuir", nil, 1, 150, 0, 0, 165 end
+end
+practiced, complete = namespace.GetPracticedComponentUtilityProfessions()
+assert(practiced[165] and complete == false, "an unreadable profession leaves absence unknown")
+GetProfessions = function() error("unavailable") end
+assert(namespace.GetPracticedComponentUtilityProfessions() == nil)
+GetProfessions, GetProfessionInfo = nil, nil
+
 assert(namespace.StoreComponentUtilityProfession(101, "Cuisine", 150, {
     { recipeID = 1, outputItemID = 500, name = "Plat de progression", learned = true, canSkillUp = true,
         relativeDifficulty = "orange", orangeAt = 120, yellowAt = 160, greenAt = 180, grayAt = 200,

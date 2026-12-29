@@ -1,7 +1,7 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.5.0-alpha13-dev.24.4"
+NS.Version = "0.5.0-alpha13-dev.24.5"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
@@ -66,6 +66,7 @@ function NS.RequestRowRefresh(rebuildNative)
 end
 
 function NS.TryInstallHooks()
+    if NS.TryInstallUnlearnedRecipeProviderHook then NS.TryInstallUnlearnedRecipeProviderHook() end
     if NS.HooksInstalled then
         return true
     end
