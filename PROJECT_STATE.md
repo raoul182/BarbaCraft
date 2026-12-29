@@ -21,7 +21,8 @@
 - 35 suites Lua réussies sous LuaJIT compatible Lua 5.1.
 - Les contrôles de paquet, références TOC, ressources, versions, ZIP et manifeste sont exécutés avant publication; rendu, comportement réel et absence de Lua Taint restent à vérifier en jeu.
 - ZIP local : `dist/BarbaCraft_0.5.0-alpha13-dev.24.4.zip`, SHA-256 `571FEE7B344D90238B57BEC08CAFED7208C83847A26035A1EC42514D47276E1A`, 31 fichiers; son manifeste couvre et vérifie chaque fichier.
-- La branche et le commit de code sont publiés. Le tag, la préversion et les deux assets GitHub restent à finaliser/vérifier. Aucune installation WoW effectuée.
+- Publication GitHub terminée : [préversion 0.5.0-alpha13-dev.24.4](https://github.com/raoul182/BarbaCraft/releases/tag/0.5.0-alpha13-dev.24.4), tag pointant vers `64116949aa4c65dd4f8a03a4c908e3fc217fe638` sur `codex-alpha13-dev24.4`. Le commit de code `adf814b0294ecbac5f6e0c17c7d7a638952672f9` est son parent.
+- Les deux assets de distribution sont publiés : ZIP SHA-256 `571FEE7B344D90238B57BEC08CAFED7208C83847A26035A1EC42514D47276E1A`; manifeste SHA-256 `0555788B36166D5428F272F72E463C4F535299A6E97E7B70B8482BD72C2D286B`. L'API GitHub confirme les mêmes digests. Aucune installation WoW effectuée.
 
 ## Source de départ isolée
 
