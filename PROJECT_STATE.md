@@ -2,6 +2,36 @@
 
 ## Version actuelle
 
+- Développement : `0.5.0-alpha13-dev.24.4` (préparation locale; non installée).
+- Branche prévue : `codex-alpha13-dev24.4`, basée sur le commit `b754b16a7f5dd11b264976103f963ba6d7fc9a53` de `codex-alpha13-dev24.3`.
+- Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.
+- Le ZIP source fourni a été vérifié byte à byte contre 125 objets Git du commit de base. Les travaux restent dans un espace isolé; l'installation active n'a pas été modifiée.
+
+## Travail de la dev.24.4
+
+- Retrait des tooltips BarbaCraft au survol du nom d'une recette ou d'une ligne marchande. Les clics, les tooltips natifs des composants/icônes et les marqueurs vérifiés sont conservés.
+- Les scans complets de profession préservent les rendements connus. Les recettes explicitement apprises et disposant d'un schéma complet alimentent le graphe de fabrication intermédiaire des commissions. Les alternatives restent distinctes; les recettes non apprises et les rendements/schémas incomplets restent inconnus.
+- Après `/reload`, un snapshot de profession complet, par personnage et pour le build courant, peut réamorcer ce graphe sans attendre qu'une ligne soit visible.
+- Ajout d'observations de pêche limitées à l'objet 35591 à Hurlevent et aux trois prises attestées (6289, 6308, 6291). Les noms viennent du client et sont chargés de façon asynchrone; aucune probabilité n'est affichée.
+- Aucun mécanisme ne force `SetShowUnlearned`. Le fournisseur Camelot de Forever réinitialise ce filtre pendant la construction de ses listes; BarbaCraft conserve le nom barré si une ligne non apprise est effectivement fournie, sans imposer de boucle de reconstruction.
+- Détails, provenance et limites : [`docs/ALPHA13_DEV24_4_NOTES.md`](docs/ALPHA13_DEV24_4_NOTES.md).
+
+## Validation de la dev.24.4
+
+- 35 suites Lua réussies sous LuaJIT compatible Lua 5.1.
+- Les contrôles de paquet, références TOC, ressources, versions, ZIP et manifeste sont exécutés avant publication; rendu, comportement réel et absence de Lua Taint restent à vérifier en jeu.
+- Branche, commit de développement final, tag, préversion et assets ZIP/manifeste : en attente de finalisation et de vérification. Aucune installation WoW effectuée.
+
+## Source de départ isolée
+
+- Archive source téléchargée par l'utilisateur : `BarbaCraft-codex-alpha13-dev24.3.zip`; SHA-256 `48B4D615633F272CD5FF455F3F1FC6FB40AC2C18F04413AA85668423545FAA52`.
+- Les 125 fichiers contenus concordent avec les 125 Git blobs du commit de base; aucune source ni documentation n'a été reconstituée à la main.
+- Le snapshot de distribution dev.24.3 conservé ailleurs avait 28/30 fichiers identiques; les deux fichiers de licence ne diffèrent que par les fins de ligne CRLF/LF.
+
+## Historique antérieur
+
+## Dev.24.3 précédente
+
 - Développement : `0.5.0-alpha13-dev.24.3`.
 - Branche de travail : `codex-alpha13-dev24.3`, basée sur la dev.24.2 publiée (`7f23de0c189262c7d48312431ef9e2f4038117a2`).
 - Compatibilité visée : WoW Forever 1.60.1.71619, interface 16001.

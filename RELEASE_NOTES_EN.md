@@ -1,3 +1,17 @@
+# BarbaCraft 0.5.0-alpha13-dev.24.4
+
+### Fixes
+
+- Recipe and merchant entry names no longer trigger custom hover tooltips; native UI behavior and clicks remain in control.
+- Learned recipes from a complete profession scan can extend intermediate crafting plans when output yield and reagents are known. Reagent alternatives are preserved and incomplete data remains unknown.
+- Adds a documented Forever fishing observation for object 35591 in Stormwind, without presenting observed sample frequencies as probabilities.
+
+### Limitations
+
+- Forever/Camelot resets its native unlearned-recipe filter while building lists. BarbaCraft does not force that filter; an unlearned row remains struck through when the native provider exposes it.
+- Fishing observations cover one object, one area and three reported catches; rates and other pools/areas are not established.
+- All 35 Lua suites pass. Rendering, in-game tooltip behavior and absence of Lua taint still require client validation.
+
 # BarbaCraft 0.5.0-alpha13-dev.23
 
 ## Fixes and additions

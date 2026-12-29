@@ -1,5 +1,13 @@
 # Changelog / Historique
 
+## 0.5.0-alpha13-dev.24.4
+
+- Retire les tooltips personnalisés au survol des noms de recettes et d'entrées marchandes; conserve les tooltips natifs des icônes de composants et les interactions existantes.
+- Étend l'observation des recettes intermédiaires aux scans natifs complets par personnage : rendement produit, alternatives et slots requis sont conservés seulement quand les champs sont vérifiés.
+- Ajoute trois prises observées pour l'objet de pêche 35591 à Hurlevent, affichées par post-call natif de tooltip et sans taux non étayé.
+- L'affichage forcé des recettes non apprises reste limité par le fournisseur Forever/Camelot; aucune boucle de réactivation du filtre natif n'est réintroduite.
+- 35 suites Lua réussies; validation en jeu et Lua Taint réel encore nécessaires.
+
 # 0.5.0-alpha13-dev.24.3
 
 - Corrige l’ID du lot Textile d’expert : 40 Étoffes de laine (4338), ou 20 Cuirs lourds (4234).

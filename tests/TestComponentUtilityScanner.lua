@@ -57,7 +57,7 @@ assert(#BarbaCraftDB.componentUtility.professions[171].recipes == 1,
 C_TradeSkillUI.GetAllRecipeIDs = function() return { 777, 778 } end
 C_TradeSkillUI.GetRecipeInfo = function(recipeID)
     return { outputItemID = recipeID == 777 and 500 or 501, name = "Plat " .. recipeID,
-        learned = recipeID == 777, canSkillUp = true, relativeDifficulty = 1, maxTrivialLevel = 200 }
+        quantityProduced = 2, learned = recipeID == 777, canSkillUp = true, relativeDifficulty = 1, maxTrivialLevel = 200 }
 end
 C_TradeSkillUI.GetRecipeSchematic = function(recipeID)
     if recipeID == 777 then return { outputItemID = 500, reagentSlotSchematics = {
@@ -70,6 +70,8 @@ while #timers > 0 do local nextTimer = table.remove(timers, 1); nextTimer() end
 local refreshed = BarbaCraftDB.componentUtility.professions[171].recipes
 assert(#refreshed == 2 and #refreshed[2].reagents == 0,
     "a recipe with no component slots is counted without making the profession scan incomplete")
+assert(refreshed[1].outputQuantity == 2,
+    "complete profession scans preserve a verified native recipe yield for intermediate crafting")
 C_TradeSkillUI.GetBaseProfessionInfo = function()
     return { profession = 2, professionID = 165, professionName = "Travail du cuir", skillLevel = 120 }
 end

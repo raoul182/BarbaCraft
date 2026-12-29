@@ -381,6 +381,59 @@ function NS.RegisterMerchantKnownRecipe(recipe)
     return true
 end
 
+-- A complete native profession scan is a stronger source than the currently
+-- visible rows. Import only explicitly learned recipes with exact output and
+-- fully specified reagent slots; incomplete records remain unknown.
+function NS.RegisterObservedMerchantRecipes(recipeRecords)
+    if type(recipeRecords) ~= "table" then return 0 end
+    local registered = 0
+    for _, record in ipairs(recipeRecords) do
+        if type(record) == "table" and record.learned == true and
+            validInteger(record.recipeID, 1) and validInteger(record.outputItemID, 1) and
+            validInteger(record.outputQuantity, 1) and type(record.reagents) == "table" and
+            #record.reagents > 0 then
+            local grouped = {}
+            local complete = true
+            for _, reagent in ipairs(record.reagents) do
+                if type(reagent) ~= "table" or not validInteger(reagent.itemID, 1) or
+                    not validInteger(reagent.quantity, 1) or not validInteger(reagent.group, 1) then
+                    complete = false
+                    break
+                end
+                local slot = grouped[reagent.group]
+                if not slot then
+                    slot = { alternatives = {} }
+                    grouped[reagent.group] = slot
+                end
+                slot.alternatives[#slot.alternatives + 1] = { { itemID = reagent.itemID, quantity = reagent.quantity } }
+            end
+            if complete then
+                local requirements = {}
+                for _, groupID in ipairs((function()
+                    local ids = {}
+                    for id in pairs(grouped) do ids[#ids + 1] = id end
+                    table.sort(ids)
+                    return ids
+                end)()) do
+                    requirements[#requirements + 1] = grouped[groupID]
+                end
+                if #requirements > 0 and NS.RegisterMerchantKnownRecipe({
+                    recipeID = record.recipeID,
+                    outputItemID = record.outputItemID,
+                    outputQuantity = record.outputQuantity,
+                    requirements = requirements,
+                    learned = true,
+                    verified = true,
+                    provenance = "complete character profession scan and exact native recipe schematic",
+                }) then
+                    registered = registered + 1
+                end
+            end
+        end
+    end
+    return registered
+end
+
 -- Learn only from recipe rows actually exposed by the client, and only when
 -- every required field is present. This catalog is intentionally incomplete.
 function NS.ObserveMerchantRecipe(recipeID)
@@ -409,8 +462,13 @@ function NS.ObserveMerchantRecipe(recipeID)
     end
     if type(schematic) ~= "table" then return false end
     local outputID = info.outputItemID or schematic.outputItemID
-    local outputQuantity = info.quantityProduced or info.outputQuantity or
-        schematic.quantityMin or schematic.quantityProduced or schematic.outputQuantity
+    local outputQuantity
+    local candidates = function() return info.quantityProduced, info.outputQuantity, info.quantityMin,
+        schematic.quantityMin, schematic.quantityProduced, schematic.outputQuantity end
+    for index = 1, select("#", candidates()) do
+        local quantity = select(index, candidates())
+        if validInteger(quantity, 1) then outputQuantity = quantity; break end
+    end
     local plan = NS.GetRecipeMaterialPlan and NS.GetRecipeMaterialPlan(recipeID)
     if not validInteger(outputID, 1) or not validInteger(outputQuantity, 1) or type(plan) ~= "table" then return false end
     local requirements = {}

@@ -132,6 +132,33 @@ C_TradeSkillUI = {
 observedChunk("BarbaCraft", observeNS)
 assert(observeNS.ObserveMerchantRecipe(42), "learned recipe data exposed by the live profession row is collected")
 assert(not observeNS.ObserveMerchantRecipe(43), "unlearned/unavailable recipe records are ignored")
+local batchNS = {}
+assert(loadfile("MerchantReputationCrafting.lua"))("BarbaCraft", batchNS)
+assert(batchNS.RegisterObservedMerchantRecipes({
+    { recipeID = 70, outputItemID = 700, outputQuantity = 2, learned = true,
+        reagents = { { group = 2, itemID = 20, quantity = 3 }, { group = 2, itemID = 21, quantity = 3 },
+            { group = 1, itemID = 10, quantity = 1 } } },
+    { recipeID = 71, outputItemID = 701, outputQuantity = nil, learned = true,
+        reagents = { { group = 1, itemID = 10, quantity = 1 } } },
+    { recipeID = 72, outputItemID = 702, outputQuantity = 1, learned = false,
+        reagents = { { group = 1, itemID = 10, quantity = 1 } } },
+}) == 1, "complete profession scans register only learned recipes with exact output quantities and reagent groups")
+local batchOrder = { category = "orders", verified = true, requirementsVerified = true,
+    requirements = { { alternatives = { { { itemID = 700, quantity = 2 } } } } } }
+assert(batchNS.GetMerchantPreparationCount(batchOrder, 1, { [10] = 1, [20] = 3 }, {}) == 1 and
+    batchNS.GetMerchantPreparationCount(batchOrder, 1, { [10] = 1, [21] = 3 }, {}) == 1,
+    "native recipe slots preserve alternative inputs and the exact two-item yield without merging required slots")
+assert(batchNS.GetMerchantPreparationCount(batchOrder, 1, { [10] = 1, [20] = 2 }, {}) == nil,
+    "incomplete alternative stock does not prove a preparation")
+assert(batchNS.GetObservedMerchantRecipeCount() == 1,
+    "missing-yield and unlearned scanned recipes are excluded from intermediate crafting")
+batchNS.RegisterObservedMerchantRecipes({
+    { recipeID = 70, outputItemID = 700, outputQuantity = 2, learned = true,
+        reagents = { { group = 2, itemID = 20, quantity = 3 }, { group = 2, itemID = 21, quantity = 3 },
+            { group = 1, itemID = 10, quantity = 1 } } },
+})
+assert(batchNS.GetObservedMerchantRecipeCount() == 1,
+    "reloading the same complete recipe snapshot does not duplicate its crafting graph entry")
 C_TradeSkillUI = savedAPI
 
 local preparations = namespace.GetMerchantPreparationCount

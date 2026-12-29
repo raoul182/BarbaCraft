@@ -74,6 +74,7 @@ local function normalizeRecipe(recipe, professionID, professionName, sourceBuild
     local copy = {
         recipeID = recipe.recipeID,
         outputItemID = validPositiveInteger(recipe.outputItemID) and recipe.outputItemID or nil,
+        outputQuantity = validPositiveInteger(recipe.outputQuantity) and recipe.outputQuantity or nil,
         outputStatus = recipe.outputStatus or (validPositiveInteger(recipe.outputItemID) and "verified" or "unknown"),
         name = type(recipe.name) == "string" and recipe.name or nil,
         professionID = professionID,

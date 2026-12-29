@@ -63,19 +63,10 @@ local function makeRow()
 end
 
 local row = makeRow()
-assert(namespace.HookRecipeRowTooltip(row) and not namespace.HookRecipeRowTooltip(row),
-    "recipe hover hooks are installed once and repeated row discovery cannot duplicate tooltips")
-row.hooks.OnEnter(row)
-assert(GameTooltip.shown and GameTooltip.itemID == 4234 and GameTooltip.owner == row,
-    "hovering a recipe with a verified output shows its native item tooltip")
-row.hooks.OnLeave(row)
-assert(not GameTooltip.shown, "leaving a recipe row hides only its owned tooltip")
+assert(namespace.HookRecipeRowTooltip == nil and row.hooks.OnEnter == nil and row.hooks.OnLeave == nil,
+    "BarbaCraft does not attach hover tooltips to native recipe names")
 row.recipeInfo = { recipeID = 123, recipeName = "Technique localisée", learned = false }
-row.hooks.OnEnter(row)
-assert(GameTooltip.shown and GameTooltip.title == "Technique localisée" and
-    GameTooltip.lines[1] == "Technique non apprise",
-    "a technique without a known output uses its verified native name and learned state")
-row.hooks.OnLeave(row)
+assert(not GameTooltip.shown, "recipe-name hover does not replace the tooltip supplied by the native profession UI")
 namespace.RefreshRecipeRow(row, { [4234] = 3 })
 assert(row.Count.visible, "recipe potential count is shown")
 assert(row.Count.text == " [3] ", "list displays only the total potential craft count")

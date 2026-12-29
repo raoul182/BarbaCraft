@@ -1,7 +1,7 @@
 local addonName, NS = ...
 
 NS.Name = addonName or "BarbaCraft"
-NS.Version = "0.5.0-alpha13-dev.24.3"
+NS.Version = "0.5.0-alpha13-dev.24.4"
 NS.SourceOrder = { "backpack", "bank", "vendor" }
 NS.SourceDefinitions = {
     backpack = { atlas = "bag-main", enabled = true },
@@ -102,7 +102,6 @@ end
 function NS.HookRecipeRowInstance(row)
     if not row or installedRows[row] or type(hooksecurefunc) ~= "function" then return false end
     if type(row.Init) ~= "function" or type(row.SetCraftableCount) ~= "function" then return false end
-    if NS.HookRecipeRowTooltip then NS.HookRecipeRowTooltip(row) end
     local initOK = pcall(hooksecurefunc, row, "Init", function(instance, node, hideCraftableCount)
         instance.__BarbaCraftHideCraftableCount = not not hideCraftableCount
         NS.SafeRefreshRecipeRow(instance, nil, false)

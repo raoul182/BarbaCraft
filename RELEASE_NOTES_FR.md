@@ -1,3 +1,17 @@
+# BarbaCraft 0.5.0-alpha13-dev.24.4
+
+### Corrections
+
+- Les noms de recettes et d'entrées marchandes ne déclenchent plus de tooltip personnalisé au survol; l'interface native et ses clics restent prioritaires.
+- Les recettes apprises relevées par un scan complet peuvent compléter le graphe des fabrications intermédiaires quand rendement et composants sont connus. Les alternatives sont conservées et toute donnée manquante reste incertaine.
+- Une première observation de pêche Forever documentée affiche les prises de l'objet 35591 à Hurlevent, sans présenter les fréquences observées comme des probabilités.
+
+### Limites
+
+- Forever/Camelot réinitialise son filtre natif des recettes non apprises pendant la construction des listes. BarbaCraft ne force pas ce filtre; une ligne non apprise reste barrée quand le fournisseur natif l'expose.
+- Les observations de pêche concernent un seul objet, une seule zone et trois prises; les taux, autres bancs et autres zones ne sont pas établis.
+- Les 35 suites Lua réussissent. Le rendu, les tooltips en jeu et l'absence de Lua Taint doivent encore être validés dans le client.
+
 # BarbaCraft 0.5.0-alpha13-dev.23
 
 ## Correctifs et compléments

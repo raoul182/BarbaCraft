@@ -530,24 +530,6 @@ local function rowButton(view, index)
     row.LockedIcon:Hide()
     row.Name = row.Label
     row.Name:SetWordWrap(false)
-    row:SetScript("OnEnter", function(button)
-        local entry, record = button.entry, button.record
-        if not record then return end
-        local lines = {}
-        local sealed = record.deliveryMode == "sealed_crate" and record.filledState == "sealed" and
-            record.filledStateVerified == true
-        if sealed and entry and type(entry.ownedKnown) == "number" then
-            lines[#lines + 1] = { text = ("Déjà remplie — %d possédée(s) dans les sources vérifiées."):format(entry.ownedKnown),
-                r = 0.4, g = 1, b = 0.55, wrap = true }
-        elseif entry and entry.preparationCount and entry.preparationCount > 0 then
-            lines[#lines + 1] = { text = ("Préparations confirmées par le stock : %d"):format(entry.preparationCount), r = 1, g = 1, b = 1, wrap = true }
-        end
-        if entry and entry.delivery and entry.delivery.deliveryRestrictionsUnknown then
-            lines[#lines + 1] = { text = "Les conditions de livraison restent à confirmer.", r = 0.75, g = 0.75, b = 0.75, wrap = true }
-        end
-        showNativeItemTooltip(button, record.itemID, lines)
-    end)
-    row:SetScript("OnLeave", function(button) hideNativeItemTooltip(button) end)
     row:SetScript("OnClick", function(button, mouseButton)
         if NS.HandleMerchantItemModifiedClick(button, mouseButton, button.record and button.record.itemID) then return end
         if view.selected ~= button.record then view.detailScroll:SetVerticalScroll(0) end

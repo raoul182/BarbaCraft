@@ -429,9 +429,8 @@ local detailMaximum = math.max(0, view.detailContent:GetHeight() - view.detailSc
 assert(view.scroll:GetVerticalScroll() == math.min(preservedListOffset, math.max(0, view.listContent:GetHeight() - view.scroll:GetHeight())) and
     view.detailScroll:GetVerticalScroll() == math.min(9, detailMaximum),
     "inventory refresh retains scroll offsets and clamps a shortened detail pane to its valid range")
-view.rows[1].scripts.OnEnter(view.rows[1])
-assert(GameTooltip.itemID == 123 and GameTooltip:GetOwner() == view.rows[1],
-    "commission names open the native tooltip by the verified item ID")
+assert(view.rows[1].scripts.OnEnter == nil and view.rows[1].scripts.OnLeave == nil,
+    "commission-name hover does not replace native profession tooltips")
 assert(view.rows[1].Count.text == "", "bank stock that only supports preparation does not claim delivery readiness")
 view:SetEntries({ { record = record, name = record.name, ownedKnown = 1,
     materialReadyCount = 1,
@@ -541,9 +540,8 @@ assert(view.rows[1].Name.text:find("Caisse candidate", 1, true) and
 view.rows[1].scripts.OnClick(view.rows[1])
 assert(view.detailHeader.record == candidate and view.detailHeader.scripts.OnEnter,
     "candidate ID and provenance are available in the private header tooltip rather than occupying the detail text")
-view.rows[1].scripts.OnEnter(view.rows[1])
-assert(GameTooltip.itemID == 124 and GameTooltip:GetOwner() == view.rows[1],
-    "diverted crate rows also open the native tooltip by the verified item ID")
+assert(view.rows[1].scripts.OnEnter == nil and view.rows[1].scripts.OnLeave == nil,
+    "crate-name hover does not create a custom tooltip")
 assert(not view.detailBody.text:find("ID candidat", 1, true), "technical verification status is not shown in the player-facing details")
 
 local sealed = {

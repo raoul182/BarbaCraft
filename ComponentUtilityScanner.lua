@@ -25,6 +25,17 @@ local function valueName(enumTable, value)
     return nil
 end
 
+local function knownOutputQuantity(info, schematic)
+    local function firstValid(...)
+        for index = 1, select("#", ...) do
+            local quantity = select(index, ...)
+            if type(quantity) == "number" and quantity > 0 and quantity == math.floor(quantity) then return quantity end
+        end
+    end
+    return firstValid(info.quantityProduced, info.outputQuantity, info.quantityMin,
+        schematic.quantityMin, schematic.quantityProduced, schematic.outputQuantity)
+end
+
 local function currentProfession()
     if not C_TradeSkillUI or type(C_TradeSkillUI.GetBaseProfessionInfo) ~= "function" then return nil end
     local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
@@ -62,6 +73,7 @@ local function recipeRecord(recipeID, professionID, professionName, professionIc
         type(schematic.reagentSlotSchematics) ~= "table" then return nil end
     local outputID = info.outputItemID or schematic.outputItemID
     if type(outputID) ~= "number" or outputID <= 0 then return nil end
+    local outputQuantity = knownOutputQuantity(info, schematic)
     local reagents = {}
     for slotIndex, slot in ipairs(schematic.reagentSlotSchematics) do
         if type(slot) ~= "table" or type(slot.reagents) ~= "table" then return nil end
@@ -83,6 +95,7 @@ local function recipeRecord(recipeID, professionID, professionName, professionIc
     return {
         recipeID = recipeID,
         outputItemID = outputID,
+        outputQuantity = outputQuantity,
         name = info.name or schematic.name,
         professionID = professionID,
         professionName = professionName,
@@ -123,6 +136,9 @@ local function stepScan(generation)
 
     local expectedCount = #active.ids
     local good = expectedCount > 0 and active.failures == 0 and #active.recipes == expectedCount
+    if good and NS.RegisterObservedMerchantRecipes then
+        NS.RegisterObservedMerchantRecipes(active.recipes)
+    end
     local stored = good and NS.StoreComponentUtilityProfession(active.professionID, active.name,
         active.skill, active.recipes, true, active.skillCap) == true or false
     if NS.InvalidateComponentUtilityIndex then NS.InvalidateComponentUtilityIndex() end
@@ -165,7 +181,12 @@ local function beginScan(force, diagnostic)
         for _, recipeID in ipairs(uniqueIDs) do
             if not storedIDs[recipeID] then same = false; break end
         end
-        if same then return false end
+        if same then
+            if NS.RegisterObservedMerchantRecipes then
+                NS.RegisterObservedMerchantRecipes(recipes.recipes)
+            end
+            return false
+        end
     end
     scanGeneration = scanGeneration + 1
     active = {
